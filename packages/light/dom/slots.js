@@ -291,6 +291,7 @@ export const projectSlots = (host, hooks) => {
       }
       moveUnit(unit, holder, cursor);
     }
+    hooks.watchUnit(holder);
   }
 
   let again = false;
