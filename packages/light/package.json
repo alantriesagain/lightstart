@@ -151,7 +151,8 @@
     "scriptc": "0.4.16",
     "tsc-ts": "0.0.8",
     "typescript": "^6.0.3",
-    "@lightstart/cli": "workspace:*"
+    "@lightstart/cli": "workspace:*",
+    "@lightstart/create": "workspace:*"
   },
   "peerDependencies": {
     "@lightstart/server": "^0.1.0",
@@ -162,7 +163,8 @@
     "eslint-plugin-lit": "^2.3.1",
     "globals": "^15.14.0",
     "typescript": "^6.0.3 || ^7.0.0",
-    "@lightstart/cli": "^0.1.0"
+    "@lightstart/cli": "^0.1.0",
+    "@lightstart/create": "^0.1.0"
   },
   "peerDependenciesMeta": {
     "@lightstart/server": {
@@ -190,6 +192,9 @@
       "optional": true
     },
     "@lightstart/cli": {
+      "optional": true
+    },
+    "@lightstart/create": {
       "optional": true
     }
   },
