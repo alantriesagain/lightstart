@@ -51,6 +51,7 @@ export class Renderer {
     this.decoder = new InputDecoder((e) => this.dispatchKey(e));
     this.decoder.onMouse = (e) => this.dispatchMouse(e);
     this.decoder.onWheel = (e) => this.dispatchWheel(e);
+    this.decoder.onFocusReport = (focused) => this.term.reportFocus(focused);
     this.cursorShown = false;
     this.stopped = false;
     this.frameCount = 0;

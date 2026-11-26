@@ -2,7 +2,7 @@
  * @lightstart/light/native/tui/terminal: raw-mode setup and teardown. Everything
  * is idempotent so every exit path restores the terminal exactly once.
  */
-import { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CURSOR_HIDE, CURSOR_SHOW, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, TITLE_POP, TITLE_PUSH, windowTitle } from "./ansi.ts";
+import { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CURSOR_HIDE, CURSOR_SHOW, FOCUS_OFF, FOCUS_ON, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, TITLE_POP, TITLE_PUSH, windowTitle } from "./ansi.ts";
 import { colorDepthOf, setColorDepth } from "./color.ts";
 
 export class Terminal {
@@ -11,6 +11,9 @@ export class Terminal {
   entered: boolean;
   inputListeners: ((chunk: Uint8Array) => void)[];
   resizeListeners: (() => void)[];
+  /** Whether the terminal has the focus, as its focus reports say: 1, 0, or -1 before the first report (a terminal that sends none). */
+  focused: number;
+  focusListeners: ((focused: boolean) => void)[];
 
   constructor() {
     this.cols = 80;
@@ -18,6 +21,8 @@ export class Terminal {
     this.entered = false;
     this.inputListeners = [];
     this.resizeListeners = [];
+    this.focused = -1;
+    this.focusListeners = [];
   }
 
   get isTTY() {
@@ -43,6 +48,16 @@ export class Terminal {
     this.resizeListeners.push(fn);
   }
 
+  onFocusChange(fn: (focused: boolean) => void) {
+    this.focusListeners.push(fn);
+  }
+
+  /** A focus report from the terminal: kept in `focused`, then told to every listener. */
+  reportFocus(focused: boolean) {
+    this.focused = focused ? 1 : 0;
+    for (const fn of this.focusListeners.slice()) fn(focused);
+  }
+
   write(s: string) {
     if (s.length > 0) process.stdout.write(s);
   }
@@ -60,7 +75,7 @@ export class Terminal {
     this.entered = true;
     this.readSize();
     setColorDepth(colorDepthOf(process.env["COLORTERM"] ?? "", process.env["TERM"] ?? "", process.env["TERM_PROGRAM"] ?? "", process.env["LIGHT_COLORS"] ?? ""));
-    this.write(TITLE_PUSH + ALT_SCREEN_ON + CURSOR_HIDE + PASTE_ON + MOUSE_ON + CLEAR + HOME);
+    this.write(TITLE_PUSH + ALT_SCREEN_ON + CURSOR_HIDE + PASTE_ON + MOUSE_ON + FOCUS_ON + CLEAR + HOME);
     if (process.stdin.isTTY === true) process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("data", (chunk: Uint8Array) => {
@@ -86,7 +101,7 @@ export class Terminal {
   leave() {
     if (!this.entered) return;
     this.entered = false;
-    this.write(RESET + MOUSE_OFF + PASTE_OFF + CURSOR_SHOW + ALT_SCREEN_OFF + TITLE_POP);
+    this.write(RESET + FOCUS_OFF + MOUSE_OFF + PASTE_OFF + CURSOR_SHOW + ALT_SCREEN_OFF + TITLE_POP);
     if (process.stdin.isTTY === true) process.stdin.setRawMode(false);
     process.stdin.pause();
   }
