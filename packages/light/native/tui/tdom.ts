@@ -15,7 +15,7 @@ export { Cell, InlineRun, WrappedLine, lineText, wrapRuns } from "./wrap.ts";
 export { ScrollState, Size, TextLayout, arrange, forgetLayout, inlineRuns, inputRows, layout, measure, scrollBy, scrollStateOf, textLayoutOf } from "./layout.ts";
 export { Caret, Clip, inputCaretCell, inputVisualRows, paint, paintLayers } from "./paint.ts";
 export { Screen, diffScreens } from "./screen.ts";
-export { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CSI, CURSOR_HIDE, CURSOR_SHOW, ESC, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, SYNC_END, SYNC_START, cup, sgrTransition } from "./ansi.ts";
+export { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CSI, CURSOR_HIDE, CURSOR_SHOW, ESC, FOCUS_OFF, FOCUS_ON, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, SYNC_END, SYNC_START, cup, sgrTransition } from "./ansi.ts";
 export { InputDecoder } from "./input.ts";
 export { backspace, clearInput, del, deleteWord, editorHandleKey, insertText, killToEnd, killToStart, lineEnd, lineStart, moveLeft, moveRight, moveRow, newline, setValue, submit, wordLeft, wordRight } from "./editor.ts";
 export { Terminal } from "./terminal.ts";

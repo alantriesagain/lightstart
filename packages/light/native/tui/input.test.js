@@ -1,4 +1,4 @@
-import { InputDecoder, KeyEvent } from "./index.ts";
+import { InputDecoder, KeyEvent, Terminal } from "./index.ts";
 import { done, eq } from "../assert.ts";
 
 /** @type {string[]} */
@@ -76,5 +76,20 @@ mouse.length = 0;
 dec.pushText("\x1b[<0;10");
 dec.pushText(";5Mq");
 eq("split mouse report then text", mouse.join(" ") + " " + got.join(" "), "mousedown@9,4:0 q");
+
+got.length = 0;
+dec.pushText("\x1b[I\x1b[Oq");
+eq("focus reports with no listener type nothing", got.join(" "), "q");
+const term = new Terminal();
+const heard = [];
+term.onFocusChange((focused) => {
+  heard.push(focused ? "in" : "out");
+});
+eq("before any report the focus is unknown", String(term.focused), "-1");
+dec.onFocusReport = (focused) => term.reportFocus(focused);
+got.length = 0;
+dec.pushText("\x1b[O\x1b[Ix\x1b[O");
+eq("focus reports reach the terminal's listeners", heard.join(" ") + " " + got.join(" "), "out in out x");
+eq("the terminal keeps the latest report", String(term.focused), "0");
 
 done();
