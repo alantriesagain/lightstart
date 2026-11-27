@@ -38,6 +38,7 @@ export class Renderer {
   lastFrameMs: number;
   lastOutBytes: number;
   onKey: ((e: KeyEvent) => boolean) | null;
+  inputFilter: ((chunk: Uint8Array) => Uint8Array | null) | null;
 
   constructor(term: Terminal, root: TRoot) {
     this.term = term;
@@ -58,7 +59,16 @@ export class Renderer {
     this.lastFrameMs = 0;
     this.lastOutBytes = 0;
     this.onKey = null;
-    term.onInput((chunk) => this.decoder.push(chunk));
+    this.inputFilter = null;
+    term.onInput((chunk) => {
+      const filter = this.inputFilter;
+      if (filter === null) {
+        this.decoder.push(chunk);
+        return;
+      }
+      const kept = filter(chunk);
+      if (kept !== null && kept.length > 0) this.decoder.push(kept);
+    });
     term.onResize(() => this.resize());
     frames.onFlush(() => this.frame(), FLUSH_RENDER);
   }
