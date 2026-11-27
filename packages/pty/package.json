@@ -1,0 +1,20 @@
+{
+  "name": "@lightstart/pty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A program in a pseudo-terminal for a native app compiled by scriptc: start it with argv, environment, working directory and size, then poll its output, write, resize, read its exit status, signal it and close.",
+  "exports": {
+    ".": "./pty.ts",
+    "./*": "./*"
+  },
+  "devDependencies": {
+    "@lightstart/test": "workspace:*",
+    "@types/node": "^26.6.5"
+  },
+  "native": {
+    "prepare": [
+      "native/build.sh"
+    ]
+  }
+}

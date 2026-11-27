@@ -19,6 +19,7 @@ packages:
   - 'packages/build'
   - 'packages/design'
   - 'packages/sqlite'
+  - 'packages/pty'
   - 'packages/markdown'
   - 'packages/content'
   - 'packages/pwa'
