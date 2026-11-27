@@ -1,0 +1,16 @@
+{
+  "ffi_format": 7,
+  "functions": [
+    { "name": "pty_spawn", "symbol": "pty_spawn", "params": ["string", "string", "string", "i32", "i32"], "returns": "pointer" },
+    { "name": "pty_read", "symbol": "pty_read", "params": ["pointer", "mutable-bytes"], "returns": "i32" },
+    { "name": "pty_write", "symbol": "pty_write", "params": ["pointer", "string"], "returns": "i32" },
+    { "name": "pty_resize", "symbol": "pty_resize", "params": ["pointer", "i32", "i32"], "returns": "i32" },
+    { "name": "pty_exited", "symbol": "pty_exited", "params": ["pointer"], "returns": "i32" },
+    { "name": "pty_exit_code", "symbol": "pty_exit_code", "params": ["pointer"], "returns": "i32" },
+    { "name": "pty_eof", "symbol": "pty_eof", "params": ["pointer"], "returns": "i32" },
+    { "name": "pty_kill", "symbol": "pty_kill", "params": ["pointer", "i32"], "returns": "void" },
+    { "name": "pty_close", "symbol": "pty_close", "params": ["pointer"], "returns": "void" }
+  ],
+  "libraries": ["./out/libpty.a"],
+  "system_libraries": ["util"]
+}
