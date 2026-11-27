@@ -1,11 +1,13 @@
 /**
  * @file The pty calls (pty.c) under node, for running the member's tests
- * without the native archive. node has no pseudo-terminal of its own, so the
- * child runs under `script` (Linux: `script -qfec <command> /dev/null`,
- * macOS: `script -q /dev/null sh -c <command>`) with the size set by stty
- * before the command. Bytes cross as raw bytes into the caller's buffer, the
- * same as the C side, and the shared wrapper decodes UTF-8. `resize` answers
- * false: `script` gives no way to change the size of a running child.
+ * without the native archive. node has no pseudo-terminal of its own. On
+ * Linux the child runs under `script -qfec <command> /dev/null`, sized by stty
+ * before the command. On macOS, whose `script` needs a terminal on its own
+ * stdin (a pipe is not one), it runs under a small python3 relay over
+ * `pty.fork` that sets the size, copies both ways and exits with the child's
+ * status. Bytes cross as raw bytes into the caller's buffer, the same as the C
+ * side, and the shared wrapper decodes UTF-8. `resize` answers false: neither
+ * way can change the size of a running child.
  */
 import { spawn } from "node:child_process";
 
@@ -26,6 +28,37 @@ const envOf = (text) => {
   return env;
 };
 
+const MAC_RELAY = [
+  "import fcntl, os, pty, select, struct, sys, termios",
+  "cols, rows, command = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]",
+  "pid, master = pty.fork()",
+  "if pid == 0:",
+  "    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack(\"HHHH\", rows, cols, 0, 0))",
+  "    os.execvp(\"sh\", [\"sh\", \"-c\", command])",
+  "inputs = [master, 0]",
+  "while True:",
+  "    try:",
+  "        ready, _, _ = select.select(inputs, [], [])",
+  "    except InterruptedError:",
+  "        continue",
+  "    if 0 in ready:",
+  "        data = os.read(0, 65536)",
+  "        if data:",
+  "            os.write(master, data)",
+  "        else:",
+  "            inputs.remove(0)",
+  "    if master in ready:",
+  "        try:",
+  "            data = os.read(master, 65536)",
+  "        except OSError:",
+  "            data = b\"\"",
+  "        if not data:",
+  "            break",
+  "        os.write(1, data)",
+  "_, status = os.waitpid(pid, 0)",
+  "sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 128 + os.WTERMSIG(status))",
+].join("\n");
+
 globalThis.pty_spawn = (argvText, cwd, envText, cols, rows) => {
   const args = String(argvText).split("\n");
   const width = Number(cols) > 0 ? Number(cols) : 80;
@@ -35,7 +68,7 @@ globalThis.pty_spawn = (argvText, cwd, envText, cols, rows) => {
   let child;
   try {
     child = process.platform === "darwin"
-      ? spawn("script", ["-q", "/dev/null", "sh", "-c", command], options)
+      ? spawn("python3", ["-c", MAC_RELAY, String(width), String(height), command], options)
       : spawn("script", ["-qfec", command, "/dev/null"], options);
   } catch {
     return 0n;

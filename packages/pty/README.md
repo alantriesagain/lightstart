@@ -50,9 +50,11 @@ prepare step first.
 ## Under node
 
 node has no pseudo-terminal without a native module, so the test stand-in
-`native/pty-node.mjs` runs the child under `script`, with the size set by
-`stty` before the command: `script -qfec <command> /dev/null` on Linux and
-`script -q /dev/null sh -c <command>` on macOS. Reads are raw bytes, so the
-wrapper's UTF-8 handling is the same; the child's exit status is `script`'s.
+`native/pty-node.mjs` runs the child under `script -qfec <command> /dev/null`
+on Linux, with the size set by `stty` before the command, and on macOS under a
+small python3 relay over `pty.fork` (macOS's `script` needs a terminal on its
+own stdin, which a test's pipe is not) that sets the size and exits with the
+child's status. Reads are raw bytes, so the wrapper's UTF-8 handling is the
+same.
 `resize()` answers false there, because the running child's terminal size
 cannot be changed.
