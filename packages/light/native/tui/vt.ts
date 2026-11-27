@@ -10,7 +10,6 @@ import { Screen } from "./screen.ts";
 import { ATTR_BOLD, ATTR_DIM, ATTR_INVERSE, ATTR_ITALIC, ATTR_STRIKE, ATTR_UNDERLINE, COLOR_DEFAULT, DEFAULT_STYLE, Style, TRUECOLOR_FLAG } from "./style.ts";
 import { graphemeWidth, graphemes } from "./width.ts";
 
-const SPACE = 0x20;
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 const intOf = (s: string, def: number) => {
