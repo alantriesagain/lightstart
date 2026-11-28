@@ -2,14 +2,16 @@
 /**
  * @file The icon scanner: the literal names a source writes, the variants and
  * sizes an element asks for, the names a module declares, and the bindings
- * whose name is an expression.
+ * whose name is an expression; and where a set is found: a second app's own
+ * package before the project.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
-import { ownIcons, scanIcons, svgProblems } from "../node/icons.ts";
+import { collectionOf, ownIcons, scanIcons, svgProblems } from "../node/icons.ts";
 
 const source = `const view = html\`
   <lc-icon name="house" solid bold size="18"></lc-icon>
@@ -97,5 +99,24 @@ ok("a foreign object is a problem", svgProblems('<svg viewBox="0 0 24 24"><forei
 ok("a colour is a problem", svgProblems('<svg viewBox="0 0 24 24"><path fill="red" d="M0 0" /></svg>').some((problem) => problem.includes("colour")));
 ok("none and a url reference are fine", svgProblems('<svg viewBox="0 0 24 24"><path fill="none" stroke="url(#a)" d="M0 0" /></svg>').join(",") === "");
 ok("a style attribute that sets a colour is a problem", svgProblems('<svg viewBox="0 0 24 24"><path style="fill: red" d="M0 0" /></svg>').some((problem) => problem.includes("style")));
+
+{
+  const root = mkdtempSync(join(tmpdir(), "light-icon-set-"));
+  try {
+    const project = join(root, "site");
+    const appPackage = join(root, "admin");
+    mkdirSync(project);
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "site", type: "module" }));
+    mkdirSync(join(appPackage, "app"), { recursive: true });
+    mkdirSync(join(appPackage, "node_modules", "@iconify-json"), { recursive: true });
+    writeFileSync(join(appPackage, "package.json"), JSON.stringify({ name: "@example/admin", type: "module" }));
+    symlinkSync(realpathSync(fileURLToPath(new URL("../node_modules/@iconify-json/lucide", import.meta.url))), join(appPackage, "node_modules", "@iconify-json", "lucide"), "dir");
+    ok("a project without the set has no collection", collectionOf(project, "lucide") === null);
+    const found = collectionOf(project, "lucide", join(appPackage, "app"));
+    ok("a second app's own package supplies the set", found !== null && typeof found === "object");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 done();

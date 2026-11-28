@@ -248,12 +248,21 @@ export const svgProblems = (text: string): string[] => {
  * @param {string} set
  * @returns {IconCollection | null}
  */
-export const collectionOf = (project: string, set: string): IconCollection | null => {
+export const collectionOf = (project: string, set: string, from?: string): IconCollection | null => {
+  const specifier = `@iconify-json/${set}/icons.json`;
+  let path: string | null = null;
+  if (from !== undefined) {
+    try {
+      path = createRequire(join(from, "package.json")).resolve(specifier);
+    } catch {
+      path = null;
+    }
+  }
   const relative = join(project, "node_modules", "@iconify-json", set, "icons.json");
-  let path = existsSync(relative) ? relative : null;
+  if (path === null && existsSync(relative)) path = relative;
   if (path === null) {
     try {
-      path = createRequire(join(project, "package.json")).resolve(`@iconify-json/${set}/icons.json`);
+      path = createRequire(join(project, "package.json")).resolve(specifier);
     } catch {
       return null;
     }
