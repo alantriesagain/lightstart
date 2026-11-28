@@ -308,7 +308,7 @@ interface IconMaskModule {
 }
 
 /** The `.light/icons.css` source for the names found and the app's own icons, or null when there is nothing to draw or the mask module does not resolve. */
-const iconsSource = (project: string, scans: readonly ScannedIcons[], set: string): string | null => {
+const iconsSource = (project: string, scans: readonly ScannedIcons[], set: string, from?: string): string | null => {
   const names = new Set<string>();
   const solid = new Set<string>();
   const bold = new Set<string>();
@@ -323,7 +323,7 @@ const iconsSource = (project: string, scans: readonly ScannedIcons[], set: strin
   }
   for (const name of ownByName.keys()) names.add(name);
   if (names.size === 0) return null;
-  const collection = collectionOf(project, set);
+  const collection = collectionOf(project, set, from);
   const icons: Array<{ name: string; entry: IconEntry }> = [];
   for (const name of [...names].sort()) {
     const appEntry = ownByName.get(name);
@@ -447,7 +447,7 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   for (const tag of wanted) for (const load of table[tag]?.loads ?? []) if (!wanted.has(load)) later.add(load);
   const onDemand = [...later].sort();
   const styled = new Set([...wanted, ...later]);
-  const icons = iconsSource(project, iconScans(project, helpers.source, styled, table, helpers.dev), helpers.info.icons);
+  const icons = iconsSource(project, iconScans(project, helpers.source, styled, table, helpers.dev), helpers.info.icons, isProjectApp(project, helpers.source) ? undefined : helpers.source.src);
   const iconChanged = icons === null ? remove(iconPath) : helpers.writeWhenChanged(iconPath, icons);
   const moduleChanged = helpers.writeWhenChanged(modulePath, moduleSource(order, onDemand, table));
   const styleChanged = helpers.writeWhenChanged(stylePath, styleSource(inOrder(styled, table), table, icons !== null, modulesFrom(project, dir)));

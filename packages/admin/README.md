@@ -82,6 +82,8 @@ A release build never sees any of it: `.light/admin` is generated on the dev
 server only, and the project's own `.light/app` never imports the admin or a
 tool.
 
+The admin app draws its icons from Lucide, which this package depends on (`@iconify-json/lucide`), so a project needs no icon set of its own for it. A tool names Lucide icons.
+
 ## Writing a tool
 
 A tool is another package. Its `package.json` names the admin extension it

@@ -110,7 +110,7 @@ and `renderContent`.
 
 ## Icons
 
-Icons come from an Iconify set, `lucide` unless `defineApp({ icons: "lucide" })` names another. Its collection is the npm package `@iconify-json/<set>`, a devDependency of the app: versioned, in the lockfile, and offline once installed, with no Iconify API request at run time.
+Icons come from an Iconify set, `lucide` unless `defineApp({ icons: "lucide" })` names another. Its collection is the npm package `@iconify-json/<set>`, a devDependency of the app: versioned, in the lockfile, and offline once installed, with no Iconify API request at run time. A second app generated for a project (`generate(project, { app })`) finds the set in the package its sources come from first, then in the project, so an app a package ships brings its own icons.
 
 The generation, in the same pass that finds the `lc-*` tags, reads the icon names the app's own `src/`, the source of every component it uses and the modules each imports within its package, and each running extension's module carry: `<lc-icon name="x">`, `icon="x"`, `icon: "x"`, `iconName: "x"`, and a module's `icons: ["x", ...]` array. It keeps the `solid` and `bold` variants an element asks for and the numeric `size`s, then writes `.light/icons.css` from the collection with one CSS mask rule per name; `.light/components.css` imports it, so development, tests, the build and a prerendered page draw the same icons without a loader. A project that names no icon gets no file, and a project without the set installed gets none either (`light check` reports it).
 

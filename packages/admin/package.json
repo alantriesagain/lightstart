@@ -46,6 +46,7 @@
     "./*": "./*"
   },
   "dependencies": {
+    "@iconify-json/lucide": "^1.2.157",
     "@lightstart/app": "workspace:*",
     "@lightstart/cli": "workspace:*",
     "@lightstart/components": "workspace:*",
