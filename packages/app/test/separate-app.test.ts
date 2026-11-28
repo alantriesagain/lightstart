@@ -125,6 +125,9 @@ const main = async (): Promise<void> => {
     const components = join(admin.dir, "components.js");
     ok("the admin app's tags are defined in .light/admin/components.js", existsSync(components) && readFileSync(components, "utf8").includes('defineTag("admin-panel", adminPanel);'));
     ok("the site wrote no components file for them", !existsSync(join(site.dir, "components.js")));
+    const styles = readFileSync(join(admin.dir, "components.css"), "utf8");
+    ok("the admin app's stylesheet imports the theme from the project's node_modules", styles.includes('@import "../../node_modules/@lightstart/light/theme/theme.css";'));
+    ok("its tag styles resolve from .light/admin/", styles.split("\n").filter((line) => line.startsWith("@import \"../") && !line.includes("./icons.css")).every((line) => line.startsWith('@import "../../node_modules/')));
     ok("the extension's tag with a sync: gives .light/admin/sync.js", existsSync(join(admin.dir, "sync.js")) && readFileSync(join(admin.dir, "sync.js"), "utf8").includes("View.use(syncPlugin);"));
 
     const release = await generate(project, { app: { name: "admin", src: adminSource, extensionKey: "admin" }, dev: false });
