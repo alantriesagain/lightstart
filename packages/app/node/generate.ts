@@ -16,9 +16,22 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appBase } from "../base.ts";
 
+/**
+ * One app the generation reads and the folder it writes: a project's own
+ * `src/` into `.light/`, or a separate app's sources into `.light/<name>/`.
+ */
+export interface AppSource {
+  /** The absolute folder holding the app's `app.ts`/`app.js`, routes, models, controllers, views, extensions, seeds and locales. */
+  src: string;
+  /** The absolute folder the generated files are written to. */
+  out: string;
+  /** The `light` key a dependency's extension is read from. */
+  extensionKey: string;
+}
+
 /** What one generation found and wrote. */
 export interface Generated {
-  /** The project's `.light` folder. */
+  /** The folder the generation wrote: `.light`, or `.light/<name>` for a separate app. */
   dir: string;
   /** The app's absolute source path. */
   app: string;
@@ -52,6 +65,8 @@ export interface GenerationHelpers {
   readonly dev: boolean;
   /** The app's choices the host's part of the generation reads. */
   readonly info: AppInfo;
+  /** The app's source folder, output folder and extension key. */
+  readonly source: AppSource;
   flatFiles(dir: string): string[];
   specifierFor(from: string, to: string): string;
   nameOf(file: string): string;
@@ -148,6 +163,9 @@ const inStartOrder = (controllers: string[]): string[] => {
 };
 
 const specifierFor = (from: string, to: string): string => `../${relative(from, to).split(sep).join("/")}`;
+
+/** Whether `source` is the project's own app, which owns the project's `content/` and icons. */
+export const isProjectApp = (project: string, source: AppSource): boolean => resolve(source.out) === join(resolve(project), ".light");
 
 const writeWhenChanged = (path: string, content: string): boolean => {
   const before = existsSync(path) ? readFileSync(path, "utf8") : null;
@@ -250,20 +268,21 @@ export const routesOf = async (routes: string): Promise<Record<string, unknown> 
   }
 };
 
-const manifestSource = (project: string, app: string, extension: ".ts" | ".js", models: string[], content: string | null, seeds: string[], controllers: string[], views: string[], routes: string | null, rootFile: string | null, appImports: readonly string[], extensions: readonly string[], profile: string | undefined): string => {
+const manifestSource = (source: AppSource, app: string, extension: ".ts" | ".js", models: string[], content: string | null, seeds: string[], controllers: string[], views: string[], routes: string | null, rootFile: string | null, appImports: readonly string[], extensions: readonly string[], profile: string | undefined): string => {
+  const from = dirname(source.out);
   const lines: string[] = [];
   if (extension === ".ts") lines.push('import type { AppManifest } from "@lightstart/app/manifest.ts";');
-  lines.push(`import app from "${specifierFor(project, app)}";`);
+  lines.push(`import app from "${specifierFor(from, app)}";`);
   for (const specifier of appImports) lines.push(`import ${JSON.stringify(specifier)};`);
   extensions.forEach((specifier, index) => lines.push(`import extension${String(index)} from ${JSON.stringify(specifier)};`));
-  models.forEach((file, index) => lines.push(`import model${String(index)} from "${specifierFor(project, file)}";`));
+  models.forEach((file, index) => lines.push(`import model${String(index)} from "${specifierFor(from, file)}";`));
   if (content !== null) lines.push(`import content from ${JSON.stringify(content)};`);
-  seeds.forEach((file, index) => lines.push(`import seed${String(index)} from "${specifierFor(project, file)}";`));
-  controllers.forEach((file, index) => lines.push(`import controller${String(index)} from "${specifierFor(project, file)}";`));
-  if (routes !== null) lines.push(`import routes from "${specifierFor(project, routes)}";`);
+  seeds.forEach((file, index) => lines.push(`import seed${String(index)} from "${specifierFor(from, file)}";`));
+  controllers.forEach((file, index) => lines.push(`import controller${String(index)} from "${specifierFor(from, file)}";`));
+  if (routes !== null) lines.push(`import routes from "${specifierFor(from, routes)}";`);
   for (const file of views) {
-    if (rootFile !== null && file === rootFile) lines.push(`import rootView from "${specifierFor(project, file)}";`);
-    else lines.push(`import "${specifierFor(project, file)}";`);
+    if (rootFile !== null && file === rootFile) lines.push(`import rootView from "${specifierFor(from, file)}";`);
+    else lines.push(`import "${specifierFor(from, file)}";`);
   }
 
   lines.push("");
@@ -354,8 +373,8 @@ interface PackageExtension {
   devOnly: boolean;
 }
 
-/** The dependencies whose package.json names a `light.extension` module, sorted by package name. */
-export const extensionPackages = (project: string): PackageExtension[] => {
+/** The dependencies whose package.json names a module under `light.<extensionKey>`, sorted by package name. */
+export const extensionPackages = (project: string, extensionKey = "extension"): PackageExtension[] => {
   const require = createRequire(join(project, "package.json"));
   const found: Array<{ name: string; module: string; devOnly: boolean }> = [];
   for (const name of dependencyNames(project)) {
@@ -364,7 +383,7 @@ export const extensionPackages = (project: string): PackageExtension[] => {
     const pkg = readJson(path);
     if (!isRecord(pkg) || !isRecord(pkg["light"])) continue;
     const light = pkg["light"];
-    const extension = light["extension"];
+    const extension = light[extensionKey];
     if (typeof extension !== "string") continue;
     const module = extension.replace(/^\.\//, "");
     if (module.length === 0) continue;
@@ -378,14 +397,14 @@ export const extensionPackages = (project: string): PackageExtension[] => {
 /** Whether an app's own extension file is dev-only by its `.dev.ts` or `.dev.js` name. */
 const devExtension = (file: string): boolean => nameOf(file).endsWith(".dev");
 
-/** The extensions the manifest imports: the dependencies' package modules, then the app's own `src/extensions` files, both sorted; a dev-only one only when `dev`. */
-const extensionImports = (project: string, helpers: Pick<GenerationHelpers, "specifierFor">, dev: boolean): string[] => [
-  ...extensionPackages(project)
+/** The extensions the manifest imports: the dependencies' modules under the app's extension key, then the app's own `extensions/` files, both sorted; a dev-only one only when `dev`. */
+const extensionImports = (project: string, source: AppSource, helpers: Pick<GenerationHelpers, "specifierFor">, dev: boolean): string[] => [
+  ...extensionPackages(project, source.extensionKey)
     .filter((entry) => dev || !entry.devOnly)
     .map((entry) => entry.specifier),
-  ...flatFiles(join(project, "src", "extensions"))
+  ...flatFiles(join(source.src, "extensions"))
     .filter((file) => dev || !devExtension(file))
-    .map((file) => helpers.specifierFor(project, file)),
+    .map((file) => helpers.specifierFor(dirname(source.out), file)),
 ];
 
 interface LocalePackage {
@@ -424,9 +443,9 @@ interface LocaleImport {
  * such as `pt-BR` over its base language's words, `pt`); remove it when the project does not
  * depend on `@lightstart/i18n`.
  */
-const writeLocales = (project: string, dir: string, locale: string, helpers: GenerationHelpers): HostPrepared => {
+const writeLocales = (project: string, source: AppSource, locale: string, helpers: GenerationHelpers): HostPrepared => {
   const extension = helpers.extension;
-  const path = join(dir, `locales${extension}`);
+  const path = join(source.out, `locales${extension}`);
   if (!declaresI18n(project)) return { changed: remove(path), imports: [] };
 
   const imports: string[] = [];
@@ -441,10 +460,10 @@ const writeLocales = (project: string, dir: string, locale: string, helpers: Gen
       fromPackages.push({ language: file.replace(/\.js$/, ""), alias });
     }
   }
-  for (const file of flatFiles(join(project, "src", "locales"))) {
+  for (const file of flatFiles(join(source.src, "locales"))) {
     const alias = `locale${String(count)}`;
     count += 1;
-    imports.push(`import ${alias} from ${JSON.stringify(helpers.specifierFor(project, file))};`);
+    imports.push(`import ${alias} from ${JSON.stringify(helpers.specifierFor(dirname(source.out), file))};`);
     fromProject.push({ language: nameOf(file), alias });
   }
 
@@ -536,8 +555,9 @@ const contentFolders = (project: string): { name: string; dir: string }[] => {
  * as built JSON files and read through the content store instead. A folder
  * naming a model the app does not have is an error naming both.
  */
-const writeContent = async (project: string, dir: string, models: string[], extension: ".ts" | ".js", helpers: GenerationHelpers): Promise<{ changed: boolean; specifier: string | null }> => {
-  const path = join(dir, `content${extension}`);
+const writeContent = async (project: string, source: AppSource, models: string[], extension: ".ts" | ".js", helpers: GenerationHelpers): Promise<{ changed: boolean; specifier: string | null }> => {
+  const path = join(source.out, `content${extension}`);
+  if (!isProjectApp(project, source)) return { changed: remove(path), specifier: null };
   if (!declaresContent(project)) return { changed: remove(path), specifier: null };
   const folders = contentFolders(project);
   if (folders.length === 0) return { changed: remove(path), specifier: null };
@@ -568,8 +588,8 @@ const writeContent = async (project: string, dir: string, models: string[], exte
   }
   if (Object.keys(data).length === 0) return { changed: remove(path), specifier: null };
 
-  const source = `const content = ${JSON.stringify(data, null, 2)};\n\nexport default content;\n`;
-  return { changed: helpers.writeWhenChanged(path, source), specifier: `./content${extension}` };
+  const body = `const content = ${JSON.stringify(data, null, 2)};\n\nexport default content;\n`;
+  return { changed: helpers.writeWhenChanged(path, body), specifier: `./content${extension}` };
 };
 
 /** The generation of host `host` (`@lightstart/app/<host>/generate.ts`); an error naming it when there is none. */
@@ -586,10 +606,10 @@ const hostGeneration = async (host: string): Promise<HostGeneration> => {
   return part;
 };
 
-/** The app's source path and language; null when there is none, an error when both are there. */
-export const appOf = (project: string): { path: string; extension: ".ts" | ".js" } | null => {
-  const ts = join(project, "src", "app.ts");
-  const js = join(project, "src", "app.js");
+/** The app's source path and language in `src`; null when there is none, an error when both are there. */
+const appIn = (src: string): { path: string; extension: ".ts" | ".js" } | null => {
+  const ts = join(src, "app.ts");
+  const js = join(src, "app.js");
   const hasTs = existsSync(ts);
   const hasJs = existsSync(js);
   if (hasTs && hasJs) throw new Error(`The app has both src/app.ts and src/app.js; keep one of them`);
@@ -598,16 +618,19 @@ export const appOf = (project: string): { path: string; extension: ".ts" | ".js"
   return null;
 };
 
-/** The project's seed files, `src/seed` always and `src/seed.dev` when `dev`; each in the app's language. */
-const seedFiles = (project: string, extension: ".ts" | ".js", dev: boolean): string[] => {
+/** The app's source path and language; null when there is none, an error when both are there. */
+export const appOf = (project: string): { path: string; extension: ".ts" | ".js" } | null => appIn(join(project, "src"));
+
+/** The app's seed files in `src`, `seed` always and `seed.dev` when `dev`; each in the app's language. */
+const seedFiles = (src: string, extension: ".ts" | ".js", dev: boolean): string[] => {
   const names = dev ? ["seed", "seed.dev"] : ["seed"];
-  return names.map((name) => join(project, "src", `${name}${extension}`)).filter((path) => existsSync(path));
+  return names.map((name) => join(src, `${name}${extension}`)).filter((path) => existsSync(path));
 };
 
-/** The project's optional worker module, `.ts` or `.js`; null when it has none, an error naming both when it has both. */
-export const workerPathOf = (project: string): string | null => {
-  const ts = join(project, "src", "worker.ts");
-  const js = join(project, "src", "worker.js");
+/** The app's optional worker module in `src`, `.ts` or `.js`; null when it has none, an error naming both when it has both. */
+export const workerPathIn = (src: string): string | null => {
+  const ts = join(src, "worker.ts");
+  const js = join(src, "worker.js");
   const hasTs = existsSync(ts);
   const hasJs = existsSync(js);
   if (hasTs && hasJs) throw new Error(`The app has both src/worker.ts and src/worker.js; keep one of them`);
@@ -616,13 +639,19 @@ export const workerPathOf = (project: string): string | null => {
   return null;
 };
 
-/** The project's routes module, `.ts` or `.js`; null when it has none. */
-export const routesPathOf = (project: string): string | null => {
-  const ts = join(project, "src", "routes.ts");
+/** The project's optional worker module, `.ts` or `.js`; null when it has none, an error naming both when it has both. */
+export const workerPathOf = (project: string): string | null => workerPathIn(join(project, "src"));
+
+/** The app's routes module in `src`, `.ts` or `.js`; null when it has none. */
+const routesPathIn = (src: string): string | null => {
+  const ts = join(src, "routes.ts");
   if (existsSync(ts)) return ts;
-  const js = join(project, "src", "routes.js");
+  const js = join(src, "routes.js");
   return existsSync(js) ? js : null;
 };
+
+/** The project's routes module, `.ts` or `.js`; null when it has none. */
+export const routesPathOf = (project: string): string | null => routesPathIn(join(project, "src"));
 
 /** What a generation reads: `dev` includes `src/seed.dev` (a release build passes false). */
 export interface GenerateOptions {
@@ -630,20 +659,30 @@ export interface GenerateOptions {
   dev?: boolean;
   /** The named profile (`defineApp({ profiles })`) the manifest carries; none when absent. */
   profile?: string;
+  /** A second app beside the project's own: its sources, its output folder name, and the dependencies' extension key. */
+  app?: { name: string; src: string; extensionKey?: string };
 }
 
-/** Generate the project's `.light` manifest and entry; null when there is no `src/app.ts` or `src/app.js`. */
+/** The app this generation reads and the folder it writes. */
+const sourceFor = (project: string, app: GenerateOptions["app"]): AppSource => {
+  if (app === undefined) return { src: join(project, "src"), out: join(project, ".light"), extensionKey: "extension" };
+  if (!/^[A-Za-z0-9._-]+$/.test(app.name) || app.name === "." || app.name === "..") throw new Error(`The app's name "${app.name}" is not a folder name (letters, digits, dots, dashes and underscores)`);
+  return { src: resolve(app.src), out: join(project, ".light", app.name), extensionKey: app.extensionKey ?? "extension" };
+};
+
+/** Generate the project's `.light` manifest and entry, or a separate app's under `.light/<name>`; null when there is no `app.ts` or `app.js`. */
 export const generate = async (projectPath: string, options: GenerateOptions = {}): Promise<Generated | null> => {
   const project = resolve(projectPath);
-  const found = appOf(project);
+  const source = sourceFor(project, options.app);
+  const found = appIn(source.src);
   if (found === null) return null;
   const app = found.path;
 
-  const models = flatFiles(join(project, "src", "models"));
-  const seeds = seedFiles(project, found.extension, options.dev !== false);
-  const controllers = inStartOrder(flatFiles(join(project, "src", "controllers")));
-  const views = flatFiles(join(project, "src", "views"));
-  const routes = routesPathOf(project);
+  const models = flatFiles(join(source.src, "models"));
+  const seeds = seedFiles(source.src, found.extension, options.dev !== false);
+  const controllers = inStartOrder(flatFiles(join(source.src, "controllers")));
+  const views = flatFiles(join(source.src, "views"));
+  const routes = routesPathIn(source.src);
 
   const info = await infoOf(app);
   const profile = options.profile === undefined || options.profile === "" ? undefined : options.profile;
@@ -652,20 +691,20 @@ export const generate = async (projectPath: string, options: GenerateOptions = {
     throw new Error(`The app has no profile "${profile}"; it defines ${list || "none"}`);
   }
   const extension = info.host === "tui" ? ".ts" : found.extension;
-  const dir = join(project, ".light");
+  const dir = source.out;
   mkdirSync(dir, { recursive: true });
   const manifest = join(dir, `app${extension}`);
   const main = join(dir, `main${extension}`);
   const part = await hostGeneration(info.host);
   const rootFile = part.rootView ? rootFileOf(views, info.root) : null;
   const dev = options.dev !== false;
-  const helpers = { extension, worker: info.worker, dev, info, flatFiles, specifierFor, nameOf, writeWhenChanged };
-  const locales = writeLocales(project, dir, info.locale, helpers);
-  const content = await writeContent(project, dir, models, extension, helpers);
+  const helpers = { extension, worker: info.worker, dev, info, source, flatFiles, specifierFor, nameOf, writeWhenChanged };
+  const locales = writeLocales(project, source, info.locale, helpers);
+  const content = await writeContent(project, source, models, extension, helpers);
   const prepared = part.prepare === undefined ? { changed: false, imports: [] } : await part.prepare(project, dir, helpers);
   const appImports = [...locales.imports, ...prepared.imports];
-  const extensions = extensionImports(project, helpers, options.dev !== false);
-  const wroteManifest = writeWhenChanged(manifest, manifestSource(project, app, extension, models, content.specifier, seeds, controllers, views, routes, rootFile, appImports, extensions, profile));
+  const extensions = extensionImports(project, source, helpers, options.dev !== false);
+  const wroteManifest = writeWhenChanged(manifest, manifestSource(source, app, extension, models, content.specifier, seeds, controllers, views, routes, rootFile, appImports, extensions, profile));
   const written = await part.write(project, dir, main, helpers);
 
   return {

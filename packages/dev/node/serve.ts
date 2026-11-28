@@ -5,7 +5,7 @@
  */
 import { readFile, stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { join, resolve as resolvePath } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import type { CommandContext } from "@lightstart/cli";
 import { App, fail, redirect } from "@lightstart/server";
 import { serve, type NodeServer } from "@lightstart/server/node";
@@ -180,6 +180,22 @@ export const startServer = async (ctx: CommandContext, args: ServeArgs): Promise
       watchers.push(
         startWatcher(watched.dir, (event) => {
           const path = watchedPath(watched.label, event.path);
+          sockets.broadcast({ type: "file-changed", path });
+          void ctx.cli.runHook("serve:file-changed", { ...extension.payload, path, type: event.type } as unknown as ServeFileChangedPayload);
+        }, ctx.log),
+      );
+    }
+    for (const shell of extension.shells) {
+      const file = extension.shellFilePath(shell.file);
+      const dir = dirname(file);
+      const rel = relative(projectDir, dir);
+      const inside = rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+      const segments = rel === "" ? [] : rel.split(/[\\/]/);
+      if (inside && !segments.some((segment) => segment === "node_modules" || segment === ".git" || segment === ".deployed")) continue;
+      const label = shell.prefix.replace(/^\/+/, "");
+      watchers.push(
+        startWatcher(dir, (event) => {
+          const path = watchedPath(label, event.path);
           sockets.broadcast({ type: "file-changed", path });
           void ctx.cli.runHook("serve:file-changed", { ...extension.payload, path, type: event.type } as unknown as ServeFileChangedPayload);
         }, ctx.log),

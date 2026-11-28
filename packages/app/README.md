@@ -321,6 +321,8 @@ A `Controller` subclass follows a model with `liveRows`, which needs nothing reg
 
 `light app`, `serve:before`, `serve:file-changed`, the build extension and the test extension all call the same generator. It does nothing in a folder without `src/app.ts` or `src/app.js`, and a project with both is an error naming both.
 
+A project may have a second, separate app beside its own, its sources in a package rather than in the project's `src/`. `generate(project, { app: { name, src, extensionKey } })` reads that app's `app.ts`/`app.js`, routes, models, controllers, views, extensions, seeds and locales from the absolute `src` folder, and writes them to `<project>/.light/<name>/`. Dependencies, `node_modules`, package tag tables, locales and adapter types are still the project's. Extensions come from the dependencies' `light[extensionKey]` (`"extension"` by default) as well as `<src>/extensions/`, so a package declaring `"light": { "admin": "./admin.js" }` fills the app whose `extensionKey` is `"admin"` and not the site. The components and sync generation scan `<src>` for written tags and use that key's running extensions for its tag rule. Content (`@lightstart/content`) belongs to the project's own app: with `app` given the generation writes no content.
+
 `.light/app.ts` is the same for every host: static imports of every model, controller and view (and `src/routes.ts` when present), plus the manifest:
 
 ```ts
