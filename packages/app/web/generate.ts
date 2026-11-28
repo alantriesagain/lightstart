@@ -238,8 +238,64 @@ const frontmatterIcons = (text: string): string => {
 };
 
 /** Every icon the app's own sources and the component modules it uses name; the project's `content/` belongs to its own app. */
-const iconScans = (project: string, source: AppSource, tags: ReadonlySet<string>, table: TagTable): ScannedIcons[] => {
-  const files = [...sources(source.src), ...componentSources(project, tags, table)];
+const RELATIVE_IMPORT = /(?:import|export)[^"'`]*?from\s*["'](\.{1,2}\/[^"']+)["']|import\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)|import\s*["'](\.{1,2}\/[^"']+)["']/g;
+
+/** The folder of the package `file` belongs to: the nearest folder above it holding a `package.json`. */
+const packageRootOf = (file: string): string => {
+  let dir = dirname(file);
+  while (!existsSync(join(dir, "package.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) return dirname(file);
+    dir = parent;
+  }
+  return dir;
+};
+
+/** A relative specifier from `file` as the file it names: as written, or with `.js`/`.ts` swapped or added; null when none exists. */
+const resolveRelative = (file: string, specifier: string): string | null => {
+  const base = join(dirname(file), specifier);
+  const candidates = [base, base.replace(/\.js$/, ".ts"), base.replace(/\.ts$/, ".js"), `${base}.js`, `${base}.ts`];
+  for (const candidate of candidates) if (existsSync(candidate) && !candidate.endsWith("/")) return candidate;
+  return null;
+};
+
+/** `files` and every module they import by a relative path, transitively, never leaving each file's own package. */
+const packageClosure = (files: readonly string[]): string[] => {
+  const seen = new Set<string>();
+  const queue = [...files];
+  while (queue.length > 0) {
+    const file = queue.shift();
+    if (file === undefined || seen.has(file)) continue;
+    seen.add(file);
+    const root = packageRootOf(file);
+    for (const match of readFileSync(file, "utf8").matchAll(RELATIVE_IMPORT)) {
+      const specifier = match[1] ?? match[2] ?? match[3];
+      if (specifier === undefined) continue;
+      const target = resolveRelative(file, specifier);
+      if (target !== null && !seen.has(target) && relative(root, target).split("/")[0] !== ".." && /\.(js|ts)$/.test(target)) queue.push(target);
+    }
+  }
+  return [...seen];
+};
+
+/** The module files of the running extensions of `source`'s key: what their routes, slots and fills name. */
+const extensionModules = (project: string, source: AppSource, dev: boolean): string[] => {
+  const require = createRequire(join(project, "package.json"));
+  const files: string[] = [];
+  for (const entry of extensionPackages(project, source.extensionKey)) {
+    if (!dev && entry.devOnly) continue;
+    try {
+      files.push(require.resolve(entry.specifier));
+    } catch {
+      continue;
+    }
+  }
+  return files;
+};
+
+const iconScans = (project: string, source: AppSource, tags: ReadonlySet<string>, table: TagTable, dev: boolean): ScannedIcons[] => {
+  const packaged = packageClosure([...componentSources(project, tags, table), ...extensionModules(project, source, dev)]);
+  const files = [...sources(source.src), ...packaged];
   const content = isProjectApp(project, source)
     ? markdown(join(project, "content")).map((file) => scanIcons(frontmatterIcons(readFileSync(file, "utf8"))))
     : [];
@@ -391,7 +447,7 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   for (const tag of wanted) for (const load of table[tag]?.loads ?? []) if (!wanted.has(load)) later.add(load);
   const onDemand = [...later].sort();
   const styled = new Set([...wanted, ...later]);
-  const icons = iconsSource(project, iconScans(project, helpers.source, styled, table), helpers.info.icons);
+  const icons = iconsSource(project, iconScans(project, helpers.source, styled, table, helpers.dev), helpers.info.icons);
   const iconChanged = icons === null ? remove(iconPath) : helpers.writeWhenChanged(iconPath, icons);
   const moduleChanged = helpers.writeWhenChanged(modulePath, moduleSource(order, onDemand, table));
   const styleChanged = helpers.writeWhenChanged(stylePath, styleSource(inOrder(styled, table), table, icons !== null, modulesFrom(project, dir)));

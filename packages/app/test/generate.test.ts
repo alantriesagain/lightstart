@@ -530,6 +530,24 @@ const main = async (): Promise<void> => {
     rmSync(withSyncedExtension, { recursive: true, force: true });
   }
 
+  const withIconHelpers = copyWithComponents();
+  try {
+    addExtensionTagPackage(withIconHelpers, "@example/tool", { "tool-page": { module: "tool-page.js" } });
+    const tool = join(withIconHelpers, "node_modules", "@example/tool");
+    writeFileSync(join(tool, "tool-page.js"), 'import { defineComponent } from "@lightstart/light";\nimport { header } from "./parts/header.js";\n\nexport default defineComponent({ tag: "tool-page", render: () => header() });\n');
+    mkdirSync(join(tool, "parts"));
+    writeFileSync(join(tool, "parts", "header.js"), 'import { html } from "@lightstart/light/html";\n\nexport const header = () => html`<lc-icon name="star"></lc-icon>`;\n');
+    writeFileSync(join(tool, "extension.js"), 'import { defineExtension } from "@lightstart/app/extensions.ts";\n\nconst section = { id: "tool", title: "Tool", icon: "calendar", path: "/tool" };\n\nexport default defineExtension({ name: "tool", fills: [], meta: section });\n');
+    const generated = await generate(withIconHelpers);
+    ok("an icon-helper app has an app", generated !== null);
+    if (generated === null) return done();
+    const icons = readFileSync(join(generated.dir, "icons.css"), "utf8");
+    ok("an icon a tag module's own helper draws is in icons.css", icons.includes('[name="star"]'));
+    ok("an icon a running extension's module names is in icons.css", icons.includes('[name="calendar"]'));
+  } finally {
+    rmSync(withIconHelpers, { recursive: true, force: true });
+  }
+
   const withPlainTags = copy();
   try {
     addTagPackage(withPlainTags, "@acme/camera", "cam-preview", "cam-preview.js");
