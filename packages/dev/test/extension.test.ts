@@ -4,7 +4,7 @@
  * a mutable importmap, the page renderer and page file, base paths, watched folders, preview
  * ports and the payload serve hooks receive.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { CommandContext } from "@lightstart/cli";
@@ -34,6 +34,7 @@ const cli: CommandContext["cli"] = {
 
 const root = mkdtempSync(join(tmpdir(), "dev-extension-"));
 const pageDir = mkdtempSync(join(tmpdir(), "dev-extension-page-"));
+const shellDir = mkdtempSync(join(tmpdir(), "dev-shell-"));
 writeFileSync(join(root, "mod.ts"), 'import { dep } from "dep";\nimport { extra } from "extra";\nexport const answer: number = 42;\nexport const both: string = dep + extra;\n');
 writeFileSync(join(pageDir, "page.html"), "<html><body>the named page</body></html>");
 
@@ -94,6 +95,26 @@ const main = async (): Promise<void> => {
   named.app.all("/*", async (c) => (await namedPipeline.handle(c)) ?? fail("Not found: " + c.path, 404));
   eq("pageFile names the page when there is no index.html", await bodyOf(await request(named.app, "GET", "/")), "<html><body>the named page</body></html>");
 
+  writeFileSync(join(shellDir, "index.html"), "<html><head></head><body>project page</body></html>");
+  writeFileSync(join(shellDir, "shell.html"), '<html><head><script type="importmap">{"imports":{"old":"/old.js"}}</script></head><body>admin page</body></html>');
+  mkdirSync(join(shellDir, "admin"));
+  writeFileSync(join(shellDir, "admin", "file.js"), "export const value = 1;\n");
+  const withShell = new ServeExtension(shellDir, { "@lightstart/light": "/light.js" });
+  withShell.shell("/admin/", "shell.html");
+  const shellPipeline = createPipeline({ projectDir: shellDir, log, cli, routes: [], importmap: withShell.importmap, watch: true, extension: withShell });
+  withShell.app.all("/*", async (c) => (await shellPipeline.handle(c)) ?? fail("Not found: " + c.path, 404));
+  const adminRoot = await bodyOf(await request(withShell.app, "GET", "/admin"));
+  ok("a shell prefix answers its HTML", adminRoot.includes("admin page"));
+  ok("with the merged importmap injected", adminRoot.includes('<script type="importmap">') && adminRoot.includes('"@lightstart/light":"/light.js"') && !adminRoot.includes("/old.js"));
+  ok("and the reload client under --watch", adminRoot.includes("/__light/reload.js"));
+  const adminDeep = await bodyOf(await request(withShell.app, "GET", "/admin/x/y"));
+  ok("a deeper path under the prefix answers it too", adminDeep.includes("admin page") && adminDeep.includes('"@lightstart/light":"/light.js"'));
+  const adminFile = await request(withShell.app, "GET", "/admin/file.js");
+  eq("an existing file under the prefix is served as the file", await bodyOf(adminFile), "export const value = 1;\n");
+  ok("with its JavaScript type", (adminFile.headers.get("content-type") ?? "").startsWith("text/javascript"));
+  const projectRoot = await bodyOf(await request(withShell.app, "GET", "/"));
+  ok("the project's own page is unchanged", projectRoot.includes("project page") && projectRoot.includes('"@lightstart/light":"/light.js"'));
+
   extension.payload.greeting = "hi-from-ext";
   let seen = "";
   const before = (_ctx: CommandContext, payload: ServeBeforePayload): void => {
@@ -111,4 +132,5 @@ try {
 } finally {
   rmSync(root, { recursive: true, force: true });
   rmSync(pageDir, { recursive: true, force: true });
+  rmSync(shellDir, { recursive: true, force: true });
 }

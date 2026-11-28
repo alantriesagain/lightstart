@@ -11,8 +11,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { icon } from "@lightstart/light/theme/icons.js";
 import type { IconEntry } from "@lightstart/light/theme";
-import { dependencyNames, extensionPackages, packageJsonOf, workerPathOf } from "../node/generate.ts";
-import type { GenerationHelpers, HostGeneration, HostPrepared } from "../node/generate.ts";
+import { dependencyNames, extensionPackages, isProjectApp, packageJsonOf, workerPathIn } from "../node/generate.ts";
+import type { AppSource, GenerationHelpers, HostGeneration, HostPrepared } from "../node/generate.ts";
 import { collectionOf, ownIcons, scanIcons } from "../node/icons.ts";
 import type { ScannedIcons } from "../node/icons.ts";
 import { scanSync } from "../node/sync.ts";
@@ -157,10 +157,10 @@ const sources = (dir: string): string[] => {
   return files.sort();
 };
 
-/** The tags the project's sources write, among the table's. */
-const writtenTags = (project: string, table: TagTable): string[] => {
+/** The tags the app's sources write, among the table's. */
+const writtenTags = (src: string, table: TagTable): string[] => {
   const found = new Set<string>();
-  for (const file of sources(join(project, "src"))) {
+  for (const file of sources(src)) {
     for (const match of readFileSync(file, "utf8").matchAll(WRITTEN)) {
       const tag = match[1];
       if (tag !== undefined && Object.prototype.hasOwnProperty.call(table, tag)) found.add(tag);
@@ -169,10 +169,10 @@ const writtenTags = (project: string, table: TagTable): string[] => {
   return [...found];
 };
 
-/** Every tag of a package whose extension is part of the manifest, whether or not the project's sources write it. */
-const extensionTags = (project: string, table: TagTable, dev: boolean): string[] => {
+/** Every tag of a package whose extension is part of the manifest, whether or not the app's sources write it. */
+const extensionTags = (project: string, table: TagTable, dev: boolean, extensionKey: string): string[] => {
   const active = new Set(
-    extensionPackages(project)
+    extensionPackages(project, extensionKey)
       .filter((entry) => dev || !entry.devOnly)
       .map((entry) => entry.name),
   );
@@ -237,10 +237,12 @@ const frontmatterIcons = (text: string): string => {
   return [...text.slice(0, end).matchAll(FRONTMATTER_ICON)].map((match) => `icon: "${match[1] ?? ""}"`).join("\n");
 };
 
-/** Every icon the project's own sources and the component modules it uses name. */
-const iconScans = (project: string, tags: ReadonlySet<string>, table: TagTable): ScannedIcons[] => {
-  const files = [...sources(join(project, "src")), ...componentSources(project, tags, table)];
-  const content = markdown(join(project, "content")).map((file) => scanIcons(frontmatterIcons(readFileSync(file, "utf8"))));
+/** Every icon the app's own sources and the component modules it uses name; the project's `content/` belongs to its own app. */
+const iconScans = (project: string, source: AppSource, tags: ReadonlySet<string>, table: TagTable): ScannedIcons[] => {
+  const files = [...sources(source.src), ...componentSources(project, tags, table)];
+  const content = isProjectApp(project, source)
+    ? markdown(join(project, "content")).map((file) => scanIcons(frontmatterIcons(readFileSync(file, "utf8"))))
+    : [];
   return [...files.map((file) => scanIcons(readFileSync(file, "utf8"))), ...content];
 };
 
@@ -353,10 +355,10 @@ const remove = (path: string): boolean => {
   return true;
 };
 
-/** The project's optional PWA config, `src/pwa.ts` or `.js`; null when it has none, an error naming both when it has both. */
-const pwaPathOf = (project: string): string | null => {
-  const ts = join(project, "src", "pwa.ts");
-  const js = join(project, "src", "pwa.js");
+/** The app's optional PWA config in `src`, `pwa.ts` or `.js`; null when it has none, an error naming both when it has both. */
+const pwaPathOf = (src: string): string | null => {
+  const ts = join(src, "pwa.ts");
+  const js = join(src, "pwa.js");
   const hasTs = existsSync(ts);
   const hasJs = existsSync(js);
   if (hasTs && hasJs) throw new Error(`The app has both src/pwa.ts and src/pwa.js; keep one of them`);
@@ -372,8 +374,8 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   const stylePath = join(dir, "components.css");
   const iconPath = join(dir, "icons.css");
   const table = tableFor(project);
-  const written = table === null ? [] : writtenTags(project, table);
-  const routed = table === null ? [] : extensionTags(project, table, helpers.dev);
+  const written = table === null ? [] : writtenTags(helpers.source.src, table);
+  const routed = table === null ? [] : extensionTags(project, table, helpers.dev, helpers.source.extensionKey);
   const wanted = table === null ? new Set<string>() : neededTags([...written, ...routed], table);
   if (table === null || wanted.size === 0) {
     const found = remove(modulePath);
@@ -386,17 +388,17 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   for (const tag of wanted) for (const load of table[tag]?.loads ?? []) if (!wanted.has(load)) later.add(load);
   const onDemand = [...later].sort();
   const styled = new Set([...wanted, ...later]);
-  const icons = iconsSource(project, iconScans(project, styled, table), helpers.info.icons);
+  const icons = iconsSource(project, iconScans(project, helpers.source, styled, table), helpers.info.icons);
   const iconChanged = icons === null ? remove(iconPath) : helpers.writeWhenChanged(iconPath, icons);
   const moduleChanged = helpers.writeWhenChanged(modulePath, moduleSource(order, onDemand, table));
   const styleChanged = helpers.writeWhenChanged(stylePath, styleSource(inOrder(styled, table), table, icons !== null));
   return { changed: moduleChanged || styleChanged || iconChanged, imports: [`./components${extension}`] };
 };
 
-/** The package tags the project's sources write and its running extensions bring, with those they use and load: the modules the generation defines. */
-const usedTags = (project: string, table: TagTable | null, dev: boolean): Set<string> => {
+/** The package tags the app's sources write and its running extensions bring, with those they use and load: the modules the generation defines. */
+const usedTags = (project: string, src: string, table: TagTable | null, dev: boolean, extensionKey: string): Set<string> => {
   if (table === null) return new Set();
-  const wanted = neededTags([...writtenTags(project, table), ...extensionTags(project, table, dev)], table);
+  const wanted = neededTags([...writtenTags(src, table), ...extensionTags(project, table, dev, extensionKey)], table);
   for (const tag of [...wanted]) for (const load of table[tag]?.loads ?? []) wanted.add(load);
   return wanted;
 };
@@ -408,7 +410,7 @@ const writeSync = (project: string, dir: string, helpers: GenerationHelpers): Ho
   const table = tableFor(project);
   let sync = false;
   let binder = false;
-  for (const file of [...sources(join(project, "src")), ...(table === null ? [] : componentSources(project, usedTags(project, table, helpers.dev), table))]) {
+  for (const file of [...sources(helpers.source.src), ...(table === null ? [] : componentSources(project, usedTags(project, helpers.source.src, table, helpers.dev, helpers.source.extensionKey), table))]) {
     const scan = scanSync(readFileSync(file, "utf8"));
     sync = sync || scan.sync;
     binder = binder || scan.binder;
@@ -433,19 +435,21 @@ const generation: HostGeneration = {
     return { changed: sync.changed || components.changed, imports: [...sync.imports, ...components.imports] };
   },
   async write(project, dir, main, helpers) {
-    const pwaPath = pwaPathOf(project);
-    if (pwaPath !== null && !dependencyNames(project).includes("@lightstart/pwa")) throw new Error(`The app has ${pwaPath.slice(project.length + 1)} but does not declare @lightstart/pwa; add it to package.json`);
+    const src = helpers.source.src;
+    const from = dirname(dir);
+    const pwaPath = pwaPathOf(src);
+    if (pwaPath !== null && !dependencyNames(project).includes("@lightstart/pwa")) throw new Error(`The app has ${pwaPath.slice(src.length + 1)} but does not declare @lightstart/pwa; add it to package.json`);
     const workerPath = join(dir, "worker.js");
     const adapterTypes = projectAdapterTypes(project, helpers.info);
     const adapterLines = adapterTypes.map((entry, index) => `import { ${entry.exported} as ProjectAdapter${String(index)} } from ${JSON.stringify(entry.specifier)};`);
     const adapterExpressions = adapterTypes.map((_entry, index) => `new ProjectAdapter${String(index)}()`);
     let changed = false;
     if (helpers.worker) {
-      const models = helpers.flatFiles(join(project, "src", "models"));
-      const ownWorker = workerPathOf(project);
-      const lines = ['import { serveModels } from "@lightstart/app/web/worker-entry";', `import app from "${helpers.specifierFor(project, join(project, "src", `app${helpers.extension}`))}";`];
-      models.forEach((file, index) => lines.push(`import model${String(index)} from "${helpers.specifierFor(project, file)}";`));
-      if (ownWorker !== null) lines.push(`import worker from "${helpers.specifierFor(project, ownWorker)}";`);
+      const models = helpers.flatFiles(join(src, "models"));
+      const ownWorker = workerPathIn(src);
+      const lines = ['import { serveModels } from "@lightstart/app/web/worker-entry";', `import app from "${helpers.specifierFor(from, join(src, `app${helpers.extension}`))}";`];
+      models.forEach((file, index) => lines.push(`import model${String(index)} from "${helpers.specifierFor(from, file)}";`));
+      if (ownWorker !== null) lines.push(`import worker from "${helpers.specifierFor(from, ownWorker)}";`);
       if (adapterTypes.length > 0) {
         lines.push('import { registerAdapterType } from "@lightstart/app/stores.ts";');
         lines.push(...adapterLines);
@@ -497,7 +501,7 @@ const generation: HostGeneration = {
     }
     const lines = ['import { start } from "@lightstart/app/web";', `import manifest from "./app${helpers.extension}";`];
     if (pwaPath !== null) {
-      lines.push(`import pwaConfig from "${helpers.specifierFor(project, pwaPath)}";`);
+      lines.push(`import pwaConfig from "${helpers.specifierFor(from, pwaPath)}";`);
       lines.push('import { registerPwa } from "@lightstart/pwa/page";');
     }
     lines.push(...featureImports, "");

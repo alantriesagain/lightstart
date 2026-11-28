@@ -75,6 +75,12 @@ export const createPipeline = (options: PipelineOptions): Pipeline => {
     return { prefix, files: new Static({ root: root.dir, ...staticOptions }) };
   });
 
+  const pageReply = (c: Context, raw: string | null): Reply => {
+    if (raw === null) return text("404 Not Found", 404).header("cache-control", "no-store");
+    const body = extension === undefined ? renderShell(raw, options.importmap, { reload: options.watch }) : extension.renderPage(c, raw, options.watch);
+    return noStore(html(body));
+  };
+
   const shell = async (c: Context): Promise<Reply> => {
     let raw: string | null = null;
     try {
@@ -89,9 +95,17 @@ export const createPipeline = (options: PipelineOptions): Pipeline => {
         raw = await readFile(path, "utf8").catch(() => null);
       }
     }
-    if (raw === null) return text("404 Not Found", 404).header("cache-control", "no-store");
-    const body = extension === undefined ? renderShell(raw, options.importmap, { reload: options.watch }) : extension.renderPage(c, raw, options.watch);
-    return noStore(html(body));
+    return pageReply(c, raw);
+  };
+
+  const extraShell = async (c: Context): Promise<Reply | null> => {
+    if (extension === undefined) return null;
+    for (const shell of extension.shells) {
+      if (c.path !== shell.prefix && !c.path.startsWith(shell.prefix + "/")) continue;
+      const raw = await readFile(extension.shellFilePath(shell.file), "utf8").catch(() => null);
+      return pageReply(c, raw);
+    }
+    return null;
   };
 
   const file = async (c: Context, rest: string): Promise<Reply | null> => {
@@ -132,6 +146,10 @@ export const createPipeline = (options: PipelineOptions): Pipeline => {
       const rest = c.path.replace(/^\/+/, "");
       const reply = (await file(c, rest)) ?? (await rootFile(c)) ?? (await publicFile(c, rest));
       if (reply !== null) return noStore(reply);
+    }
+    if (c.method === "GET" || c.method === "HEAD") {
+      const second = await extraShell(c);
+      if (second !== null) return second;
     }
     if (c.path === "/" || !hasExtension(c.path)) return await shell(c);
     return fail("Not found: " + c.path, 404);

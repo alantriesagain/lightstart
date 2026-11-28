@@ -133,6 +133,7 @@ export default defineExtension("serve", {
 | `app` | The root `App` every request goes through first: add plugins, middleware and routes to it. The dev pipeline answers what the root app passes on |
 | `handle(app)` | An app tried after the project's route files and before its files, in the order added; a path it has no route for, or `pass()`es, falls through. A Fetch handler goes in as an app whose catch-all route answers `respond(await handler(await c.request()))` |
 | `root(prefix, dir)` | More files under a URL prefix, served like the project's own: TypeScript stripped, a `.js` request finding its `.ts`, bare specifiers rewritten through the importmap, the same path guard |
+| `shell(prefix, htmlFile)` | A second page for `/prefix` and `/prefix/...`: a GET that is not a file the pipeline serves gets `htmlFile`'s HTML, rendered as the project's own page is (the merged importmap in `<head>`, the reload client under `--watch`). Several shells can be added; under `--watch` a change to `htmlFile` reloads |
 | `importmap` | The merged importmap, mutable before listening; an extension may add entries |
 | `page(render)` | Replaces how the shell's HTML is produced from the page: `(c, html) => string`. The default injects the importmap and the reload client |
 | `pageFile(path)` | Names another file as the page when the project has no `index.html`; a relative path is from the project |

@@ -3,6 +3,7 @@
  * tried behind the project's routes, more file roots, the importmap, the page renderer, more
  * watched folders, base paths, build previews and the payload serve hooks receive.
  */
+import { isAbsolute, join } from "node:path";
 import { App, Context, Incoming, type Reply, fail } from "@lightstart/server";
 import type { ImportMap } from "./importmap.ts";
 import { renderShell } from "./shell.ts";
@@ -19,6 +20,12 @@ export type ServeWatch = {
   label: string;
 };
 
+/** A second page served for a path prefix, its HTML rendered as the project's own page is. */
+export type ServeShell = {
+  prefix: string;
+  file: string;
+};
+
 /** What `light serve` hands an extension; it widens `Extensions`, as hooks widen `Hooks`. */
 export class ServeExtension {
   /** The folder being served. */
@@ -33,6 +40,8 @@ export class ServeExtension {
   readonly roots: ServeRoot[];
   /** The extra watched folders, in the order added. */
   readonly watches: ServeWatch[];
+  /** The second pages served under path prefixes, in the order added. */
+  readonly shells: ServeShell[];
   /** The base paths the app is also answered under. */
   readonly basePaths: string[];
   /** The paths that redirect elsewhere before the app answers them. */
@@ -54,6 +63,7 @@ export class ServeExtension {
     this.handled = [];
     this.roots = [];
     this.watches = [];
+    this.shells = [];
     this.basePaths = [];
     this.redirects = [];
     this.previews = [];
@@ -102,6 +112,18 @@ export class ServeExtension {
   /** Watch one more folder under `--watch`; its changes reach `serve:file-changed` as `label` and the relative path. */
   watch(dir: string, label: string): void {
     this.watches.push({ dir, label });
+  }
+
+  /** Serve `htmlFile`'s page for a GET under `prefix` (`/admin` and `/admin/...`) that is not a file the pipeline serves. */
+  shell(prefix: string, htmlFile: string): void {
+    const trimmed = prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
+    const normalized = trimmed === "" ? "/" : trimmed.startsWith("/") ? trimmed : "/" + trimmed;
+    this.shells.push({ prefix: normalized, file: htmlFile });
+  }
+
+  /** A shell file's path, resolved from the project when it is relative. */
+  shellFilePath(file: string): string {
+    return isAbsolute(file) ? file : join(this.projectDir, file);
   }
 
   /** Answer the app under `path` as well as at the root, `/path` itself as the app's root. */
