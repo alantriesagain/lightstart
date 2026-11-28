@@ -5,7 +5,7 @@
 
 import View from "@lightstart/light";
 import { html, nothing } from "@lightstart/light/html";
-import { adminSections } from "../slots.ts";
+import { adminSections } from "../../slots.ts";
 
 class AdminHome extends View {
   render() {
@@ -23,5 +23,7 @@ class AdminHome extends View {
     `;
   }
 }
+
+View.register("admin-home", AdminHome);
 
 export default AdminHome;

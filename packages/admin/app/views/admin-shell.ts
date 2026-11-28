@@ -8,11 +8,11 @@
 import View from "@lightstart/light";
 import { element, html, nothing } from "@lightstart/light/html";
 import { currentRoute } from "@lightstart/app/web";
-import { activeDialog, message, settle } from "../dialogs.ts";
-import { loadAdminSession } from "../files.ts";
-import { adminCommands, adminHeader, adminSections } from "../slots.ts";
-import type { AdminSection } from "../slots.ts";
-import { adminTitle, clearNotifications, notifications, notificationsOpen } from "../state.ts";
+import { activeDialog, message, settle } from "../../dialogs.ts";
+import { loadAdminSession } from "../../files.ts";
+import { adminCommands, adminHeader, adminSections } from "../../slots.ts";
+import type { AdminSection } from "../../slots.ts";
+import { adminTitle, clearNotifications, notifications, notificationsOpen } from "../../state.ts";
 
 const isActive = (path: string, section: AdminSection): boolean => path === section.path || path.startsWith(`${section.path.replace(/\/+$/, "")}/`);
 
@@ -118,5 +118,7 @@ class AdminShell extends View {
     `;
   }
 }
+
+View.register("admin-shell", AdminShell);
 
 export default AdminShell;
