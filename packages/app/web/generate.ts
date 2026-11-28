@@ -8,7 +8,7 @@
 
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { icon } from "@lightstart/light/theme/icons.js";
 import type { IconEntry } from "@lightstart/light/theme";
 import { dependencyNames, extensionPackages, isProjectApp, packageJsonOf, workerPathIn } from "../node/generate.ts";
@@ -338,12 +338,15 @@ const moduleSource = (order: readonly string[], onDemand: readonly string[], tab
   return lines.join("\n");
 };
 
-const styleSource = (order: readonly string[], table: TagTable, icons: boolean): string => {
-  const lines = ['@import "../node_modules/@lightstart/light/theme/theme.css";'];
+/** The project's `node_modules` as a stylesheet in `dir` imports it: `../node_modules` from `.light/`, `../../node_modules` from `.light/<app>/`. */
+const modulesFrom = (project: string, dir: string): string => relative(dir, join(project, "node_modules")).split("\\").join("/");
+
+const styleSource = (order: readonly string[], table: TagTable, icons: boolean, modules: string): string => {
+  const lines = [`@import "${modules}/@lightstart/light/theme/theme.css";`];
   if (icons) lines.push('@import "./icons.css";');
   for (const tag of order) {
     const entry = table[tag];
-    if (entry !== undefined && entry.style !== null) lines.push(`@import "../node_modules/${entry.package}/${entry.style}";`);
+    if (entry !== undefined && entry.style !== null) lines.push(`@import "${modules}/${entry.package}/${entry.style}";`);
   }
   lines.push("");
   return lines.join("\n");
@@ -391,7 +394,7 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   const icons = iconsSource(project, iconScans(project, helpers.source, styled, table), helpers.info.icons);
   const iconChanged = icons === null ? remove(iconPath) : helpers.writeWhenChanged(iconPath, icons);
   const moduleChanged = helpers.writeWhenChanged(modulePath, moduleSource(order, onDemand, table));
-  const styleChanged = helpers.writeWhenChanged(stylePath, styleSource(inOrder(styled, table), table, icons !== null));
+  const styleChanged = helpers.writeWhenChanged(stylePath, styleSource(inOrder(styled, table), table, icons !== null, modulesFrom(project, dir)));
   return { changed: moduleChanged || styleChanged || iconChanged, imports: [`./components${extension}`] };
 };
 
