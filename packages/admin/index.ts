@@ -1,9 +1,10 @@
 /**
- * @file @lightstart/admin: a project admin as an `@lightstart/app` extension.
- * A project declares it in `src/admin.ts` (or `.js`) with `defineAdmin({ title,
- * folders })`; the extension contributes `/admin`, its shell and slots, and
- * this module is the page API tools build on: `files`, `history` and `dialogs`.
- * The dev file API the default `files` backend speaks is in `./node`.
+ * @file @lightstart/admin: a project admin as its own light app, generated into
+ * `.light/admin` and served at `/admin` by `light serve`. A project declares it
+ * in `src/admin.ts` (or `.js`) with `defineAdmin({ title, folders })`; a tool is
+ * a dependency declaring `light.admin`, and this module is the page API tools
+ * build on: `files`, `history` and `dialogs`. The generation, the app config
+ * and the dev file API the default `files` backend speaks are in `./node`.
  */
 
 import { pathProblem } from "./paths.ts";

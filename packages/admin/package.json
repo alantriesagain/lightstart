@@ -1,7 +1,7 @@
 {
   "name": "@lightstart/admin",
   "version": "0.1.0",
-  "description": "A project admin as an app extension: the shell, the slots tools fill, files and history over the project's allowed folders, and a guarded dev file API on light serve.",
+  "description": "A project admin as its own light app on `light serve`: generated into `.light/admin`, served at `/admin`, with the slots tools fill, files and history over the project's allowed folders, and a guarded dev file API.",
   "type": "module",
   "types": "./index.ts",
   "license": "MIT",
@@ -26,7 +26,6 @@
   },
   "files": [
     "index.ts",
-    "extension.ts",
     "slots.ts",
     "paths.ts",
     "config.ts",
@@ -34,8 +33,7 @@
     "history.ts",
     "state.ts",
     "dialogs.ts",
-    "tags.json",
-    "views/",
+    "app/",
     "cli/",
     "node/",
     "README.md",
@@ -44,14 +42,8 @@
   ],
   "exports": {
     ".": "./index.ts",
-    "./extension.ts": "./extension.ts",
     "./node": "./node/index.ts",
     "./*": "./*"
-  },
-  "light": {
-    "extension": "./extension.ts",
-    "devOnly": true,
-    "tags": "tags.json"
   },
   "dependencies": {
     "@lightstart/app": "workspace:*",

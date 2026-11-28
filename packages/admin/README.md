@@ -1,10 +1,10 @@
 # @lightstart/admin
 
-A project admin as an app extension. `@lightstart/admin` contributes `/admin`
-in its own shell, exports the slots a tool fills, and gives tools a page API for
-the project's files, an undo stack, and dialogs. It is dev-only: the package's
-extension carries `light.devOnly`, so `light build` leaves it out of a release
-while `light serve` and `light test` run it.
+A project admin that is its own light app. `light serve` generates it into
+`.light/admin` and serves it under `/admin`, beside the project's own site; the
+site's `.light/app` and its build never contain it. The admin exports the slots
+a tool fills and a page API for the project's files, an undo stack and dialogs,
+and it mounts a guarded dev file API under `/__admin`.
 
 ```js
 // src/admin.js
@@ -40,40 +40,106 @@ booleans, nulls, arrays and plain objects. A function, symbol, `undefined`, a
 non-finite number, or a class instance such as a `Date` or a `Map` is refused when
 the config loads, naming the tool and setting.
 
-## The extension and slots
+## The admin app
 
-The package's `extension.ts` adds the route:
+`packages/admin/app/` is a light web app in the shape `light new web` gives a
+project:
 
-```js
-{ "/admin": { name: "admin-home", view: "admin-home", layout: "admin-shell" } }
+| File | What |
+|---|---|
+| `app.ts` | `defineApp({ name: "admin", title: "Admin", host: "web", base: "/admin", layout: "admin-shell", scheme: "system" })` |
+| `routes.ts` | `"/"` answers `admin-home`; top-level routes get the app's `admin-shell` layout |
+| `views/app-root.ts` | The root view: an `<app-container>` |
+| `views/admin-shell.ts` | The layout: title, sidebar, routed view, palette, notifications, dialogs |
+| `views/admin-home.ts` | The landing page, the sections as cards |
+| `index.html` | Loads `/.light/admin/main.ts` and `/admin/assets/styles.css` |
+| `styles.css` | The generated components' stylesheet, then the shell's and home's |
+
+Its base is `/admin`, so its routes are admin-app paths (`/` and `/tool`) and
+links, navigation and `currentRoute` stay under `/admin` without any view
+rewriting them. The header title comes from the session's config.
+
+## How it is generated and served
+
+A project that depends on `@lightstart/admin` gets two hooks and a serve
+extension. `serve:before` and `serve:file-changed` generate the app with
+`generate(project, { app: { name: "admin", src, extensionKey: "admin" } })`
+before serving and after a change under `src/` (its `src/admin` config), this
+package's own `app/`, or a tool's file any watched folder reports. The
+generation writes `.light/admin/app.ts` and `.light/admin/main.ts`; the source
+folder is the package's link inside the project, so the generated imports stay
+under the project.
+
+The serve extension mounts the page and its own files:
+
+- `api.shell("/admin", <package>/app/index.html)` answers `/admin` and
+  `/admin/...` with the admin's HTML, the merged importmap and, under
+  `--watch`, the reload client.
+- `api.root("/admin/assets", <package>/app)` serves its stylesheet and view
+  styles with the dev pipeline's TypeScript stripping and specifier rewriting.
+
+A release build never sees any of it: `.light/admin` is generated on the dev
+server only, and the project's own `.light/app` never imports the admin or a
+tool.
+
+## Writing a tool
+
+A tool is another package. Its `package.json` names the admin extension it
+provides:
+
+```json
+{
+  "name": "@example/tool",
+  "type": "module",
+  "light": { "admin": "./extension.ts", "tags": "tags.json" }
+}
 ```
 
-The package declares both `light.extension` and `light.tags`, so the generation defines `admin-shell` and `admin-home` while its extension runs; the project writes neither.
-
-A tool is another extension. It adds routes under `/admin/...` with the same
-`layout: "admin-shell"`, and fills the three slots this package exports:
+Its default export is `defineExtension(...)` from `@lightstart/app`. The routes
+it adds are the admin app's paths (`/tool`, not `/admin/tool`), and they lay out
+in `admin-shell` by the app's default layout. It fills the three slots this
+package exports:
 
 ```ts
 import { defineExtension } from "@lightstart/app";
+import { navigate } from "@lightstart/app/web";
 import { adminCommands, adminHeader, adminSections } from "@lightstart/admin";
 
 export default defineExtension({
   name: "social",
   fills: [
-    adminSections.entry({ id: "social", title: "Social", icon: "calendar", path: "/admin/social", order: 10 }),
-    adminCommands.entry({ id: "social-new", title: "New post", icon: "plus", run: () => openComposer() }),
+    adminSections.entry({ id: "social", title: "Social", icon: "calendar", path: "/social", order: 10 }),
+    adminCommands.entry({ id: "social-new", title: "New post", icon: "plus", run: () => navigate("/social") }),
     adminHeader.entry({ id: "social-status", tag: "social-status-chip" }),
   ],
-  routes: { "/admin/social": { name: "social", view: "social-page", layout: "admin-shell" } },
+  routes: { "/social": { name: "social", view: "social-page" } },
 });
 ```
 
-`adminSections` holds `{ id, title, icon, path, order? }`: the sidebar entries.
-`adminCommands` holds `{ id, title, icon?, run(): unknown, order? }`: the command
-palette's commands. `adminHeader` holds `{ id, tag, order? }`: the shell draws the
-custom element named by `tag` after the title. The shell marks the current section
-from `currentRoute`, opens the palette with Ctrl/Cmd+K, and runs the chosen
-command.
+`adminSections` holds `{ id, title, icon, path, order? }`: the sidebar entries,
+with `path` an admin-app path. `adminCommands` holds
+`{ id, title, icon?, run(): unknown, order? }`: the palette's commands.
+`adminHeader` holds `{ id, tag, order? }`: the shell draws the custom element
+named by `tag` after the title. The shell marks the current section from
+`currentRoute`, opens the palette with Ctrl/Cmd+K, and runs the chosen command.
+
+Its views are ordinary `@lightstart/light` views: either a package `tags.json`
+that the generation defines, or modules its extension imports for their side
+effect. A `light.tags` table is scanned for the tags the app writes, so a tool's
+`lc-*` uses are defined too.
+
+A tool's code reads and writes the project through `files`, wraps edits in
+`history.snapshot`, asks the reader through `dialogs`, and reads its own
+settings with `toolConfig(name)`.
+
+A tool package may add `"devOnly": true` beside `light.admin`, or an extension
+may live under a dev-only dependency: the generation leaves it out of a release
+(`generate(..., { app, dev: false })`) just as it leaves a dev-only app
+extension out of the site.
+
+A project adding its own tools in `src/admin/` is left for later: the admin
+app's own extension folder is the package's `app/extensions/`, not the
+project's `src/`.
 
 ## files
 
@@ -138,6 +204,21 @@ dialogs.notify({ title: "Render done", kind: "success" });
 `@lightstart/components`' toast queue; `notify` adds to the header's
 notification list.
 
+## The loaded config
+
+The session's title, folders and per-tool settings are page state:
+
+```ts
+import { adminConfig, toolConfig } from "@lightstart/admin";
+
+adminConfig.value;        // { title, folders, tools } | null until the session loads
+toolConfig("social");     // that tool's settings, or {} before the load or when it has none
+```
+
+`adminConfig` is null until `/__admin/session` answers. `toolConfig(name)` reads
+one tool's record from it, so a tool reads its own settings after the shell has
+loaded the session.
+
 ## The dev file API
 
 `light serve` mounts the API under `/__admin` through the package's
@@ -171,35 +252,10 @@ The security is part of the API:
 
 The page reads `/__admin/session` once and keeps the token in memory.
 
-## The loaded config
-
-The session's title, folders and per-tool settings are page state:
-
-```ts
-import { adminConfig, toolConfig } from "@lightstart/admin";
-
-adminConfig.value;        // { title, folders, tools } | null until the session loads
-toolConfig("social");     // that tool's settings, or {} before the load or when it has none
-```
-
-`adminConfig` is null until `/__admin/session` answers. `toolConfig(name)` reads
-one tool's record from it, so a tool reads its own settings after the shell has
-loaded the session.
-
-## Writing a tool
-
-A tool is an extension with a name, its `fills` of `adminSections` and
-`adminCommands`, and its routes under `/admin/...` with `layout: "admin-shell"`.
-Its views are ordinary `@lightstart/light` views registered with their tags (or
-a package's own `tags.json`). Its code reads and writes the project through
-`files`, wraps edits in `history.snapshot`, asks the reader through `dialogs`,
-and reads its own settings with `toolConfig(name)`. It may put a small custom
-element in the header through `adminHeader`. The shell, sidebar, palette,
-notifications, dialogs and toasts are already there.
-
 ## Later
 
 - A GitHub backend implementing `FilesBackend`, so `files` writes commits
   through GitHub's API instead of the dev file API.
 - A deployed admin with GitHub sign-in, reading the same project paths.
-- The admin's own package test fixture as a full example project.
+- A project's own tools in `src/admin/`, if the generation grows a place for
+  them.
