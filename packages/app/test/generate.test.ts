@@ -509,6 +509,27 @@ const main = async (): Promise<void> => {
     rmSync(withDevExtensionTags, { recursive: true, force: true });
   }
 
+  const withSyncedExtension = copy();
+  try {
+    writeFileSync(join(withSyncedExtension, "src", "views", "app-home.ts"), 'import View from "@lightstart/light";\nimport { html } from "@lightstart/light/html";\n\nclass AppHome extends View {\n  render() {\n    return html`<p>Home</p>`;\n  }\n}\n\nView.register("app-home", AppHome);\n');
+    const plain = await generate(withSyncedExtension);
+    ok("without the extension the app installs no sync plugin", plain !== null && !existsSync(join(plain.dir, "sync.ts")));
+    addExtensionTagPackage(withSyncedExtension, "@example/tool", { "tool-page": { module: "tool-page.js" } }, true);
+    writeFileSync(
+      join(withSyncedExtension, "node_modules", "@example/tool", "tool-page.js"),
+      'import { defineComponent } from "@lightstart/light";\nimport T from "@lightstart/light/types";\n\nexport default defineComponent({ tag: "tool-page", props: { doc: T.object({ sync: "tool" }) } });\n',
+    );
+    const dev = await generate(withSyncedExtension);
+    ok("a synced extension app has an app", dev !== null);
+    if (dev === null) return done();
+    ok("a running extension's tag that declares a sync: installs the sync plugin", existsSync(join(dev.dir, "sync.ts")) && readFileSync(join(dev.dir, "sync.ts"), "utf8").includes("View.use(syncPlugin);"));
+    ok("the manifest imports the sync install", readFileSync(dev.manifest, "utf8").includes('import "./sync.ts";'));
+    const release = await generate(withSyncedExtension, { dev: false });
+    ok("a release leaving the dev-only extension out installs no sync plugin for it", release !== null && !existsSync(join(release.dir, "sync.ts")));
+  } finally {
+    rmSync(withSyncedExtension, { recursive: true, force: true });
+  }
+
   const withPlainTags = copy();
   try {
     addTagPackage(withPlainTags, "@acme/camera", "cam-preview", "cam-preview.js");
