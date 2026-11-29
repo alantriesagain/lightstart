@@ -35,6 +35,7 @@ packages:
   - 'packages/i18n'
   - 'packages/rpc'
   - 'packages/showcase'
+  - 'packages/stt'
   - 'packages/anim'
   - 'packages/admin'
   - 'benchmarks'

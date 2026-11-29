@@ -1,0 +1,61 @@
+{
+  "name": "@lightstart/stt",
+  "version": "0.1.0",
+  "description": "Local speech-to-text in a module worker: a Parakeet engine on WebGPU with a WASM fallback, Whisper, time-stamped words and segments, and progress while a model downloads.",
+  "type": "module",
+  "types": "./types.ts",
+  "license": "MIT",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/stt"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "speech-to-text",
+    "asr",
+    "transcription",
+    "parakeet",
+    "whisper",
+    "webgpu",
+    "light"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.ts",
+    "types.ts",
+    "worker.ts",
+    "worker-engine.ts",
+    "engines/",
+    "worker/",
+    "lib/",
+    "tags.json",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./worker": "./worker.ts",
+    "./*": "./*"
+  },
+  "light": {
+    "tags": "tags.json"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "@lightstart/rpc": "workspace:*",
+    "onnxruntime-common": "1.22.0-dev.20250409-89f8206ba4",
+    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4"
+  },
+  "devDependencies": {
+    "@lightstart/test": "workspace:*",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  }
+}
