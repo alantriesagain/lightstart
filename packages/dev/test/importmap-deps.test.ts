@@ -4,7 +4,7 @@
  * resolves each from its own folder, stops at a plain package, keeps the project's version on a
  * conflict, and reports the package that lost.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { done, eq, ok } from "@lightstart/test/assert.ts";
@@ -51,5 +51,26 @@ try {
   ok("and the packages that differ are named", projectWarns.some((warning) => warning.includes("third") && warning.includes("light-pkg")));
 } finally {
   rmSync(project, { recursive: true, force: true });
+}
+
+// A light package linked in from outside the project, as a workspace link is: its own dependency
+// is served under the link's URL, not as a path that climbs out of the project.
+const outside = mkdtempSync(join(tmpdir(), "light-importmap-outside-"));
+const linkedProject = mkdtempSync(join(tmpdir(), "light-importmap-linked-"));
+try {
+  write(join(outside, "tool/package.json"), manifest("tool", { light: { admin: "./admin.js" }, dependencies: { editor: "0.0.0" } }));
+  write(join(outside, "editor/package.json"), manifest("editor", {}));
+  mkdirSync(join(outside, "tool/node_modules"), { recursive: true });
+  symlinkSync(join(outside, "editor"), join(outside, "tool/node_modules/editor"));
+  write(join(linkedProject, "package.json"), JSON.stringify({ name: "linked-project", version: "0.0.0", type: "module", devDependencies: { tool: "link:../tool" } }));
+  mkdirSync(join(linkedProject, "node_modules"), { recursive: true });
+  symlinkSync(join(outside, "tool"), join(linkedProject, "node_modules/tool"));
+
+  const map = buildImportMap(linkedProject);
+  eq("a linked package is served under node_modules", map["tool"] ?? "", "/node_modules/tool/index.js");
+  eq("its own dependency is served under its link", map["editor"] ?? "", "/node_modules/tool/node_modules/editor/index.js");
+} finally {
+  rmSync(linkedProject, { recursive: true, force: true });
+  rmSync(outside, { recursive: true, force: true });
 }
 done();
