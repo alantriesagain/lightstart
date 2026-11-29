@@ -19,6 +19,7 @@ android {
         buildConfigField "String", "RESULT_CAPTURE", '"__RESULT_CAPTURE__"'
         buildConfigField "String", "RESULT_PICK", '"__RESULT_PICK__"'
         buildConfigField "String", "CAMERA_APP", '"__CAMERA_APP__"'
+        buildConfigField "String", "DEEP_LINKS", '"__DEEP_LINKS__"'
     }
 
     buildFeatures {

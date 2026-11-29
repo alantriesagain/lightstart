@@ -33,7 +33,10 @@ class Bridge(private val activity: MainActivity, private val addons: List<Mobile
                 if (owned) return
             }
             when (method) {
-                "\$ready" -> answer(id, true, ready())
+                "\$ready" -> {
+                    answer(id, true, ready())
+                    activity.onPageReady()
+                }
                 "share" -> {
                     val options = args.optJSONObject(0) ?: JSONObject()
                     activity.runOnUiThread { activity.share(options) }
@@ -87,6 +90,7 @@ class Bridge(private val activity: MainActivity, private val addons: List<Mobile
         families.add("reminders")
         if (BuildConfig.SHARE_TARGETS.isNotEmpty()) families.add("shareTarget")
         if (BuildConfig.RESULT_CAPTURE.isNotEmpty() || BuildConfig.RESULT_PICK.isNotEmpty()) families.add("result")
+        if (BuildConfig.DEEP_LINKS.isNotEmpty()) families.add("link")
         for (addon in addons) families.addAll(addon.families)
         val capabilities = JSONArray()
         for (family in families) capabilities.put(family)

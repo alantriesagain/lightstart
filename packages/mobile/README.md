@@ -35,12 +35,25 @@ one `src/app` module.
 | `shareTarget` | none | `{ path, types? }` or a list of them, what another app may share into the shell; `types` defaults to `["text/plain"]` |
 | `resultTarget` | none | `{ capture?, pick?, types? }`, what another app may start this one for a photo, a clip or a file; at least one path, `types` defaults to `["image/*", "video/*"]` |
 | `cameraApp` | none | An app id the page's `mobile.capture` asks first, and the manifest queries |
+| `resources` | none | A project-relative folder of Android resources copied over the shell's `app/src/main/res/`, the app's files winning |
+| `permissions` | none | Permission names, or `{ name, maxSdkVersion?, usesPermissionFlags? }`, merged with the template's and the add-ons' without duplicates |
+| `deepLinks` | none | `https://host/path` prefixes that open the app, delivered to the page as a `link` event |
 | `addons` | none | `{ disable: ["@scope/package"] }`, the discoverable Android add-ons to leave out |
 
 The app's deploy base (`defineApp({ url })`'s path, or `base`) is read at init
 and sync time, so a build rooted at `/budget` still resolves inside the shell.
 
 ## Commands
+
+`mobile/android/` is generated: `src/mobile.js` (or `.ts`), the template and the
+add-ons produce it. Keep it out of git, and out of `light check` and eslint with
+`light.check.ignore` in `package.json`:
+
+```json
+{
+  "light": { "check": { "ignore": ["mobile/android"] } }
+}
+```
 
 `light mobile:init` writes `mobile/android/` from the template with the config
 applied. It refuses an existing folder without `--force`.
@@ -49,8 +62,11 @@ applied. It refuses an existing folder without `--force`.
 `mobile/android/app/src/main/assets/www`, and rewrites the config-derived files
 (`settings.gradle`, `app/build.gradle`, `AndroidManifest.xml`, `strings.xml`).
 It also resyncs the add-ons: their Kotlin files and `Addons.kt` are rewritten
-and files an add-on no longer provides are removed. It runs the build rather
-than reading the last one so the APK never carries a stale page.
+and files an add-on no longer provides are removed, and it copies the app's
+resources over the shell again. It runs the build rather than reading the last
+one so the APK never carries a stale page. With no `mobile/android/` it runs
+`mobile:init` first, so a fresh clone builds; `mobile:build` does the same
+through sync.
 
 `light mobile:build` runs `mobile:sync`, then `./gradlew assembleDebug
 --offline`, and prints the APK path
@@ -96,11 +112,12 @@ The shell replies through the channel, in any order:
 
 Events travel the other way as `{ "event": "name", "payload": … }`. `$ready`
 answers `{ "platform": "android", "capabilities": ["share", "capture",
-"reminders", "shareTarget"] }`; only a capability the shell actually has is
-listed, so `mobile.can` stays honest. `share` is sharing out, `shareTarget` is
-receiving a share and appears only with a configured `shareTarget`; `capture`
-and `reminders` are always there. An add-on's `families` are added to the list,
-so `mobile.can("<family>")` answers true when the shell compiled it in.
+"reminders", "shareTarget", "link"] }`; only a capability the shell actually
+has is listed, so `mobile.can` stays honest. `share` is sharing out,
+`shareTarget` is receiving a share and appears only with a configured
+`shareTarget`, `link` appears only with a configured `deepLinks`; `capture` and
+`reminders` are always there. An add-on's `families` are added to the list, so
+`mobile.can("<family>")` answers true when the shell compiled it in.
 
 ## Add-ons
 
@@ -200,6 +217,72 @@ A project opts an add-on out with `defineMobile({ addons: { disable:
 ["@example/location-addon"] } })`. A name there that matches no discovered
 add-on is a warning, not an error.
 
+## Resources, permissions and deep links
+
+An app can ship its own Android resources, ask for permissions its page needs
+and declare a deep link:
+
+```js
+// src/mobile.js
+export default defineMobile({
+  appId: "com.example.budget",
+  resources: "mobile/res",
+  permissions: [
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.VIBRATE",
+    { name: "android.permission.BLUETOOTH_SCAN", usesPermissionFlags: "neverForLocation" },
+  ],
+  deepLinks: ["https://budget.example.com/auth/callback"],
+});
+```
+
+`resources` is a project-relative folder whose files are copied over the
+shell's `app/src/main/res/` by `mobile:init` and on every `mobile:sync`, the
+app's own files winning. Its top level holds only Android resource folder names
+(`drawable*`, `mipmap*`, `values*`, `xml`, `raw`, `font`, and the other `res/`
+folders), no file sits at its root, and no path leaves the folder. A folder
+that breaks one of those rules is refused with the problem named. When the app
+supplies `mipmap*/ic_launcher`, the manifest's `android:icon` points at
+`@mipmap/ic_launcher`, and `android:roundIcon` points at
+`@mipmap/ic_launcher_round` when that file is there too. A file the app removes
+from its folder is removed from the shell on the next sync.
+
+An adaptive launcher icon is ordinary resources:
+
+```text
+mobile/res/
+  drawable/ic_launcher_background.xml
+  drawable/ic_launcher_foreground.xml
+  mipmap-anydpi-v26/ic_launcher.xml
+  mipmap-anydpi-v26/ic_launcher_round.xml
+  values/colors.xml
+```
+
+`permissions` takes the same shape as an add-on's: a name, or
+`{ name, maxSdkVersion?, usesPermissionFlags? }`. The list is merged with the
+template's own permissions and the add-ons' keeping one `<uses-permission>` per
+name. `maxSdkVersion` is written as `android:maxSdkVersion`, and
+`usesPermissionFlags` is a `|`-separated list of flag names written as
+`android:usesPermissionFlags`.
+
+`deepLinks` is a list of full `https://host/path` prefixes; a `http` link, one
+with no host, or one carrying a user name is refused. Each becomes an
+`<intent-filter android:autoVerify="true">` with `VIEW`, `DEFAULT` and
+`BROWSABLE` and its host and path prefix on the main activity.
+
+The page receives an opened link as a `link` event, on a cold start and while
+the app is already running:
+
+```js
+import { mobile } from "@lightstart/mobile/page";
+
+mobile.on("link", (url) => {
+  // url is the full https:// address that opened the app
+});
+```
+
+`mobile.can("link")` is true when the shell was built with `deepLinks`.
+
 ## String resources
 
 `defineMobile({ strings: { name: "value" } })` writes each beside `app_name` in `res/values/strings.xml`, escaped, for an add-on that reads its settings from resources (a location add-on's API key). Names are lower-case resource names, and `app_name` is the shell's own. `mobile:sync` rewrites them with the rest of the config-derived files.
@@ -216,7 +299,7 @@ import { mobile } from "@lightstart/mobile/page";
 | `mobile.ready` | A promise of `{ platform, capabilities }` inside the shell, `null` outside; await it before `can` |
 | `mobile.can(name)` | Whether the shell listed the capability |
 | `mobile.request(method, args)` | Send one request; rejects outside the shell |
-| `mobile.on(event, fn)` | Listen for a shell event; answers the unsubscribe |
+| `mobile.on(event, fn)` | Listen for a shell event (`share`, `link`, an add-on's); answers the unsubscribe |
 | `mobile.share(options)` | Share through the shell, or through `navigator.share` on the web |
 | `mobile.shared()` | The share the current URL carries, or `null`; works on the web too |
 | `mobile.reminders` | `set(list)`, `get()` and `clear()` daily reminders |
@@ -261,6 +344,23 @@ navigates the page to the same path and query and emits a `share` event with
 the same fields (`mobile.on("share", fn)`). Use the event when the page should
 not leave where it is. A PWA with a GET `share_target` lands on the same query
 shape, so one `mobile.shared()` serves both.
+
+### Opening from a deep link
+
+A `deepLinks` entry makes an `https://` address open the app. The shell emits a
+`link` event with the full URL, both on a cold start and when the app is already
+running, so the page can read a sign-in callback:
+
+```js
+mobile.on("link", (url) => {
+  const callback = new URL(String(url));
+  if (callback.pathname === "/auth/callback") signIn(callback);
+});
+```
+
+The page still starts at its home URL; the event carries the link. The filter
+is verified (`android:autoVerify="true"`) against the host's
+`/.well-known/assetlinks.json`.
 
 ### Reminders
 
@@ -351,8 +451,9 @@ request id and knows no capabilities. This package mirrors the shared shape
 Pass 1 is the package, the shell, the bridge, the commands and sharing out.
 Pass 2 adds receiving a share (`shareTarget`), daily reminders, asking another
 app for a capture (`cameraApp`) and answering another app's capture or pick
-request (`resultTarget`). Later work can add an iOS shell, camera control,
-device access, kiosk mode, OTA updates, icons, signing and release bundles.
+request (`resultTarget`). Pass 3 adds the app's own resources and launcher icon,
+page permissions and deep links. Later work can add an iOS shell, camera
+control, device access, kiosk mode, OTA updates, signing and release bundles.
 
 ## Tests
 

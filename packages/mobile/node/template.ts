@@ -4,11 +4,11 @@
  * so a project's own edits survive.
  */
 
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ResolvedMobile } from "../index.ts";
-import type { MobileAddon } from "./addons.ts";
+import type { MobileAddon, MobileAddonPermission } from "./addons.ts";
 import { mergeAddonUses } from "./addons.ts";
 
 const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), "..", "templates", "android");
@@ -119,19 +119,131 @@ const queriesToken = (mobile: ResolvedMobile): string =>
     ? ""
     : `\n    <queries>\n        <package android:name="${xml(mobile.cameraApp)}" />\n    </queries>`;
 
-const addonUsesToken = (addons: MobileAddon[]): string => {
-  const uses = mergeAddonUses(addons);
+const BASE_PERMISSIONS: MobileAddonPermission[] = [
+  { name: "android.permission.INTERNET" },
+  { name: "android.permission.POST_NOTIFICATIONS" },
+  { name: "android.permission.RECEIVE_BOOT_COMPLETED" },
+];
+
+const permissionUsesToken = (mobile: ResolvedMobile, addons: MobileAddon[]): string => {
+  const seen = new Set<string>();
   const lines: string[] = [];
-  for (const permission of uses.permissions) {
+  const candidates = [...(mobile.permissions ?? []), ...mergeAddonUses(addons).permissions, ...BASE_PERMISSIONS];
+  for (const permission of candidates) {
+    if (seen.has(permission.name)) continue;
+    seen.add(permission.name);
     const max = permission.maxSdkVersion === undefined ? "" : ` android:maxSdkVersion="${String(permission.maxSdkVersion)}"`;
     const flags = permission.usesPermissionFlags === undefined ? "" : ` android:usesPermissionFlags="${xml(permission.usesPermissionFlags)}"`;
     lines.push(`\n    <uses-permission android:name="${xml(permission.name)}"${max}${flags} />`);
   }
-  for (const feature of uses.features) {
+  return lines.join("");
+};
+
+const addonFeaturesToken = (addons: MobileAddon[]): string => {
+  const lines: string[] = [];
+  for (const feature of mergeAddonUses(addons).features) {
     const required = feature.required === undefined ? "" : ` android:required="${feature.required ? "true" : "false"}"`;
     lines.push(`\n    <uses-feature android:name="${xml(feature.name)}"${required} />`);
   }
   return lines.join("");
+};
+
+const deepLinkFilters = (mobile: ResolvedMobile): string => {
+  const filters: string[] = [];
+  for (const link of mobile.deepLinks ?? []) {
+    const url = new URL(link);
+    const path = url.pathname === "" ? "/" : url.pathname;
+    filters.push(
+      `            <intent-filter android:autoVerify="true">\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="https" android:host="${xml(url.hostname)}" android:pathPrefix="${xml(path)}" />\n            </intent-filter>`,
+    );
+  }
+  return filters.length === 0 ? "" : `\n${filters.join("\n")}`;
+};
+
+const deepLinksToken = (mobile: ResolvedMobile): string => gradle((mobile.deepLinks ?? []).join(";"));
+
+const resourceIcon = (files: string[]): { icon: string; roundIcon: string } => {
+  const icon = files.some((file) => /^mipmap[^/]*\/ic_launcher\.[A-Za-z0-9]+$/.test(file)) ? "@mipmap/ic_launcher" : "@drawable/ic_launcher";
+  const round = files.some((file) => /^mipmap[^/]*\/ic_launcher_round\.xml$/.test(file));
+  return { icon, roundIcon: round ? '\n        android:roundIcon="@mipmap/ic_launcher_round"' : "" };
+};
+
+const RESOURCE_FOLDER = /^(anim|animator|color|drawable|font|interpolator|layout|menu|mipmap|navigation|raw|transition|values|xml)(?:-[A-Za-z0-9._+]+)*$/;
+
+/**
+ * The files under a project's resources folder, as Android resource paths,
+ * refusing a folder that is missing, a top-level name Android does not use, a
+ * file at the root and any path that leaves the folder.
+ */
+export const resourceFilesOf = (project: string, resources: string): string[] => {
+  const root = join(project, resources);
+  if (!existsSync(root) || !statSync(root).isDirectory())
+    throw new Error(`resources "${resources}" is not a folder in the project`);
+  const realRoot = realpathSync(root);
+  const out: string[] = [];
+  const visit = (dir: string, relative: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const absolute = join(dir, entry);
+      const next = relative === "" ? entry : `${relative}/${entry}`;
+      const real = realpathSync(absolute);
+      if (!real.startsWith(`${realRoot}${sep}`)) throw new Error(`resources "${resources}" has ${next}, which escapes the folder`);
+      if (statSync(absolute).isDirectory()) {
+        if (relative === "" && !RESOURCE_FOLDER.test(entry))
+          throw new Error(`resources "${resources}" has folder ${entry}, which is not an Android resource folder (drawable, mipmap, values, xml, raw, font, ...)`);
+        visit(absolute, next);
+        continue;
+      }
+      if (relative === "")
+        throw new Error(`resources "${resources}" has file ${entry} at its root; put it under an Android resource folder such as drawable or values`);
+      out.push(next);
+    }
+  };
+  visit(root, "");
+  out.sort();
+  return out;
+};
+
+const RESOURCES_MANIFEST = ".mobile-resources.json";
+
+const trackedResources = (project: string): string[] => {
+  const path = join(androidDir(project), RESOURCES_MANIFEST);
+  if (!existsSync(path)) return [];
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? (value as string[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+const pruneParents = (from: string, stop: string): void => {
+  let dir = dirname(from);
+  while (dir.startsWith(stop) && dir !== stop) {
+    try {
+      if (readdirSync(dir).length > 0) return;
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      return;
+    }
+    dir = dirname(dir);
+  }
+};
+
+/** Copy a project's resources over the shell's `res/`, removing the files it tracked from an earlier sync. */
+export const writeResources = (project: string, resources: string, files: string[]): void => {
+  const target = join(androidDir(project), "app", "src", "main", "res");
+  for (const relative of trackedResources(project)) {
+    const file = join(target, relative);
+    if (!existsSync(file)) continue;
+    rmSync(file, { force: true });
+    pruneParents(file, target);
+  }
+  for (const relative of files) {
+    const to = join(target, relative);
+    mkdirSync(dirname(to), { recursive: true });
+    cpSync(join(project, resources, relative), to);
+  }
+  writeFileSync(join(androidDir(project), RESOURCES_MANIFEST), `${JSON.stringify(files, null, 2)}\n`, "utf8");
 };
 
 const addonServicesToken = (addons: MobileAddon[]): string =>
@@ -158,28 +270,36 @@ const addonDependenciesToken = (addons: MobileAddon[]): string => {
   return lines.join("");
 };
 
-const tokensOf = (mobile: ResolvedMobile, targetSdk: number, addons: MobileAddon[]): Record<string, string> => ({
-  APP_ID: mobile.appId,
-  APP_NAME: xml(mobile.name),
-  APP_STRINGS: Object.entries(mobile.strings ?? {}).map(([name, value]) => `\n    <string name="${name}">${xml(value)}</string>`).join(""),
-  GRADLE_NAME: gradleName(mobile.name),
-  VERSION_NAME: mobile.version.name,
-  VERSION_CODE: String(mobile.version.code),
-  ORIENTATION: mobile.orientation,
-  MIN_SDK: String(mobile.minSdk),
-  TARGET_SDK: String(targetSdk),
-  BASE_PATH: mobile.base,
-  SHARE_TARGETS: gradle(shareTargetsToken(mobile)),
-  RESULT_CAPTURE: gradle(mobile.resultTarget?.capture ?? ""),
-  RESULT_PICK: gradle(mobile.resultTarget?.pick ?? ""),
-  CAMERA_APP: gradle(mobile.cameraApp ?? ""),
-  SHARE_INTENT_FILTERS: shareIntentFilters(mobile),
-  RESULT_ACTIVITIES: resultActivitiesToken(mobile),
-  ADDON_USES: addonUsesToken(addons),
-  ADDON_SERVICES: addonServicesToken(addons),
-  ADDON_DEPENDENCIES: addonDependenciesToken(addons),
-  QUERIES: queriesToken(mobile),
-});
+const tokensOf = (mobile: ResolvedMobile, targetSdk: number, addons: MobileAddon[], resourceFiles: string[]): Record<string, string> => {
+  const icon = resourceIcon(resourceFiles);
+  return {
+    APP_ID: mobile.appId,
+    APP_NAME: xml(mobile.name),
+    APP_STRINGS: Object.entries(mobile.strings ?? {}).map(([name, value]) => `\n    <string name="${name}">${xml(value)}</string>`).join(""),
+    GRADLE_NAME: gradleName(mobile.name),
+    VERSION_NAME: mobile.version.name,
+    VERSION_CODE: String(mobile.version.code),
+    ORIENTATION: mobile.orientation,
+    MIN_SDK: String(mobile.minSdk),
+    TARGET_SDK: String(targetSdk),
+    BASE_PATH: mobile.base,
+    APP_ICON: icon.icon,
+    APP_ROUND_ICON: icon.roundIcon,
+    SHARE_TARGETS: gradle(shareTargetsToken(mobile)),
+    RESULT_CAPTURE: gradle(mobile.resultTarget?.capture ?? ""),
+    RESULT_PICK: gradle(mobile.resultTarget?.pick ?? ""),
+    CAMERA_APP: gradle(mobile.cameraApp ?? ""),
+    DEEP_LINKS: deepLinksToken(mobile),
+    SHARE_INTENT_FILTERS: shareIntentFilters(mobile),
+    DEEP_LINK_FILTERS: deepLinkFilters(mobile),
+    RESULT_ACTIVITIES: resultActivitiesToken(mobile),
+    USES_PERMISSIONS: permissionUsesToken(mobile, addons),
+    ADDON_FEATURES: addonFeaturesToken(addons),
+    ADDON_SERVICES: addonServicesToken(addons),
+    ADDON_DEPENDENCIES: addonDependenciesToken(addons),
+    QUERIES: queriesToken(mobile),
+  };
+};
 
 const fill = (text: string, tokens: Record<string, string>): string => {
   let out = text;
@@ -235,22 +355,28 @@ export const writeAddons = (project: string, addons: MobileAddon[]): void => {
 
 /** Write the whole shell into `mobile/android`, applying the config and the discovered add-ons. */
 export const writeAndroid = (project: string, mobile: ResolvedMobile, targetSdk: number, addons: MobileAddon[] = []): void => {
+  const resources = mobile.resources === undefined ? [] : resourceFilesOf(project, mobile.resources);
   const target = androidDir(project);
   mkdirSync(target, { recursive: true });
-  walk(TEMPLATE, target, tokensOf(mobile, targetSdk, addons));
+  walk(TEMPLATE, target, tokensOf(mobile, targetSdk, addons, resources));
   chmodSync(join(target, "gradlew"), 0o755);
   writeAddons(project, addons);
+  if (mobile.resources !== undefined) writeResources(project, mobile.resources, resources);
+  else if (trackedResources(project).length > 0) writeResources(project, "", []);
 };
 
 /** Rewrite only the files the config feeds, leaving the project's other edits alone, and sync the add-ons. */
 export const rewriteAndroid = (project: string, mobile: ResolvedMobile, targetSdk: number, addons: MobileAddon[] = []): void => {
+  const resources = mobile.resources === undefined ? [] : resourceFilesOf(project, mobile.resources);
   const target = androidDir(project);
-  const tokens = tokensOf(mobile, targetSdk, addons);
+  const tokens = tokensOf(mobile, targetSdk, addons, resources);
   for (const relative of CONFIG_FILES) {
     mkdirSync(dirname(join(target, relative)), { recursive: true });
     writeFileSync(join(target, relative), render(relative, tokens), "utf8");
   }
   writeAddons(project, addons);
+  if (mobile.resources !== undefined) writeResources(project, mobile.resources, resources);
+  else if (trackedResources(project).length > 0) writeResources(project, "", []);
 };
 
 /** Point Gradle at the SDK, so a build needs no `ANDROID_HOME` in its own environment. */

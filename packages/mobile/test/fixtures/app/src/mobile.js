@@ -10,4 +10,7 @@ export default defineMobile({
   resultTarget: { capture: "/camera", pick: "/pick" },
   cameraApp: "com.example.camera",
   strings: { echo_greeting: "Hello & welcome" },
+  resources: "mobile/res",
+  permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.VIBRATE", "android.permission.RECORD_AUDIO"],
+  deepLinks: ["https://app.example.com/auth/callback"],
 });

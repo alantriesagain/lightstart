@@ -48,6 +48,13 @@ export interface MobileAddonsConfig {
   disable?: string[];
 }
 
+/** One `<uses-permission>` the app needs, with Android's optional maximum API and flags. */
+export interface MobilePermission {
+  name: string;
+  maxSdkVersion?: number;
+  usesPermissionFlags?: string;
+}
+
 /** What `src/mobile.ts` (or `.js`) declares. */
 export interface MobileConfig {
   appId: string;
@@ -58,6 +65,12 @@ export interface MobileConfig {
   shareTarget?: MobileShareTarget | MobileShareTarget[];
   resultTarget?: MobileResultTarget;
   cameraApp?: string;
+  /** A project-relative folder of Android resources copied over the shell's `app/src/main/res/`, the app's files winning. */
+  resources?: string;
+  /** Permissions the page needs, merged with the template's and the add-ons' without duplicates. */
+  permissions?: (string | MobilePermission)[];
+  /** `https://host/path` prefixes that open the app, delivered to the page as a `link` event. */
+  deepLinks?: string[];
   /** String resources written beside `app_name` in `res/values/strings.xml`, for add-ons that read them (a location add-on's API key). Names are lower-case resource names. */
   strings?: Record<string, string>;
   addons?: MobileAddonsConfig;
@@ -73,6 +86,9 @@ export interface ResolvedMobile {
   shareTarget?: MobileShareTarget[];
   resultTarget?: MobileResultTarget;
   cameraApp?: string;
+  resources?: string;
+  permissions?: MobilePermission[];
+  deepLinks?: string[];
   addons?: MobileAddonsConfig;
   strings?: Record<string, string>;
   base: string;

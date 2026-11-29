@@ -69,12 +69,15 @@ open class MainActivity : AppCompatActivity() {
     private var captureDone: ((JSONObject?) -> Unit)? = null
     private var permissionDone: ((Boolean) -> Unit)? = null
     private val transparentOwners = LinkedHashSet<String>()
+    private var pageReady = false
+    private var pendingLink: String? = null
 
     /** Whether another app started this one for a result (`ResultActivity`), which finishes with what the page returns. */
     open val forResult: Boolean get() = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingLink = linkIn(intent)
         enableEdgeToEdge()
         holdOrientation()
         addons = Addons.create()
@@ -104,6 +107,11 @@ open class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (!::webView.isInitialized) return
+        val link = linkIn(intent)
+        if (link != null) {
+            if (pageReady) bridge.emit("link", link) else pendingLink = link
+            return
+        }
         val shared = sharedIn(intent)
         if (shared != null) {
             bridge.emit("share", shared.payload)
@@ -195,6 +203,20 @@ open class MainActivity : AppCompatActivity() {
             }
         }
         webView.loadUrl(initialUrl())
+    }
+
+    /** The page was loaded and asked `$ready`; hand it a deep link that arrived first. */
+    fun onPageReady() {
+        pageReady = true
+        val link = pendingLink ?: return
+        pendingLink = null
+        bridge.emit("link", link)
+    }
+
+    private fun linkIn(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW || BuildConfig.DEEP_LINKS.isEmpty()) return null
+        val data = intent.data ?: return null
+        return if (data.scheme == "https") data.toString() else null
     }
 
     private fun initialUrl(): String {

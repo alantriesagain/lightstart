@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isOrientation, type MobileAddonsConfig, type MobileConfig, type MobileResultTarget, type MobileShareTarget, type ResolvedMobile } from "../index.ts";
+import { isOrientation, type MobileAddonsConfig, type MobileConfig, type MobilePermission, type MobileResultTarget, type MobileShareTarget, type ResolvedMobile } from "../index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -164,6 +164,65 @@ const stringsOf = (value: unknown, where: string): Record<string, string> => {
   return out;
 };
 
+const RESOURCES_PATH = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
+/** A project-relative folder of Android resources, with no absolute path and no `..` segment escaping it. */
+const resourcesOf = (value: unknown, where: string): string => {
+  if (typeof value !== "string" || value.trim() === "")
+    throw new Error(`${where} has resources ${JSON.stringify(value)}; give a project-relative folder such as "mobile/res"`);
+  const normalized = value.replaceAll("\\", "/").replace(/\/+$/, "");
+  if (!RESOURCES_PATH.test(normalized) || /^[A-Za-z]:/.test(normalized) || normalized.split("/").some((part) => part === ".." || part === "."))
+    throw new Error(`${where} has resources ${JSON.stringify(value)}; give a project-relative folder with no ".." and no absolute path`);
+  return normalized;
+};
+
+const FLAGS = /^[A-Za-z]+(?:\|[A-Za-z]+)*$/;
+
+const permissionOf = (value: unknown, where: string, index: number): MobilePermission => {
+  if (typeof value === "string") {
+    if (value.trim() === "") throw new Error(`${where} has permissions[${index}] that is empty; give an Android permission name`);
+    return { name: value };
+  }
+  if (!isRecord(value)) throw new Error(`${where} has permissions[${index}] that is not a string or an object; use { name, maxSdkVersion?, usesPermissionFlags? }`);
+  const name = value["name"];
+  if (typeof name !== "string" || name.trim() === "")
+    throw new Error(`${where} has permissions[${index}].name that is not a permission name`);
+  const maxSdkVersion = value["maxSdkVersion"];
+  if (maxSdkVersion !== undefined && (typeof maxSdkVersion !== "number" || !Number.isInteger(maxSdkVersion) || maxSdkVersion <= 0))
+    throw new Error(`${where} has permissions[${index}].maxSdkVersion that is not a positive integer`);
+  const usesPermissionFlags = value["usesPermissionFlags"];
+  if (usesPermissionFlags !== undefined && (typeof usesPermissionFlags !== "string" || !FLAGS.test(usesPermissionFlags)))
+    throw new Error(`${where} has permissions[${index}].usesPermissionFlags that is not a "|"-separated list of flag names`);
+  const permission: MobilePermission = { name };
+  if (maxSdkVersion !== undefined) permission.maxSdkVersion = maxSdkVersion;
+  if (usesPermissionFlags !== undefined) permission.usesPermissionFlags = usesPermissionFlags;
+  return permission;
+};
+
+const permissionsOf = (value: unknown, where: string): MobilePermission[] => {
+  if (!Array.isArray(value) || value.length === 0) throw new Error(`${where} has permissions that is not a non-empty list; give permission names`);
+  return value.map((entry, index) => permissionOf(entry, where, index));
+};
+
+const deepLinksOf = (value: unknown, where: string): string[] => {
+  if (!Array.isArray(value) || value.length === 0) throw new Error(`${where} has deepLinks that is not a non-empty list; give https URLs`);
+  return value.map((entry, index) => {
+    if (typeof entry !== "string") throw new Error(`${where} has deepLinks[${index}] that is not a URL string`);
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw new Error(`${where} has deepLinks[${index}] ${JSON.stringify(entry)}; give a full URL such as "https://example.com/callback"`);
+    }
+    if (url.protocol !== "https:") throw new Error(`${where} has deepLinks[${index}] ${JSON.stringify(entry)}; a deep link must use https`);
+    if (url.hostname === "" || !/^https:\/\/[^/?#]+/i.test(entry))
+      throw new Error(`${where} has deepLinks[${index}] ${JSON.stringify(entry)}; a deep link needs a host`);
+    if (url.username !== "" || url.password !== "")
+      throw new Error(`${where} has deepLinks[${index}] ${JSON.stringify(entry)}; a deep link cannot carry a user name or password`);
+    return entry;
+  });
+};
+
 export const resolveMobile = (config: MobileConfig, identity: AppIdentity): ResolvedMobile => {
   const name = config.name ?? identity.title ?? identity.name;
   const version = { name: config.version?.name ?? "0.1.0", code: positive(config.version?.code, 1, "version.code") };
@@ -179,6 +238,9 @@ export const resolveMobile = (config: MobileConfig, identity: AppIdentity): Reso
   if (config.resultTarget !== undefined) resolved.resultTarget = resultTargetOf(config.resultTarget, "src/mobile");
   const cameraApp = cameraAppOf(config.cameraApp, "src/mobile");
   if (cameraApp !== undefined) resolved.cameraApp = cameraApp;
+  if (config.resources !== undefined) resolved.resources = resourcesOf(config.resources, "src/mobile");
+  if (config.permissions !== undefined) resolved.permissions = permissionsOf(config.permissions, "src/mobile");
+  if (config.deepLinks !== undefined) resolved.deepLinks = deepLinksOf(config.deepLinks, "src/mobile");
   const addons = addonsOf(config.addons, "src/mobile");
   if (addons !== undefined) resolved.addons = addons;
   if (config.strings !== undefined) resolved.strings = stringsOf(config.strings, "src/mobile");
