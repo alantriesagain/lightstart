@@ -1,7 +1,7 @@
 {
   "name": "@lightstart/mobile",
   "version": "0.1.0",
-  "description": "A light app as an Android app: defineMobile in src/mobile, mobile:init/sync/build/run, and the bridge and share API.",
+  "description": "A light app as an Android or iOS app: defineMobile in src/mobile, mobile:init/sync/build/run, and the bridge and share API.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://lightstart.dev",
@@ -15,6 +15,7 @@
   },
   "keywords": [
     "android",
+    "ios",
     "mobile",
     "webview",
     "light"

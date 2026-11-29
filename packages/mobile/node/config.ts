@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isOrientation, type MobileAddonsConfig, type MobileConfig, type MobilePermission, type MobileResultTarget, type MobileShareTarget, type ResolvedMobile } from "../index.ts";
+import { isOrientation, type MobileAddonsConfig, type MobileConfig, type MobilePermission, type MobileResultTarget, type MobileShareTarget, type ResolvedMobile, type ResolvedMobileIos } from "../index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -204,6 +204,29 @@ const permissionsOf = (value: unknown, where: string): MobilePermission[] => {
   return value.map((entry, index) => permissionOf(entry, where, index));
 };
 
+const INFO_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+/** The project's `ios.usage` and `ios.info` maps: Info.plist keys with string values. */
+const infoMapOf = (value: unknown, where: string, field: string): Record<string, string> => {
+  if (value === undefined) return {};
+  if (!isRecord(value)) throw new Error(`${where} has ios.${field} that is not an object of Info.plist keys to strings`);
+  const out: Record<string, string> = {};
+  for (const [key, text] of Object.entries(value)) {
+    if (!INFO_KEY.test(key)) throw new Error(`${where} has ios.${field}.${key}, which is not an Info.plist key`);
+    if (typeof text !== "string" || text.trim() === "") throw new Error(`${where} has ios.${field}.${key} that is not a non-empty string`);
+    out[key] = text;
+  }
+  return out;
+};
+
+const iosOf = (value: unknown, where: string): ResolvedMobileIos => {
+  if (value === undefined) return { usage: {}, info: {} };
+  if (!isRecord(value)) throw new Error(`${where} has ios that is not an object; use { resources?, usage?, info? }`);
+  const resolved: ResolvedMobileIos = { usage: infoMapOf(value["usage"], where, "usage"), info: infoMapOf(value["info"], where, "info") };
+  if (value["resources"] !== undefined) resolved.resources = resourcesOf(value["resources"], `${where} ios`);
+  return resolved;
+};
+
 const deepLinksOf = (value: unknown, where: string): string[] => {
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${where} has deepLinks that is not a non-empty list; give https URLs`);
   return value.map((entry, index) => {
@@ -244,5 +267,6 @@ export const resolveMobile = (config: MobileConfig, identity: AppIdentity): Reso
   const addons = addonsOf(config.addons, "src/mobile");
   if (addons !== undefined) resolved.addons = addons;
   if (config.strings !== undefined) resolved.strings = stringsOf(config.strings, "src/mobile");
+  resolved.ios = iosOf(config.ios, "src/mobile");
   return resolved;
 };

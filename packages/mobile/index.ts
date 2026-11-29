@@ -1,8 +1,8 @@
 /**
- * @file @lightstart/mobile: a light app as an Android app. A project opts in
- * with `src/mobile.ts` or `src/mobile.js` default-exporting `defineMobile`, and
- * the `light mobile:*` commands scaffold, sync and build the shell. The page
- * API lives at `@lightstart/mobile/page`.
+ * @file @lightstart/mobile: a light app as an Android or iOS app. A project
+ * opts in with `src/mobile.ts` or `src/mobile.js` default-exporting
+ * `defineMobile`, and the `light mobile:*` commands scaffold, sync and build
+ * the shell. The page API lives at `@lightstart/mobile/page`.
  */
 
 export type {
@@ -43,7 +43,7 @@ export interface MobileResultTarget {
   types?: string[];
 }
 
-/** Which discovered Android add-ons to leave out of the shell. */
+/** Which discovered add-ons to leave out of the shell. */
 export interface MobileAddonsConfig {
   disable?: string[];
 }
@@ -53,6 +53,23 @@ export interface MobilePermission {
   name: string;
   maxSdkVersion?: number;
   usesPermissionFlags?: string;
+}
+
+/** iOS usage descriptions and extra Info.plist keys the scaffold reads. */
+export interface MobileIosConfig {
+  /** A project-relative folder copied over `mobile/ios/`, the app's files winning (an asset catalog, an app icon, extra sources). */
+  resources?: string;
+  /** Usage descriptions iOS shows before protected access, keyed by Info.plist key such as `NSCameraUsageDescription`. */
+  usage?: Record<string, string>;
+  /** Extra Info.plist string keys, such as an add-on's configuration. */
+  info?: Record<string, string>;
+}
+
+/** The iOS side of a config, validated and filled. */
+export interface ResolvedMobileIos {
+  resources?: string;
+  usage: Record<string, string>;
+  info: Record<string, string>;
 }
 
 /** What `src/mobile.ts` (or `.js`) declares. */
@@ -73,6 +90,8 @@ export interface MobileConfig {
   deepLinks?: string[];
   /** String resources written beside `app_name` in `res/values/strings.xml`, for add-ons that read them (a location add-on's API key). Names are lower-case resource names. */
   strings?: Record<string, string>;
+  /** The iOS shell's own resources, usage descriptions and Info.plist keys. */
+  ios?: MobileIosConfig;
   addons?: MobileAddonsConfig;
 }
 
@@ -91,6 +110,7 @@ export interface ResolvedMobile {
   deepLinks?: string[];
   addons?: MobileAddonsConfig;
   strings?: Record<string, string>;
+  ios?: ResolvedMobileIos;
   base: string;
 }
 

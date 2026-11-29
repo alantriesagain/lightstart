@@ -1,9 +1,10 @@
 # @lightstart/mobile
 
-A light app as an Android app: one WebView serving the built page from the
-APK's assets, a small Kotlin bridge, and the `light mobile:*` commands. A
-project opts in with `src/mobile.ts` or `src/mobile.js` default-exporting
-`defineMobile`.
+A light app as an Android or iOS app: one WebView serving the built page from
+the shell's assets, a small Kotlin or Swift bridge, and the `light mobile:*`
+commands. A project opts in with `src/mobile.ts` or `src/mobile.js`
+default-exporting `defineMobile`. The page talks to either shell through the
+same `@lightstart/mobile/page` API.
 
 ```js
 // src/mobile.js
@@ -27,7 +28,7 @@ one `src/app` module.
 
 | Field | Default | What |
 |---|---|---|
-| `appId` | required | The Android application id, such as `com.example.app`; also the Gradle namespace |
+| `appId` | required | The Android application id and iOS bundle id, such as `com.example.app`; also the Gradle namespace |
 | `name` | the app's `title`, then its `name` | The launcher label |
 | `version` | `{ name: "0.1.0", code: 1 }` | `name` is `versionName`, `code` is `versionCode` |
 | `orientation` | `"any"` | `"portrait"`, `"landscape"` or `"any"`; held at run time |
@@ -36,22 +37,23 @@ one `src/app` module.
 | `resultTarget` | none | `{ capture?, pick?, types? }`, what another app may start this one for a photo, a clip or a file; at least one path, `types` defaults to `["image/*", "video/*"]` |
 | `cameraApp` | none | An app id the page's `mobile.capture` asks first, and the manifest queries |
 | `resources` | none | A project-relative folder of Android resources copied over the shell's `app/src/main/res/`, the app's files winning |
-| `permissions` | none | Permission names, or `{ name, maxSdkVersion?, usesPermissionFlags? }`, merged with the template's and the add-ons' without duplicates |
+| `permissions` | none | Android permission names, or `{ name, maxSdkVersion?, usesPermissionFlags? }`, merged with the template's and the add-ons' without duplicates; iOS uses `ios.usage` instead |
 | `deepLinks` | none | `https://host/path` prefixes that open the app, delivered to the page as a `link` event |
-| `addons` | none | `{ disable: ["@scope/package"] }`, the discoverable Android add-ons to leave out |
+| `addons` | none | `{ disable: ["@scope/package"] }`, the discoverable add-ons to leave out |
+| `ios` | none | `{ resources?, usage?, info? }`, the iOS shell's own resources, usage descriptions and Info.plist keys |
 
 The app's deploy base (`defineApp({ url })`'s path, or `base`) is read at init
 and sync time, so a build rooted at `/budget` still resolves inside the shell.
 
 ## Commands
 
-`mobile/android/` is generated: `src/mobile.js` (or `.ts`), the template and the
-add-ons produce it. Keep it out of git, and out of `light check` and eslint with
-`light.check.ignore` in `package.json`:
+`mobile/android/` and `mobile/ios/` are generated: `src/mobile.js` (or `.ts`),
+the template and the add-ons produce them. Keep them out of git, and out of
+`light check` and eslint with `light.check.ignore` in `package.json`:
 
 ```json
 {
-  "light": { "check": { "ignore": ["mobile/android"] } }
+  "light": { "check": { "ignore": ["mobile/android", "mobile/ios"] } }
 }
 ```
 
@@ -74,6 +76,13 @@ through sync.
 
 `light mobile:run` runs `mobile:build`, installs on the one device `adb
 devices` lists and starts the activity. With no device it says so.
+
+Every command takes `--platform android|ios` and defaults to Android.
+`--platform ios` writes `mobile/ios/` instead of `mobile/android/`, and
+`mobile:sync --platform ios` copies the build into `mobile/ios/www`.
+`mobile:build --platform ios` and `mobile:run --platform ios` need macOS with
+Xcode's `xcodebuild` and `xcodegen`; anywhere else they stop before building
+and name what is missing.
 
 The template ships the Gradle wrapper; its distribution is Gradle 8.11.1, the
 one the offline cache holds. The shell builds with AGP 8.9.3 and Kotlin 2.1.20,
@@ -119,6 +128,47 @@ has is listed, so `mobile.can` stays honest. `share` is sharing out,
 `reminders` are always there. An add-on's `families` are added to the list, so
 `mobile.can("<family>")` answers true when the shell compiled it in.
 
+## The iOS shell
+
+`light mobile:init --platform ios` writes `mobile/ios/` from `templates/ios`
+(gitignored, like `mobile/android/`): an XcodeGen `project.yml`, the Swift
+sources, `Assets.xcassets`, the share extension and an empty `www/`. The same
+config fields map onto iOS:
+
+| Config | iOS |
+|---|---|
+| `appId` | The bundle id, and the app's URL scheme (lower-cased) |
+| `name` | `CFBundleDisplayName` and `PRODUCT_NAME` |
+| `version.name` / `version.code` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` |
+| `orientation` | `UISupportedInterfaceOrientations`, on iPhone and iPad |
+| `shareTarget` | A Share Extension target, bundle id `<appId>.share`, for text and links; its first `path` is where a share opens |
+| `deepLinks` | Associated domains (`applinks:<host>`) and a `link` event carrying the full `https://` URL |
+| `ios.resources` | A project-relative folder copied over `mobile/ios/`, the app's files winning (an asset catalog, an app icon, extra sources) |
+| `ios.usage` | Usage-description strings, keyed by Info.plist key (`NSCameraUsageDescription`) |
+| `ios.info` | Extra Info.plist string keys |
+
+`mobile:sync --platform ios` runs `light build`, copies `.deployed/current`
+into `mobile/ios/www`, and rewrites `project.yml`, `Sources/Addons.swift`, the
+share extension and the app's resources. The scheme handler serves `www` from
+`app://localhost`, falling back to `path/index.html`, `path.html`, `404.html`
+and `index.html`, and strips the app's deploy base the way the Android asset
+loader does. `/__mobile/capture/` is served from the shell's cache, which is
+where `mobile.capture` writes the shot.
+
+The page contract is Android's: `window.__lightMobile = { present: true }` at
+document start, a `lightMobile` message channel, requests `[id, method, args]`,
+replies `{ id, ok, value | error }`, events `{ event, payload }`, and `$ready`
+answering `{ platform: "ios", capabilities }`. The iOS shell lists `share`,
+`capture`, and `shareTarget` and `link` when configured. Reminders, answering
+another app's capture or pick, haptics, the OTA updater, the background sync
+poller, the native fetch bridge and the auth web session are not in the iOS
+shell.
+
+The Swift toolchain only exists on macOS, so this Linux checkout tests
+generation and the pure pieces. The Swift sources and the Xcode build are not
+compiled here; a Mac runs `xcodegen generate` and `xcodebuild` (through
+`mobile:build --platform ios`) to prove them.
+
 ## Add-ons
 
 A dependency may ship Kotlin the shell compiles in. It declares the add-on in
@@ -159,6 +209,61 @@ its `package.json` under `light.android`:
 `<uses-permission>`. Add-ons that declare one permission must agree on its
 flags and `maxSdkVersion`; discover reports both packages when they do not, and
 keeps the flags when the declarations are equal.
+
+An add-on may also ship a Swift side beside its Kotlin side, under
+`light.ios`:
+
+```json
+{
+  "name": "@example/location-addon",
+  "light": {
+    "ios": {
+      "sources": "ios",
+      "entry": "LocationAddon",
+      "packages": [{ "url": "https://github.com/example/location.git", "from": "1.2.3", "products": ["LocationKit"] }],
+      "info": { "LocationApiKey": "the-key" }
+    }
+  }
+}
+```
+
+| Field | What |
+|---|---|
+| `sources` | A folder relative to the package holding its `.swift` files; defaults to `ios` |
+| `entry` | The Swift class implementing `BridgeAddon`, made with a no-arg constructor in the generated `Addons.swift` |
+| `packages` | `{ url, from \| exact, products }`, a Swift package and the products to link; two add-ons may name one URL at one version |
+| `info` | Info.plist string keys the add-on reads; a key the shell or `ios.info` sets, or one two add-ons declare, is an error |
+
+The Swift sources are copied into `mobile/ios/Sources/Addons/` on init and
+sync, and `Addons.swift` registers each entry. The protocol is:
+
+```swift
+protocol BridgeAddon {
+    var families: [String] { get }
+    func onCreate(webView: WKWebView)
+    func handle(_ method: String, _ args: [Any], respond: @escaping (Any) -> Void, fail: @escaping (String) -> Void) -> Bool
+    func didRegisterForRemoteNotifications(deviceToken: Data)
+    func didFailToRegisterForRemoteNotifications(_ error: Error)
+    func willPresent(_ notification: UNNotification) -> Bool
+    func didReceive(_ response: UNNotificationResponse) -> Bool
+}
+```
+
+Every member but `handle` has a default. The shell's app delegate forwards
+the remote-notification registration and the notification center's delivery
+to every add-on, so a push add-on calls
+`UIApplication.shared.registerForRemoteNotifications()` and receives the device
+token in `didRegisterForRemoteNotifications`. `willPresent` answers true to
+take a foreground notification and show no banner; `didReceive` answers true
+when the add-on handled a tap, and otherwise a notification whose `userInfo`
+carries a `url` opens it as a deep link (the `link` event).
+
+`handle` receives the request's method and arguments, owns the call by
+returning true, and answers through `respond(value)` or `fail(message)`. Its
+`families` join `$ready`'s capabilities, so `mobile.can("<family>")` and
+`mobile.request("<family>.call")` work exactly as on Android. An add-on that
+declares only `light.android` is not part of the iOS shell, and one that
+declares only `light.ios` is not part of the Android one.
 
 A service's `name` is a bare Kotlin class name in the add-on's sources; the
 manifest writes it as `dev.lightstart.mobile.addons.<name>`. Its
@@ -444,7 +549,7 @@ reject outside the shell; `request()` answers `null` there.
 
 The desktop page client is not reused: it binds `window.__desktop`, has no
 request id and knows no capabilities. This package mirrors the shared shape
-(signal-free request/reply, events, listeners) over the Android channel.
+(signal-free request/reply, events, listeners) over the Android and iOS channels.
 
 ## Pass 2 and later
 
@@ -452,14 +557,16 @@ Pass 1 is the package, the shell, the bridge, the commands and sharing out.
 Pass 2 adds receiving a share (`shareTarget`), daily reminders, asking another
 app for a capture (`cameraApp`) and answering another app's capture or pick
 request (`resultTarget`). Pass 3 adds the app's own resources and launcher icon,
-page permissions and deep links. Later work can add an iOS shell, camera
-control, device access, kiosk mode, OTA updates, signing and release bundles.
+page permissions and deep links. Pass 4 adds the iOS shell; later work can add
+iOS reminders and result answers, camera control, device access, kiosk mode,
+OTA updates, signing and release bundles.
 
 ## Tests
 
 The package's tests are plain node-only scripts on `@lightstart/test/assert.ts`.
 The Gradle test runs offline and skips itself, naming the artifact, when the
-cache cannot build.
+cache cannot build. The iOS test generates and rewrites the XcodeGen project
+over the fixture and checks the off-macOS refusal; it does not compile Swift.
 
 A package that ships an add-on tests it against a fixture app with
 `addonFixture(fixture, import.meta.url, prefix)` from
