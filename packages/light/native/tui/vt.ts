@@ -38,6 +38,8 @@ export class VtScreen {
   onClipboard: ((text: string) => void) | null;
   onNotification: ((title: string, body: string) => void) | null;
   onBell: (() => void) | null;
+  /** An OSC sequence with a number the screen does not handle: its number and the payload after the first `;`. */
+  onPrivate: ((code: number, data: string) => void) | null;
   private pending: string;
   private style: Style;
   private regionTop: number;
@@ -76,6 +78,7 @@ export class VtScreen {
     this.onClipboard = null;
     this.onNotification = null;
     this.onBell = null;
+    this.onPrivate = null;
     this.pending = "";
     this.style = DEFAULT_STYLE;
     this.regionTop = 0;
@@ -644,6 +647,10 @@ export class VtScreen {
         this.notify(title, body);
       } else this.notify("", rest);
     } else if (code === "9" || code === "99") this.notify("", rest);
+    else {
+      const cb = this.onPrivate;
+      if (cb !== null && code.length > 0) cb(intOf(code, -1), rest);
+    }
   }
 
   private notify(title: string, body: string) {
