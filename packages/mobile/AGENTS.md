@@ -12,11 +12,14 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `node/addons.ts` | `discoverAddons`, `mergeAddonUses`, `MobileAddon`, `MobileAddonPermission`, `MobileAddonFeature`, `MobileAddonService`, `AddonUses`, `AddonDiscovery`: find packages that declare `light.android`, validate them, sort them, apply `addons.disable` and merge their manifest lines |
 | `node/addon-fixture.ts` | `addonFixture`, `AddonFixture`, `FixtureRun`: a temp copy of an add-on package's fixture app with its declared `@lightstart` packages linked as the caller resolves them, and the CLI run in it |
 | `node/template.ts` | `androidDir`, `assetsDir`, `sdkDirOf`, `targetSdkOf`, `resourceFilesOf`, `writeResources`, `writeAndroid`, `rewriteAndroid`, `writeAddons`, `writeLocalProperties`: the template and the config-derived files, including the share, result and deep-link intent filters, icon, merged permissions, reminder receiver, camera query and add-on sources, `Addons.kt`, manifest lines and Gradle dependencies |
+| `node/ios-template.ts` | `iosDir`, `iosAssetsDir`, `iosResourceFilesOf`, `writeIosResources`, `writeIos`, `rewriteIos`: the XcodeGen `project.yml`, Info.plist keys, share extension, Swift packages, associated domains and add-on Swift sources |
 | `templates/android/` | The Gradle project: `MainActivity.kt`, `ResultActivity.kt`, `Bridge.kt`, `MobileAddon.kt`, `Reminders.kt`, `Notifications.kt`, the manifest, resources and the cached wrapper |
+| `templates/ios/` | The XcodeGen project: `project.yml`, the Swift sources (`ShellWebView.swift`, `Bridge.swift`, `BridgeAddon.swift`, `Addons.swift`, `DeepLinks.swift`), `ShareExtension/` and `Assets.xcassets` |
 | `cli/commands/mobile/init.ts` | `light mobile:init` |
 | `cli/commands/mobile/sync.ts` | `light mobile:sync` |
-| `cli/commands/mobile/build.ts` | `light mobile:build`, `apkPath` |
+| `cli/commands/mobile/build.ts` | `light mobile:build`, `apkPath`, `iosAppPath` |
 | `cli/commands/mobile/run.ts` | `light mobile:run` |
+| `cli/commands/mobile/ios-tools.ts` | `iosToolingProblem`, `commandOnPath`, `simulatorsOf`, `pickSimulator`: the macOS/Xcode check and simulator choice |
 | `test/` | Plain node-only scripts on `@lightstart/test/assert.ts`; `test/fixtures/app` is the fixture, with `@fixture/echo-addon`, `@fixture/gradle-addon` and `@fixture/bad-addon` under its `node_modules` |
 
 ## Rules the sources keep
@@ -47,6 +50,17 @@ What the package is and how to use it: [README.md](README.md). This file is what
 - The Gradle wrapper's distribution, AGP and Kotlin versions are the ones the offline cache can build, and the template resolves the coroutines JVM artifact explicitly because the multiplatform metadata is not cached; tests never go online. A build test that lacks an artifact skips itself and names it.
 - Tests are plain node-only scripts; the fixture carries `node_modules` symlinks and its `.gitignore` keeps `node_modules/`.
 
+## The iOS shell
+
+- `--platform android|ios` is on `mobile:init`, `mobile:sync`, `mobile:build` and `mobile:run`; the default is Android. `mobile/ios/` is derived from `src/mobile`, the template and the add-ons exactly as `mobile/android/` is, and a project keeps it out of git and out of `light check`/eslint.
+- The iOS page contract is Android's: `window.__lightMobile = { present: true }` at document start, a `lightMobile` message channel, requests `[id, method, args]`, replies `{ id, ok, value | error }`, events `{ event, payload }`, and `$ready` answering `{ platform: "ios", capabilities }`. Capability names and message shapes match Android.
+- `appId` is the bundle id and the URL scheme (lower-cased); `name` is the display name and `PRODUCT_NAME`; `version.name`/`version.code` are `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION`; `orientation` maps onto `UISupportedInterfaceOrientations` for iPhone and iPad.
+- `shareTarget` generates a Share Extension target with bundle id `<appId>.share`, only when configured; its first `path` is the page a share opens. `deepLinks` become associated domains (`applinks:<host>`) and a `link` event with the full `https://` URL.
+- `ios.resources` is a project-relative folder copied over `mobile/ios/`, the app's files winning, tracked in `mobile/ios/.mobile-ios-resources.json` so a removed file leaves the shell. `ios.usage` and `ios.info` are Info.plist string keys; a key the template sets, or one two owners declare, is an error.
+- The scheme handler serves `www` from `app://localhost` with `path/index.html`, `path.html`, `404.html` and `index.html` fallbacks, strips the app's base and serves `/__mobile/capture/` from the cache.
+- `mobile:build --platform ios` and `mobile:run --platform ios` refuse before building unless the machine is macOS with `xcodegen` and `xcodebuild` on the PATH. The Swift is not compiled on Linux; tests cover generation, rewriting and the refusal.
+- An add-on declares its Swift side under `light.ios`: `sources` (default `ios`), `entry` (a `BridgeAddon` class), `packages` (`{ url, from | exact, products }` Swift packages) and `info` (Info.plist keys). Its `.swift` files are copied to `mobile/ios/Sources/Addons/` and the generated `Sources/Addons.swift` registers `Entry()`. The protocol is `BridgeAddon` with `families`, `onCreate(webView:)` and `handle(_ method, _ args, respond, fail)` returning whether it owns the call. Discovery is per platform: an Android-only add-on is left out of iOS and an iOS-only one out of Android.
+
 ## Contracts others depend on
 
 | Contract | Who relies on it |
@@ -54,12 +68,16 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `defineMobile`, `MobileConfig` and its fields (`appId`, `name`, `version`, `orientation`, `minSdk`, `shareTarget`, `resultTarget`, `cameraApp`, `resources`, `permissions`, `deepLinks`, `addons`) | a project's `src/mobile.ts` (or `.js`) |
 | `readMobile`, `appIdentityOf`, `resolveMobile` | every `mobile:*` command |
 | `discoverAddons`, `mergeAddonUses` and the `light.android` declaration (`sources`, `entry`, `permissions`, `features`, `services`, `dependencies`) | init, sync and a package shipping Kotlin |
+| `light.ios` (`sources`, `entry`, `packages`, `info`), `MobileAddonIos`, `BridgeAddon` and `Sources/Addons.swift` | init, sync and a package shipping Swift |
 | `writeAndroid`, `rewriteAndroid`, `writeAddons`, `resourceFilesOf`, `writeResources`, `targetSdkOf`, `writeLocalProperties` | init and sync |
+| `writeIos`, `rewriteIos`, `iosResourceFilesOf`, `writeIosResources`, `iosDir`, `iosAssetsDir` | init, sync, build and run |
+| `iosToolingProblem` and the `--platform` flag | build, run and the tests |
 | `MobileAddon`, `Addons.kt` and the `/__mobile/native/` path | a package's Kotlin sources and the page |
 | The request protocol and `$ready`'s capability list (`share`, `shareTarget`, `result`, `capture`, `reminders`, `link`, then each add-on's `families`) | `page.ts` and `Bridge.kt` |
 | The `link` event (`mobile.on("link", fn)`) carrying an opened `https://` URL | an app's page and `MainActivity.kt` |
 | `mobile.present`, `mobile.ready`, `mobile.can`, `mobile.request`, `mobile.on`, `mobile.share`, `mobile.shared`, `mobile.reminders`, `mobile.capture`, `mobile.result` | an app's page |
 | `mobile/android/app/src/main/assets/www` | sync, build and the shell |
+| `mobile/ios/www` | iOS sync, build and the shell |
 
 ## Gates
 

@@ -13,4 +13,9 @@ export default defineMobile({
   resources: "mobile/res",
   permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.VIBRATE", "android.permission.RECORD_AUDIO"],
   deepLinks: ["https://app.example.com/auth/callback"],
+  ios: {
+    resources: "mobile/ios-res",
+    usage: { NSCameraUsageDescription: "Take a photo for the fixture." },
+    info: { FixtureBuildKey: "fixture" },
+  },
 });

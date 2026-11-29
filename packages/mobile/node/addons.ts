@@ -31,7 +31,23 @@ export interface MobileAddonService {
   actions?: string[];
 }
 
-/** A package's `light.android` declaration, as read and validated. */
+/** A Swift package an iOS add-on links, as `project.yml` writes it. */
+export interface MobileAddonSwiftPackage {
+  url: string;
+  from?: string;
+  exact?: string;
+  products: string[];
+}
+
+/** A package's `light.ios` declaration, as read and validated. */
+export interface MobileAddonIos {
+  sources: string;
+  entry: string;
+  packages: MobileAddonSwiftPackage[];
+  info: Record<string, string>;
+}
+
+/** A package's Android and/or iOS declaration, as read and validated. */
 export interface MobileAddon {
   package: string;
   dir: string;
@@ -41,6 +57,7 @@ export interface MobileAddon {
   features: MobileAddonFeature[];
   services: MobileAddonService[];
   dependencies: string[];
+  ios?: MobileAddonIos;
 }
 
 /** The permissions, features and services the add-ons together ask the manifest for. */
@@ -154,24 +171,41 @@ const listOf = <T>(value: unknown, addon: string, field: string, item: (entry: u
   return value.map((entry, index) => item(entry, index));
 };
 
-const addonOf = (pkg: string, dir: string, value: unknown): MobileAddon => {
-  if (!isRecord(value)) throw new Error(`${pkg} has light.android that is not an object; declare sources, entry, permissions, features, services or dependencies`);
-  const sources = value["sources"] ?? "android";
+const sourceFolderOf = (pkg: string, dir: string, block: string, value: Record<string, unknown>, fallback: string): string => {
+  const sources = value["sources"] ?? fallback;
   if (!nonEmpty(sources) || sources.startsWith("/") || sources.split("/").includes(".."))
-    throw new Error(`${pkg} has light.android.sources that is not a folder relative to the package`);
+    throw new Error(`${pkg} has light.${block}.sources that is not a folder relative to the package`);
   const sourceDir = join(dir, sources);
   if (!existsSync(sourceDir) || !statSync(sourceDir).isDirectory())
-    throw new Error(`${pkg} has light.android.sources "${sources}" that is not a folder`);
+    throw new Error(`${pkg} has light.${block}.sources "${sources}" that is not a folder`);
+  return sources;
+};
+
+const entryOf = (pkg: string, block: string, value: Record<string, unknown>, label: string): string => {
   const entry = value["entry"];
   if (!nonEmpty(entry) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry))
-    throw new Error(`${pkg} has light.android.entry that is not a Kotlin class name`);
+    throw new Error(`${pkg} has light.${block}.entry that is not a ${label} class name`);
+  return entry;
+};
+
+interface AndroidFields {
+  sources: string;
+  entry: string;
+  permissions: MobileAddonPermission[];
+  features: MobileAddonFeature[];
+  services: MobileAddonService[];
+  dependencies: string[];
+}
+
+const androidOf = (pkg: string, dir: string, value: unknown): AndroidFields => {
+  if (!isRecord(value)) throw new Error(`${pkg} has light.android that is not an object; declare sources, entry, permissions, features, services or dependencies`);
+  const sources = sourceFolderOf(pkg, dir, "android", value, "android");
+  const entry = entryOf(pkg, "android", value, "Kotlin");
   const dependencies = listOf(value["dependencies"], pkg, "dependencies", (dependency, index) => {
     if (!nonEmpty(dependency)) throw new Error(`${pkg} has light.android.dependencies[${index}] that is not a Gradle coordinate`);
     return dependency;
   });
   return {
-    package: pkg,
-    dir,
     sources,
     entry,
     permissions: listOf(value["permissions"], pkg, "permissions", (permission, index) => permissionOf(permission, pkg, index)),
@@ -179,6 +213,67 @@ const addonOf = (pkg: string, dir: string, value: unknown): MobileAddon => {
     services: listOf(value["services"], pkg, "services", (service, index) => serviceOf(service, pkg, index)),
     dependencies,
   };
+};
+
+const SWIFT_VERSION = /^\d+\.\d+\.\d+$/;
+const INFO_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+const packageOf = (pkg: string, value: unknown, index: number): MobileAddonSwiftPackage => {
+  if (!isRecord(value)) throw new Error(`${pkg} has light.ios.packages[${index}] that is not an object; use { url, from | exact, products }`);
+  const url = value["url"];
+  if (!nonEmpty(url) || !/^https:\/\//.test(url)) throw new Error(`${pkg} has light.ios.packages[${index}].url that is not an https git URL`);
+  const from = value["from"];
+  const exact = value["exact"];
+  if (from !== undefined && (typeof from !== "string" || !SWIFT_VERSION.test(from)))
+    throw new Error(`${pkg} has light.ios.packages[${index}].from that is not x.y.z`);
+  if (exact !== undefined && (typeof exact !== "string" || !SWIFT_VERSION.test(exact)))
+    throw new Error(`${pkg} has light.ios.packages[${index}].exact that is not x.y.z`);
+  if (from === undefined && exact === undefined)
+    throw new Error(`${pkg} has light.ios.packages[${index}] with neither from nor exact; give a version`);
+  if (from !== undefined && exact !== undefined)
+    throw new Error(`${pkg} has light.ios.packages[${index}] with both from and exact; keep one`);
+  const products = value["products"];
+  if (!Array.isArray(products) || products.length === 0 || products.some((product) => !nonEmpty(product)))
+    throw new Error(`${pkg} has light.ios.packages[${index}].products that is not a non-empty list of product names`);
+  const entry: MobileAddonSwiftPackage = { url, products: products as string[] };
+  if (from !== undefined) entry.from = from;
+  if (exact !== undefined) entry.exact = exact;
+  return entry;
+};
+
+const iosOf = (pkg: string, dir: string, value: unknown): MobileAddonIos => {
+  if (!isRecord(value)) throw new Error(`${pkg} has light.ios that is not an object; declare sources, entry, packages or info`);
+  const sources = sourceFolderOf(pkg, dir, "ios", value, "ios");
+  const entry = entryOf(pkg, "ios", value, "Swift");
+  const packages = listOf(value["packages"], pkg, "packages", (item, index) => packageOf(pkg, item, index));
+  const infoValue = value["info"];
+  const info: Record<string, string> = {};
+  if (infoValue !== undefined) {
+    if (!isRecord(infoValue)) throw new Error(`${pkg} has light.ios.info that is not an object of Info.plist keys to strings`);
+    for (const [key, text] of Object.entries(infoValue)) {
+      if (!INFO_KEY.test(key)) throw new Error(`${pkg} has light.ios.info.${key}, which is not an Info.plist key`);
+      if (typeof text !== "string") throw new Error(`${pkg} has light.ios.info.${key} that is not a string`);
+      info[key] = text;
+    }
+  }
+  return { sources, entry, packages, info };
+};
+
+const addonOf = (pkg: string, dir: string, light: Record<string, unknown>, platform: "android" | "ios"): MobileAddon => {
+  const android = platform === "android" ? androidOf(pkg, dir, light["android"]) : null;
+  const ios = platform === "ios" ? iosOf(pkg, dir, light["ios"]) : null;
+  const addon: MobileAddon = {
+    package: pkg,
+    dir,
+    sources: android?.sources ?? "android",
+    entry: android?.entry ?? "",
+    permissions: android?.permissions ?? [],
+    features: android?.features ?? [],
+    services: android?.services ?? [],
+    dependencies: android?.dependencies ?? [],
+  };
+  if (ios !== null) addon.ios = ios;
+  return addon;
 };
 
 const dependenciesOf = (project: string): string[] => {
@@ -238,27 +333,28 @@ export const mergeAddonUses = (addons: MobileAddon[]): AddonUses => {
 };
 
 /**
- * Read the project's `dependencies`, keep those whose package declares
- * `light.android`, sort them by package name, and validate each declaration.
- * A disabled name that names no discovered add-on is returned as a warning.
+ * Read the project's `dependencies`, keep those whose package declares the
+ * asked platform's block, sort them by package name, and validate each
+ * declaration. A disabled name that names no discovered add-on is returned as
+ * a warning.
  */
-export const discoverAddons = (project: string, options: MobileAddonsConfig = {}): AddonDiscovery => {
+export const discoverAddons = (project: string, options: MobileAddonsConfig = {}, platform: "android" | "ios" = "android"): AddonDiscovery => {
   const addons: MobileAddon[] = [];
   for (const pkg of dependenciesOf(project)) {
     const dir = join(project, "node_modules", ...pkg.split("/"));
     const manifest = readJson(join(dir, "package.json"));
     const light = manifest?.["light"];
-    if (!isRecord(light) || light["android"] === undefined) continue;
-    addons.push(addonOf(pkg, dir, light["android"]));
+    if (!isRecord(light) || light[platform] === undefined) continue;
+    addons.push(addonOf(pkg, dir, light, platform));
   }
   addons.sort((a, b) => a.package.localeCompare(b.package));
   const disabled = new Set(options.disable ?? []);
   const warnings: string[] = [];
   for (const name of disabled) {
     if (!addons.some((addon) => addon.package === name))
-      warnings.push(`addons.disable names ${name}, which is not a discovered Android add-on`);
+      warnings.push(`addons.disable names ${name}, which is not a discovered ${platform === "ios" ? "iOS" : "Android"} add-on`);
   }
   const enabled = addons.filter((addon) => !disabled.has(addon.package));
-  mergeAddonUses(enabled);
+  if (platform === "android") mergeAddonUses(enabled);
   return { addons: enabled, warnings };
 };

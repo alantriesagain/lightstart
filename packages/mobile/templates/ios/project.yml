@@ -1,0 +1,43 @@
+name: __APP_NAME__
+options:
+  bundleIdPrefix: __APP_ID_PREFIX__
+  deploymentTarget:
+    iOS: "15.0"__IOS_PACKAGES__
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Assets.xcassets
+      - path: www
+        type: folder
+        buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: __APP_NAME__
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: __IOS_ORIENTATIONS__
+        UISupportedInterfaceOrientations~ipad: __IOS_ORIENTATIONS__
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: __APP_ID__
+            CFBundleURLSchemes: ["__URL_SCHEME__"]
+        LightUrlScheme: __URL_SCHEME__
+        LightBasePath: __BASE_PATH__
+        LightSharePath: __SHARE_PATH__
+        LightLinkPrefixes: __IOS_LINK_PREFIXES____IOS_USAGE____IOS_INFO__
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: __APP_ID__
+        PRODUCT_NAME: __APP_NAME__
+        MARKETING_VERSION: __VERSION_NAME__
+        CURRENT_PROJECT_VERSION: __VERSION_CODE__
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+    scheme: {}__IOS_TARGET_DEPENDENCIES____IOS_ENTITLEMENTS____IOS_SHARE_TARGET__
