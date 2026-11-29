@@ -9,7 +9,7 @@
  * the same element clicks it, the wheel scrolls the nearest scrolling box
  * under the pointer.
  */
-import { CLEAR, CURSOR_HIDE, CURSOR_SHOW, cup } from "./ansi.ts";
+import { CLEAR, CURSOR_HIDE, CURSOR_SHOW, FOCUS_ON, MOUSE_ON, PASTE_ON, cup } from "./ansi.ts";
 import { FocusEvent, KeyEvent, MouseEvent, WheelEvent } from "./events.ts";
 import { editorHandleKey } from "./editor.ts";
 import { focusStates, focusables, hitTestLayers, isFocusable, nextFocusable, scrollBoxOf } from "./focus.ts";
@@ -87,7 +87,7 @@ export class Renderer {
     this.term.readSize();
     this.front = new Screen(this.term.cols, this.term.rows);
     this.back = new Screen(this.term.cols, this.term.rows);
-    this.term.write(CLEAR);
+    this.term.write(PASTE_ON + MOUSE_ON + FOCUS_ON + CLEAR);
     frames.request();
   }
 
