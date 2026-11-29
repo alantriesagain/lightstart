@@ -100,14 +100,15 @@ const resolvedPackageDir = (dir: string, name: string): string | null => {
 export const buildImportMap = (projectDir: string, log?: ImportMapLog): ImportMap => {
   const root = readPackageJson(projectDir);
   const packages: Array<{ dir: string; pkg: PackageManifest; from: string }> = [];
-  const followed: Array<{ realDir: string; pkg: PackageManifest }> = [];
+  const followed: Array<{ realDir: string; served: string; pkg: PackageManifest }> = [];
   const seen = new Set<string>();
   const add = (dir: string, pkg: PackageManifest, name: string, from: string): void => {
     const real = realpathSync(dir);
     if (seen.has(real)) return;
     seen.add(real);
-    packages.push({ dir: servedDir(projectDir, dir, name), pkg, from });
-    if (isLightPackage(pkg)) followed.push({ realDir: real, pkg });
+    const served = servedDir(projectDir, dir, name);
+    packages.push({ dir: served, pkg, from });
+    if (isLightPackage(pkg)) followed.push({ realDir: real, served, pkg });
   };
   const projectName = typeof root?.name === "string" && root.name !== "" ? root.name : "the project";
   if (root !== null) packages.push({ dir: projectDir, pkg: root, from: projectName });
@@ -120,8 +121,12 @@ export const buildImportMap = (projectDir: string, log?: ImportMapLog): ImportMa
     const parent = followed.shift();
     if (parent === undefined) break;
     for (const name of runtimePackages(parent.pkg)) {
-      const dir = resolvedPackageDir(parent.realDir, name);
-      if (dir === null) continue;
+      const resolved = resolvedPackageDir(parent.realDir, name);
+      if (resolved === null) continue;
+      // A package in the parent's own node_modules is served under the parent's URL, so a parent
+      // linked in from outside the project (a workspace link) still gives its dependency a path
+      // the dev server answers.
+      const dir = resolved === join(parent.realDir, "node_modules", name) ? join(parent.served, "node_modules", name) : resolved;
       const pkg = readPackageJson(dir);
       if (pkg !== null) add(dir, pkg, name, typeof parent.pkg.name === "string" && parent.pkg.name !== "" ? parent.pkg.name : "a package");
     }
