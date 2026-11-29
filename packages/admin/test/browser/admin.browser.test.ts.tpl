@@ -26,6 +26,12 @@ describe("@lightstart/admin app", () => {
       const tool = await page.find("admin-shell tool-page");
       assert.ok(shell.contains(tool), "the tool route draws inside the same admin shell");
       assert.ok((await page.shows("Tool page")).includes("Tool page"), "the tool's view is drawn");
+
+      assert.ok((await page.shows("Project tool")).includes("Project tool"), "the project tool's section is on the page");
+      await page.navigate("/admin/project");
+      const project = await page.find("admin-shell project-tool-page");
+      assert.ok(shell.contains(project), "the project tool's route draws inside the same admin shell");
+      assert.ok((await page.shows("Project tool page")).includes("Project tool page"), "the project tool's view is drawn");
     } finally {
       await page.stop();
     }

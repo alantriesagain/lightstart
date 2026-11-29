@@ -27,6 +27,8 @@ export interface AppSource {
   out: string;
   /** The `light` key a dependency's extension is read from. */
   extensionKey: string;
+  /** Absolute folders whose top-level files are extensions of this app, beside `<src>/extensions/`. */
+  extensionDirs: string[];
 }
 
 /** What one generation found and wrote. */
@@ -405,6 +407,11 @@ const extensionImports = (project: string, source: AppSource, helpers: Pick<Gene
   ...flatFiles(join(source.src, "extensions"))
     .filter((file) => dev || !devExtension(file))
     .map((file) => helpers.specifierFor(dirname(source.out), file)),
+  ...source.extensionDirs.flatMap((dir) =>
+    flatFiles(dir)
+      .filter((file) => dev || !devExtension(file))
+      .map((file) => helpers.specifierFor(dirname(source.out), file)),
+  ),
 ];
 
 interface LocalePackage {
@@ -660,14 +667,14 @@ export interface GenerateOptions {
   /** The named profile (`defineApp({ profiles })`) the manifest carries; none when absent. */
   profile?: string;
   /** A second app beside the project's own: its sources, its output folder name, and the dependencies' extension key. */
-  app?: { name: string; src: string; extensionKey?: string };
+  app?: { name: string; src: string; extensionKey?: string; extensionDirs?: string[] };
 }
 
 /** The app this generation reads and the folder it writes. */
 const sourceFor = (project: string, app: GenerateOptions["app"]): AppSource => {
-  if (app === undefined) return { src: join(project, "src"), out: join(project, ".light"), extensionKey: "extension" };
+  if (app === undefined) return { src: join(project, "src"), out: join(project, ".light"), extensionKey: "extension", extensionDirs: [] };
   if (!/^[A-Za-z0-9._-]+$/.test(app.name) || app.name === "." || app.name === "..") throw new Error(`The app's name "${app.name}" is not a folder name (letters, digits, dots, dashes and underscores)`);
-  return { src: resolve(app.src), out: join(project, ".light", app.name), extensionKey: app.extensionKey ?? "extension" };
+  return { src: resolve(app.src), out: join(project, ".light", app.name), extensionKey: app.extensionKey ?? "extension", extensionDirs: (app.extensionDirs ?? []).map((dir) => resolve(dir)) };
 };
 
 /** Generate the project's `.light` manifest and entry, or a separate app's under `.light/<name>`; null when there is no `app.ts` or `app.js`. */

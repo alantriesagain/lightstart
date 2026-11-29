@@ -27,5 +27,10 @@ export const adminAppSourceIn = (project: string): string => {
 };
 
 /** Generate the admin app into the project's `.light/admin/`; null when its sources are missing. */
-export const generateAdmin = async (project: string, options: GenerateAdminOptions = {}): Promise<Generated | null> =>
-  await generate(project, { app: { name: "admin", src: adminAppSourceIn(project), extensionKey: "admin" }, ...(options.dev === undefined ? {} : { dev: options.dev }) });
+export const generateAdmin = async (project: string, options: GenerateAdminOptions = {}): Promise<Generated | null> => {
+  const extensionDirs = join(project, "src", "admin");
+  return await generate(project, {
+    app: { name: "admin", src: adminAppSourceIn(project), extensionKey: "admin", ...(existsSync(extensionDirs) ? { extensionDirs: [extensionDirs] } : {}) },
+    ...(options.dev === undefined ? {} : { dev: options.dev }),
+  });
+};

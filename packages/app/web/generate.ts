@@ -157,10 +157,13 @@ const sources = (dir: string): string[] => {
   return files.sort();
 };
 
+/** The app's own sources and the ones in each `extensionDirs` folder, recursively, tests left out. */
+const appSources = (source: AppSource): string[] => [...new Set([...sources(source.src), ...source.extensionDirs.flatMap((dir) => sources(dir))])];
+
 /** The tags the app's sources write, among the table's. */
-const writtenTags = (src: string, table: TagTable): string[] => {
+const writtenTags = (files: readonly string[], table: TagTable): string[] => {
   const found = new Set<string>();
-  for (const file of sources(src)) {
+  for (const file of files) {
     for (const match of readFileSync(file, "utf8").matchAll(WRITTEN)) {
       const tag = match[1];
       if (tag !== undefined && Object.prototype.hasOwnProperty.call(table, tag)) found.add(tag);
@@ -295,7 +298,7 @@ const extensionModules = (project: string, source: AppSource, dev: boolean): str
 
 const iconScans = (project: string, source: AppSource, tags: ReadonlySet<string>, table: TagTable, dev: boolean): ScannedIcons[] => {
   const packaged = packageClosure([...componentSources(project, tags, table), ...extensionModules(project, source, dev)]);
-  const files = [...sources(source.src), ...packaged];
+  const files = [...appSources(source), ...packaged];
   const content = isProjectApp(project, source)
     ? markdown(join(project, "content")).map((file) => scanIcons(frontmatterIcons(readFileSync(file, "utf8"))))
     : [];
@@ -433,7 +436,7 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
   const stylePath = join(dir, "components.css");
   const iconPath = join(dir, "icons.css");
   const table = tableFor(project);
-  const written = table === null ? [] : writtenTags(helpers.source.src, table);
+  const written = table === null ? [] : writtenTags(appSources(helpers.source), table);
   const routed = table === null ? [] : extensionTags(project, table, helpers.dev, helpers.source.extensionKey);
   const wanted = table === null ? new Set<string>() : neededTags([...written, ...routed], table);
   if (table === null || wanted.size === 0) {
@@ -457,7 +460,7 @@ const writeComponents = (project: string, dir: string, helpers: GenerationHelper
 /** The package tags the app's sources write and its running extensions bring, with those they use and load: the modules the generation defines. */
 const usedTags = (project: string, src: string, table: TagTable | null, dev: boolean, extensionKey: string): Set<string> => {
   if (table === null) return new Set();
-  const wanted = neededTags([...writtenTags(src, table), ...extensionTags(project, table, dev, extensionKey)], table);
+  const wanted = neededTags([...writtenTags(sources(src), table), ...extensionTags(project, table, dev, extensionKey)], table);
   for (const tag of [...wanted]) for (const load of table[tag]?.loads ?? []) wanted.add(load);
   return wanted;
 };

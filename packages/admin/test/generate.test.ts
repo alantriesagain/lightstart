@@ -21,6 +21,7 @@ const main = async (): Promise<void> => {
     const siteManifest = readFileSync(site.manifest, "utf8");
     ok("the site does not import the admin app's package", !siteManifest.includes("@lightstart/admin"));
     ok("the site does not import the tool declaring light.admin", !siteManifest.includes("@example/tool"));
+    ok("the site does not import the project's own admin tool", !siteManifest.includes("src/admin"));
 
     const admin = await generateAdmin(project);
     ok("the admin app generates", admin !== null);
@@ -32,6 +33,7 @@ const main = async (): Promise<void> => {
     ok("the manifest imports this package's routes", manifest.includes("/app/routes.ts"));
     ok("the manifest imports this package's shell view", manifest.includes("/app/views/admin-shell.ts"));
     ok("the tool declaring light.admin is an admin extension", manifest.includes('"@example/tool/extension.ts"'));
+    ok("a project's own tool in src/admin is an admin extension", manifest.includes('"../../src/admin/project-tool.ts"'));
     ok("a dev-only admin extension is imported with dev", manifest.includes('"@example/tool-dev/extension.ts"'));
     ok("the site's own app was left untouched", readFileSync(site.manifest, "utf8") === siteManifest);
 

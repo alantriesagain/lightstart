@@ -46,6 +46,7 @@ const projectWithAdmin = (): string => {
           "@example/admin": "workspace:*",
           "@example/site": "workspace:*",
           "@example/devtools": "workspace:*",
+          "@example/widgets": "workspace:*",
         },
       },
       null,
@@ -91,6 +92,47 @@ const projectWithAdmin = (): string => {
   );
   write(join(devtools, "extension.js"), 'import { defineExtension } from "@lightstart/app/extensions.ts";\n\nexport default defineExtension({ name: "dev-tool" });\n');
 
+  const widgets = join(modules, "@example", "widgets");
+  write(
+    join(widgets, "package.json"),
+    `${JSON.stringify({ name: "@example/widgets", version: "0.0.0", type: "module", light: { tags: "tags.json" } }, null, 2)}\n`,
+  );
+  write(
+    join(widgets, "tags.json"),
+    `${JSON.stringify({ "widget-chip": { module: "tag/widget-chip.js", style: null, extends: null, uses: [], loads: [] } }, null, 2)}\n`,
+  );
+  write(
+    join(widgets, "tag", "widget-chip.js"),
+    'import { defineComponent } from "@lightstart/light";\n\nexport default defineComponent({ tag: "widget-chip" });\n',
+  );
+
+  const adminTools = join(project, "src", "admin");
+  write(
+    join(adminTools, "review.js"),
+    `import { defineExtension } from "@lightstart/app/extensions.ts";
+
+import "./review/review-page.js";
+
+export default defineExtension({ name: "review", routes: { "/review": { name: "review-page", view: "review-page" } } });
+`,
+  );
+  write(
+    join(adminTools, "review", "review-page.js"),
+    `import View from "@lightstart/light";
+import { html } from "@lightstart/light/html";
+
+class ReviewPage extends View {
+  render() {
+    return html\`<h1>Review</h1><widget-chip></widget-chip>\`;
+  }
+}
+
+View.register("review-page", ReviewPage);
+`,
+  );
+  write(join(adminTools, "review", "helper.js"), 'export const helper = (value) => value;\n');
+  write(join(adminTools, "release.dev.js"), 'import { defineExtension } from "@lightstart/app/extensions.ts";\n\nexport default defineExtension({ name: "release" });\n');
+
   return project;
 };
 
@@ -103,10 +145,11 @@ const main = async (): Promise<void> => {
     const siteManifest = readFileSync(site.manifest, "utf8");
     ok("the site imports the package declaring light.extension", siteManifest.includes('import extension0 from "@example/site/extension.js";'));
     ok("the site does not import the package declaring light.admin", !siteManifest.includes("@example/admin"));
-    ok("the site defines no tag of the admin app's package", !existsSync(join(site.dir, "components.js")));
+    ok("the site imports none of the separate app's project tools", !siteManifest.includes("src/admin"));
+    ok("the site defines no tag of the admin app's package", !existsSync(join(site.dir, "components.js")) || !readFileSync(join(site.dir, "components.js"), "utf8").includes('defineTag("admin-panel"'));
 
     const adminSource = join(project, "node_modules", "@example", "admin", "app");
-    const admin = await generate(project, { app: { name: "admin", src: adminSource, extensionKey: "admin" } });
+    const admin = await generate(project, { app: { name: "admin", src: adminSource, extensionKey: "admin", extensionDirs: [join(project, "src", "admin")] } });
     ok("the separate app generates", admin !== null);
     if (admin === null) return done();
 
@@ -120,19 +163,24 @@ const main = async (): Promise<void> => {
     ok("it imports the package's view", manifest.includes('import "../../node_modules/@example/admin/app/views/admin-root.js";'));
     ok("the admin package's light.admin extension is imported", manifest.includes('import extension0 from "@example/admin/extension.js";'));
     ok("the dev-only admin extension is imported with dev", manifest.includes('"@example/devtools/extension.js"'));
+    ok("a project tool in extensionDirs is an admin extension", manifest.includes('"../../src/admin/review.js"'));
+    ok("a project tool's subfolder file is not an extension", !manifest.includes("src/admin/review/"));
+    ok("a project dev-only tool is imported with dev", manifest.includes('"../../src/admin/release.dev.js"'));
     ok("the site's light.extension is not an admin extension", !manifest.includes("@example/site"));
 
     const components = join(admin.dir, "components.js");
     ok("the admin app's tags are defined in .light/admin/components.js", existsSync(components) && readFileSync(components, "utf8").includes('defineTag("admin-panel", adminPanel);'));
-    ok("the site wrote no components file for them", !existsSync(join(site.dir, "components.js")));
+    ok("a tag written in a project tool's view is defined for the admin app", existsSync(components) && readFileSync(components, "utf8").includes('defineTag("widget-chip", widgetChip);'));
+    ok("the site pulls none of the admin app package's tags", !existsSync(join(site.dir, "components.js")) || !readFileSync(join(site.dir, "components.js"), "utf8").includes("@example/admin/"));
     const styles = readFileSync(join(admin.dir, "components.css"), "utf8");
     ok("the admin app's stylesheet imports the theme from the project's node_modules", styles.includes('@import "../../node_modules/@lightstart/light/theme/theme.css";'));
     ok("its tag styles resolve from .light/admin/", styles.split("\n").filter((line) => line.startsWith("@import \"../") && !line.includes("./icons.css")).every((line) => line.startsWith('@import "../../node_modules/')));
     ok("the extension's tag with a sync: gives .light/admin/sync.js", existsSync(join(admin.dir, "sync.js")) && readFileSync(join(admin.dir, "sync.js"), "utf8").includes("View.use(syncPlugin);"));
 
-    const release = await generate(project, { app: { name: "admin", src: adminSource, extensionKey: "admin" }, dev: false });
+    const release = await generate(project, { app: { name: "admin", src: adminSource, extensionKey: "admin", extensionDirs: [join(project, "src", "admin")] }, dev: false });
     ok("a release keeps the normal admin extension", release !== null && readFileSync(release.manifest, "utf8").includes("@example/admin/extension.js"));
     ok("a release leaves the dev-only admin extension out", release !== null && !readFileSync(release.manifest, "utf8").includes("@example/devtools"));
+    ok("a release leaves a project dev-only tool out", release !== null && !readFileSync(release.manifest, "utf8").includes("src/admin/release.dev.js"));
 
     const loaded = (await import(`${pathToFileURL(admin.manifest).href}?mtime=${String(Date.now())}`)) as { default: AppManifest };
     const opened = await openApp(loaded.default);
