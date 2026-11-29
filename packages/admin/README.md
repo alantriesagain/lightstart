@@ -63,12 +63,12 @@ rewriting them. The header title comes from the session's config.
 
 A project that depends on `@lightstart/admin` gets two hooks and a serve
 extension. `serve:before` and `serve:file-changed` generate the app with
-`generate(project, { app: { name: "admin", src, extensionKey: "admin" } })`
-before serving and after a change under `src/` (its `src/admin` config), this
-package's own `app/`, or a tool's file any watched folder reports. The
-generation writes `.light/admin/app.ts` and `.light/admin/main.ts`; the source
-folder is the package's link inside the project, so the generated imports stay
-under the project.
+`generate(project, { app: { name: "admin", src, extensionKey: "admin", extensionDirs: [<project>/src/admin] } })`
+before serving and after a change under `src/` (its `src/admin` config and
+`src/admin/` tools), this package's own `app/`, or a tool's file any watched
+folder reports. The generation writes `.light/admin/app.ts` and
+`.light/admin/main.ts`; the source folder is the package's link inside the
+project, so the generated imports stay under the project.
 
 The serve extension mounts the page and its own files:
 
@@ -86,7 +86,33 @@ The admin app draws its icons from Lucide, which this package depends on (`@icon
 
 ## Writing a tool
 
-A tool is another package. Its `package.json` names the admin extension it
+A project can add a tool of its own without making it a package: each top-level
+file in `src/admin/` (beside `src/admin.js` or `src/admin.ts`) is a tool, and
+default-exports `defineExtension(...)`. A file named `<name>.dev.js` (or
+`.dev.ts`) is left out of a release. Only the folder's top-level files are
+tools; a tool's helpers and views live in a subfolder such as
+`src/admin/<name>/` and are imported by the tool's file.
+
+```js
+// src/admin/review.js
+import { defineExtension } from "@lightstart/app";
+import { adminSections } from "@lightstart/admin";
+import "./review/review-page.js";
+
+export default defineExtension({
+  name: "review",
+  fills: [adminSections.entry({ id: "review", title: "Review", icon: "check", path: "/review" })],
+  routes: { "/review": { name: "review", view: "review-page" } },
+});
+```
+
+A project tool's views are app views, not package tags: the module registers its
+tag with `View.register` (or `View.define`) like a `src/views/` file, and the
+tool's file imports it for that side effect. The generation scans `src/admin/`
+recursively for the tags and icons those views write, so a `lc-*` tag a project
+tool uses is defined for the admin app too.
+
+A tool from a package is a dependency. Its `package.json` names the admin extension it
 provides:
 
 ```json
@@ -138,10 +164,6 @@ A tool package may add `"devOnly": true` beside `light.admin`, or an extension
 may live under a dev-only dependency: the generation leaves it out of a release
 (`generate(..., { app, dev: false })`) just as it leaves a dev-only app
 extension out of the site.
-
-A project adding its own tools in `src/admin/` is left for later: the admin
-app's own extension folder is the package's `app/extensions/`, not the
-project's `src/`.
 
 ## files
 
@@ -259,5 +281,3 @@ The page reads `/__admin/session` once and keeps the token in memory.
 - A GitHub backend implementing `FilesBackend`, so `files` writes commits
   through GitHub's API instead of the dev file API.
 - A deployed admin with GitHub sign-in, reading the same project paths.
-- A project's own tools in `src/admin/`, if the generation grows a place for
-  them.

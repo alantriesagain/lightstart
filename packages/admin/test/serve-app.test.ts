@@ -66,6 +66,10 @@ const main = async (): Promise<void> => {
     eqn("GET /admin/tool answers the admin app too", tool.status, 200);
     ok("the tool path gets the admin page", (await tool.text()).includes('type="importmap"'));
 
+    const projectTool = await fetchUntil(`${origin}/admin/project`);
+    eqn("GET /admin/project, a project tool's route, answers the admin app", projectTool.status, 200);
+    ok("the project tool's path gets the admin page", (await projectTool.text()).includes('type="importmap"'));
+
     const styles = await fetchUntil(`${origin}/admin/assets/styles.css`);
     eqn("the admin stylesheet is served under /admin/assets", styles.status, 200);
     ok("it imports the generated components stylesheet", (await styles.text()).includes("/.light/admin/components.css"));

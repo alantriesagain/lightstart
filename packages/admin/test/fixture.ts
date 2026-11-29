@@ -132,6 +132,34 @@ export default defineAdmin({ title: "Fixture admin", folders: ["content"], tools
 `,
   );
   write(
+    join(project, "src", "admin", "project-tool.ts"),
+    `import { defineExtension } from "@lightstart/app";
+import { adminSections } from "@lightstart/admin";
+
+import "./project-tool/project-page.ts";
+
+export default defineExtension({
+  name: "project-tool",
+  fills: [adminSections.entry({ id: "project", title: "Project tool", icon: "folder", path: "/project" })],
+  routes: { "/project": { name: "project-tool-page", view: "project-tool-page" } },
+});
+`,
+  );
+  write(
+    join(project, "src", "admin", "project-tool", "project-page.ts"),
+    `import View from "@lightstart/light";
+import { html } from "@lightstart/light/html";
+
+class ProjectToolPage extends View {
+  render() {
+    return html\`<lc-text level="2">Project tool page</lc-text>\`;
+  }
+}
+
+View.register("project-tool-page", ProjectToolPage);
+`,
+  );
+  write(
     join(project, "src", "views", "app-root.ts"),
     `import View from "@lightstart/light";
 import { html } from "@lightstart/light/html";
