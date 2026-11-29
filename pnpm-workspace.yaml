@@ -25,6 +25,7 @@ packages:
   - 'packages/mobile'
   - 'packages/api'
   - 'packages/auth'
+  - 'packages/backend'
   - 'packages/visitor'
   - 'packages/images'
   - 'packages/maps'
