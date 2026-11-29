@@ -199,8 +199,6 @@ export interface PackageJson {
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   light?: LightConfig;
-  /** A project not yet moved to the `light` key still configures under `bootstrapp`. */
-  bootstrapp?: LightConfig;
 }
 
 export interface WalkOptions {

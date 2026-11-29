@@ -1,6 +1,6 @@
 # @lightstart/server: what is open
 
-Where the server work stands (2026-11-03), and what is left, so it is picked up rather than re-derived. The detail lives in [PLAN.md](PLAN.md) (speed, several cores, contracts, plugins) and [PLAN-FEATURES.md](PLAN-FEATURES.md) (the features most requests need, and bootstrapp's Cloudflare plane). Bootstrapp's side is in its `BACKLOG.md`.
+Where the server work stands (2026-11-03), and what is left, so it is picked up rather than re-derived. The detail lives in [PLAN.md](PLAN.md) (speed, several cores, contracts, plugins) and [PLAN-FEATURES.md](PLAN-FEATURES.md) (the features most requests need, and the Cloudflare plane).
 
 ## Done
 
@@ -8,10 +8,10 @@ Where the server work stands (2026-11-03), and what is left, so it is picked up 
 - **Phase A:** `c.cookie`, `c.bearer`, `c.sameOrigin`, `c.form` and `c.accepts`, read on first use; `setCookie` and `clearCookie`, Secure settled for https; `SameOrigin`.
 - **Phase B:** `SecurityHeaders`, the automatic 304 for a reply carrying a validator, `fresh(c, etag)` for answering 304 before the work, `mapError`.
 - **Phase C:** `validate` on light's field descriptors, `rateLimit`/`RateLimit`, `timeout`, and the `Crypto`/`NodeCrypto` hashing seam with signed cookie values.
-- **Phase D, the part that pays now:** `Static`'s `transform`/`transformable`/`transformVersion`, which bootstrapp's dev server uses, and `safeRedirect`.
-- **Phase F:** bootstrapp's Cloudflare plane on light, its standalone Worker retired; `Cors` takes `paths`; a handler's own `Response` gains the reply's headers.
+- **Phase D, the part that pays now:** `Static`'s `transform`/`transformable`/`transformVersion`, which a dev server uses, and `safeRedirect`.
+- **Phase F:** the Cloudflare plane on light, its standalone Worker retired; `Cors` takes `paths`; a handler's own `Response` gains the reply's headers.
 - **Measuring:** the `--cpu` mode, the hello workloads, the Express, Fastify and Hono variants (`benchmarks/server`, its own `@lightstart/benchmarks` package), and `benchmarks/server/pair.js` for paired A/B runs.
-- **Native:** `@lightstart/light/markup/core` for server-side rendering in a scriptc build. Bootstrapp's SQLite server builds into one binary and serves on several threads.
+- **Native:** `@lightstart/light/markup/core` for server-side rendering in a scriptc build. A SQLite server builds into one binary and serves on several threads.
 
 ## Open, each waiting for a need
 
@@ -23,7 +23,7 @@ Where the server work stands (2026-11-03), and what is left, so it is picked up 
 
 - **The native per-request cost.** Light natively spends about 1.2x a hand-written server's CPU on the full workload and 1.38x on hello-get. Changes that save 3% cannot be judged on this machine: two identical binaries differed by 9%. The next step needs a quiet machine, or a structural change: deciding at `build()` what each route needs (hooks, middleware, the async hop). A synchronous handler path measured 2 to 6% and was not kept (PLAN.md item 1).
 - **scriptc contracts.** `Immutable` on the module tables and `Int32` on statuses and lengths, kept only if `pair.js` shows them (PLAN.md item 3).
-- **Two untyped hot paths** scriptc reports (SC6101) when bootstrapp's server builds: `responseOut`'s header copy in `node/write.ts`, and `Statement.all`'s parsed rows in `packages/sqlite/native.ts`.
+- **Two untyped hot paths** scriptc reports (SC6101) when a server builds: `responseOut`'s header copy in `node/write.ts`, and `Statement.all`'s parsed rows in `packages/sqlite/native.ts`.
 
 ## Lessons kept
 

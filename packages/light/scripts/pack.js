@@ -79,7 +79,7 @@ export const stage = () => {
     include: ["**/*.js", "**/*.ts"],
     exclude: sources.filter((file) => file.endsWith(".js") && sources.includes(file.replace(/\.js$/, ".d.ts"))),
   }));
-  const { light: _, bootstrapp: __, scripts: ___, devDependencies: ____, ...manifest } = /** @type {{ name: string, exports: Record<string, string | { types: string, default: string }>, light?: unknown, bootstrapp?: unknown, scripts?: unknown, devDependencies?: unknown, [key: string]: unknown }} */ (JSON.parse(readFileSync(join(LIGHT, "package.json"), "utf8")));
+  const { light: _, scripts: ___, devDependencies: ____, ...manifest } = /** @type {{ name: string, exports: Record<string, string | { types: string, default: string }>, light?: unknown, scripts?: unknown, devDependencies?: unknown, [key: string]: unknown }} */ (JSON.parse(readFileSync(join(LIGHT, "package.json"), "utf8")));
   const files = ["**/*.js", "**/*.d.ts", "**/*.css", "native/desktop/ffi.ts", "native/desktop/shim/**"];
   writeFileSync(join(DIST, "package.json"), `${JSON.stringify({ ...manifest, files }, null, 2)}\n`);
   execFileSync(join(LIGHT, "node_modules/.bin/tsc"), ["-p", DIST], { stdio: "inherit" });

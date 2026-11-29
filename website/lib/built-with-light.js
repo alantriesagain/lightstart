@@ -30,16 +30,6 @@ export const PROJECTS = [
     status: "Open source",
   },
   {
-    name: "Bootstrapp",
-    url: "https://app.bootstrapp.ai",
-    description: "A creator studio that covers the whole loop: plan, make, post and read the results in one place.",
-    icon: "sparkles",
-    accent: "#14b8a6",
-    tags: ["Creator tools", "SaaS"],
-    author: "Bootstrapp",
-    status: "Live",
-  },
-  {
     name: "Meetup Rio",
     url: "https://meetup.rio",
     description: "Things to do in Rio, with friends: events, meetups and places on a map, and the people going.",

@@ -73,7 +73,7 @@ const packageDir = (projectDir, name) => {
  */
 export const dependencyRuleSources = (projectDir, pkg) => {
   const deps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies, ...pkg?.peerDependencies }).filter((name) => name.startsWith("@lightstart/") && name !== "@lightstart/light");
-  const from = pkg?.light?.check?.from ?? pkg?.bootstrapp?.check?.from ?? [];
+  const from = pkg?.light?.check?.from ?? [];
   return [...new Set([...deps, ...from])].flatMap((name) => {
     const dir = packageDir(projectDir, name);
     return dir === null ? [] : ruleSources(/** @type {string} */ (name.split("/").pop()), dir);

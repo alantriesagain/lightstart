@@ -2,7 +2,7 @@
 
 Status: agreed; not started.
 
-What Express, Fastify and Hono provide (their installed sources read, and Fastify's official plugins' READMEs), and what bootstrapp writes by hand today that a server library should give it, decided together: what light adds, how each piece attaches, in what order, and what bootstrapp deletes once it is there.
+What Express, Fastify and Hono provide (their installed sources read, and Fastify's official plugins' READMEs), and what an app writes by hand today that a server library should give it, decided together: what light adds, how each piece attaches, and in what order.
 
 ## Principles
 
@@ -20,23 +20,23 @@ What Express, Fastify and Hono provide (their installed sources read, and Fastif
 3. **Measured on the hello workload.** Paired, pinned rounds (`benchmarks/server --workload hello-get --cpu`, 5 rounds, medians) before and after each phase:
    - what a route does not use (an accessor not called, middleware not listed) may not move CPU per request beyond noise: the median within 5% of the commit before;
    - a registered plugin runs on every request by design, so its cost per request is measured and written in the README beside it (for example "SecurityHeaders: +0.4 µs"), for an app to weigh before registering it.
-4. **Bootstrapp deletes code.** Each feature is done when bootstrapp's copy is gone (the inventory below names the files).
+4. **An app deletes code.** Each feature is done when the app's hand-written copy is gone (the inventory below names the concerns).
 5. **Every feature is tested under node and natively** (the package's test gate), and in memory and behind `toFetch` where it touches the request or the reply.
 
-## What bootstrapp writes by hand (verified)
+## What an app writes by hand (verified)
 
 | Concern | Copies | Where |
 |---|---|---|
-| Same-origin check for unsafe requests | 3 identical | `packages/server/server/app.js:28`, `server/auth.js:90`, `examples/sqlite-events/server/routes/pages.js:44` |
-| CORS | 2 implementations, ~7 sites | `framework/endpoints/cors.js` (dev server, Pages runner, generated dispatcher, auth Functions), and the Worker's own `workers/api/index.js:41` |
-| Query and body coercion and validation | 4 divergent | `server/engine/input.js`, `engine/views.js:125-173`, a deploy package's Pages CRUD, the Worker's `parseWhere` (no column allowlist), plus auth's hand checks |
-| Cookies | 2 parsers, 1 builder, 5 writes | `engine/sessions.js:77` `tokenFrom`, `server/auth.js:100` `cookie`, `:105` `cookieValue` |
-| JSON and error replies | ~8 builders | `framework/endpoints/response.js`, a deploy package's Pages and Worker routes, `auth/server/core.js:31`; the backend's DB error mapping `server/app.js:19` |
-| ETag and 304 | 3 | `server/app.js:43`, the example's `pages.js:56`, R2 files set an ETag and never answer 304 |
-| Rate limits | 2, domain-specific | auth OTP counters (`auth/server/core.js:288`), meetup-rio's `visitor-rate.js` per hashed address |
-| Bearer and session token | 2 | `engine/sessions.js:77`, `auth/server/jwt.js:72`; the "header present but invalid means nobody" rule twice |
-| Security headers | 1 | the Worker only (`workers/api/index.js:51`); Pages and the dev server send none |
-| Static files | 2 | the dev server's own (`serve/src/static.ts`: no ETag, no 304, a TS-strip and importmap transform), R2 file routes |
+| Same-origin check for unsafe requests | 3 identical | the app's server, auth and example routes |
+| CORS | 2 implementations, ~7 sites | the dev server, Pages runner, generated dispatcher, auth Functions, and a Worker's own API |
+| Query and body coercion and validation | 4 divergent | the server's input parsing, its view queries, a deploy package's Pages CRUD, a Worker's `parseWhere` (no column allowlist), plus auth's hand checks |
+| Cookies | 2 parsers, 1 builder, 5 writes | the session token reader and the auth cookie helpers |
+| JSON and error replies | ~8 builders | the dev server's responses, a deploy package's Pages and Worker routes, auth's server core; the backend's DB error mapping |
+| ETag and 304 | 3 | the server app, the example's routes, R2 files set an ETag and never answer 304 |
+| Rate limits | 2, domain-specific | auth's OTP counters, an app's per-address visitor check |
+| Bearer and session token | 2 | the session token and JWT readers; the "header present but invalid means nobody" rule twice |
+| Security headers | 1 | the Worker only; Pages and the dev server send none |
+| Static files | 2 | the dev server's own static serving (no ETag, no 304, a TS-strip and importmap transform), R2 file routes |
 | Forms | 1 | `new URLSearchParams(await c.text())` in the example |
 
 ## The features
@@ -57,20 +57,20 @@ What Express, Fastify and Hono provide (their installed sources read, and Fastif
 
 - **Security headers.** `new SecurityHeaders(options)`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security` only on https replies. CSP and `Permissions-Policy` off unless given, as Hono's are: a default CSP breaks apps silently. The header list is built once; a route opts out with `[noSecurityHeaders]`, a reply's own header wins.
 - **Conditional replies.** `reply.etag(tag)` sets the ETag, and when the request's `If-None-Match` matches on a GET or HEAD with a 2xx, the app answers 304 with the ETag and cache headers kept. The check lives where the app finishes a reply and costs one null check on replies with no ETag. `reply.cache(control)` sets `cache-control`. No automatic body hashing in the core (Express does it on every send); an `AutoEtag` plugin hashing bodies can come with the hashing seam.
-- **Errors.** `onError` exists. Add `app.mapError(match, status)` or a documented convention for mapping a library's errors (bootstrapp's UNIQUE → 409, constraint → 400) once, and one error body shape everywhere: `{ "error": message }` as today, with `fields` when validation fails.
+- **Errors.** `onError` exists. Add `app.mapError(match, status)` or a documented convention for mapping a database's errors (a UNIQUE violation → 409, a constraint → 400) once, and one error body shape everywhere: `{ "error": message }` as today, with `fields` when validation fails.
 
 ### Phase C: route policies (middleware; state behind small interfaces)
 
 **Done.** Natively on hello-get, medians of 7 paired pinned rounds: 18.64 µs a request before, 18.86 after (load average 7). The probes found `AbortController`, `node:crypto` and `crypto.subtle` all working natively, so the hashing seam is synchronous.
 
-- **Validation.** `validate({ params?, query?, body? })` as route middleware. It coerces query and params from strings, checks the body, answers 400 `{ error, fields }`, and puts the typed values on the context (`c.get(BODY)`). Schemas are light's model field descriptors (`{ $type: "number" | "boolean" | "string" | "array" | "object", … }`, what bootstrapp's models and `validateRow` use), so one schema serves the database and the HTTP edge. The server carries its own small validator for that shape and imports nothing from light; a test holds the two to the same answers on the same descriptors. Under scriptc it cannot be Ajv (runtime code generation): interpreted first, generated from the same schemas later (Phase E).
-- **Rate limits for the app's own keys.** `rateLimit({ window, max, key?, store? })` as route middleware, and the same as an app-wide plugin, meant for what only the app can key: a user, an email, an account, a hashed address on one write. Flood protection per IP in front of everything is the proxy's or the CDN's (below). A store interface (`hit(key, window) → { count, reset }`) with an in-memory default; bootstrapp supplies SQLite and D1 stores. Answers 429 with `Retry-After` and the `RateLimit-*` headers.
+- **Validation.** `validate({ params?, query?, body? })` as route middleware. It coerces query and params from strings, checks the body, answers 400 `{ error, fields }`, and puts the typed values on the context (`c.get(BODY)`). Schemas are light's model field descriptors (`{ $type: "number" | "boolean" | "string" | "array" | "object", … }`, what light's model fields use), so one schema serves the database and the HTTP edge. The server carries its own small validator for that shape and imports nothing from light; a test holds the two to the same answers on the same descriptors. Under scriptc it cannot be Ajv (runtime code generation): interpreted first, generated from the same schemas later (Phase E).
+- **Rate limits for the app's own keys.** `rateLimit({ window, max, key?, store? })` as route middleware, and the same as an app-wide plugin, meant for what only the app can key: a user, an email, an account, a hashed address on one write. Flood protection per IP in front of everything is the proxy's or the CDN's (below). A store interface (`hit(key, window) → { count, reset }`) with an in-memory default; an app supplies SQLite and D1 stores. Answers 429 with `Retry-After` and the `RateLimit-*` headers.
 - **Timeouts for a handler that hangs.** `timeout(ms)` as route middleware: 504 when the handler has not answered, and `c.signal` aborted so work that listens stops (`AbortController` works natively). Slow clients and idle connections are the proxy's.
 - **Hashing seam.** A `Crypto`-like seam (HMAC, SHA-256) that the node adapter fills from `node:crypto` and the fetch adapter from WebCrypto; probe what scriptc lowers. It unlocks signed cookies and `AutoEtag`.
 
 ### Phase D: files and larger bodies
 
-- **`Static`**: a `transform(path, bytes)` hook (bootstrapp's dev server strips TS and rewrites the importmap), so the dev server runs on it. `Range` requests only if a project serves media from the app itself.
+- **`Static`**: a `transform(path, bytes)` hook (a dev server strips TS and rewrites the importmap), so the dev server runs on it. `Range` requests only if a project serves media from the app itself.
 - **Files through storage and the CDN, not the app.** The server runs behind proxies and CDNs, so file bytes do not pass through it: an upload is a short-lived presigned `PUT` URL to the bucket (S3-compatible, R2 included), issued after the app checks the user, the record that keeps the key arriving as JSON; a download is the bucket's CDN domain for public files, or a short-lived signed `GET` URL (or a redirect to one) for private ones. The signing is SigV4, HMAC-SHA256 over the `Crypto` seam, which works natively. Built when a project needs uploads; multipart bodies are not added.
 - **Safe redirects**: `redirect(c, target, { sameOrigin: true })` refusing an absolute target on another origin.
 
@@ -83,40 +83,25 @@ Validators (and, if it pays, JSON serializers) generated from route schemas by a
 **What belongs in front of it.** The server does what needs the app's knowledge: which routes change state, who the user is, what version the data is at, what the schema says. What needs none of it belongs to the proxy or CDN in front (Caddy, nginx, Cloudflare), which does it better: TLS and HTTP/2 and 3, compression of dynamic replies, flood protection and connection limits per IP, slow-client and idle timeouts, large static files with ranges and caching, and balancing across machines. On Cloudflare's planes Cloudflare is that proxy, and what only an app can send there (security headers, CORS) comes from the app. The README says so, so none of the proxy's work is added here later.
 
 
-Sessions, JWT, OAuth and user models stay in `@bootstrapp/auth`; the server gives them `c.bearer()`, `c.cookie()` and `reply.cookie()`. Logging stays `AccessLog` and `RequestId`, which exist; bootstrapp adopts them.
+Sessions, JWT, OAuth and user models stay in an app's auth layer; the server gives them `c.bearer()`, `c.cookie()` and `reply.cookie()`. Logging stays `AccessLog` and `RequestId`, which exist.
 
-## Bootstrapp's migration (after each light phase)
+### Phase F: the Cloudflare plane on `@lightstart/server/fetch`
 
-- A: the three `sameOrigin` copies, `cookieValue`, the cookie half of `tokenFrom`, `cookie()`, the example's form parse.
-- B: the two ETag blocks; the backend's `failure()` becomes one mapping; Pages and the dev server get the Worker's security headers.
-- C: `engine/input.js`, most of `views.js:125-173` and `crud.js`'s parsing onto `validate`; meetup-rio's `perAddress` onto `rateLimit` with a D1 store.
-- D: `serve/src/static.ts` onto `Static` with its transform.
-- F: the Worker and the plain Pages helpers (below).
+**Done, but for what waits.** A Pages dispatcher builds its context through `toFetch`, and `answer()` answers null when no endpoint matches, so the dispatcher falls through to CRUD. Pages CRUD and auth are mounted on one `App` with `Cors` (shell origins and `ALLOWED_ORIGINS`, credentials), `SecurityHeaders` and a `mapError` keeping the `{ error }` shape. The standalone Worker and its deploy target are retired; Pages Functions are the one Cloudflare plane. Declared endpoints use `Cors` with `paths`.
 
-### Phase F: bootstrapp's Cloudflare plane on `@lightstart/server/fetch`
+An opt-in Worker target over the same `App` waits for a project that needs it: a project that chooses it (a `light.deploy.target` of `"worker"`, or a small package it adds) gets a generated entry, `export default { fetch: toFetch(app) }` over the App Pages uses, and a generated `wrangler.toml` binding D1, R2 and, optionally, `assets` so the Worker serves the built site too. A deploy target, not a second API: projects that do not choose it carry nothing. Checked by `wrangler deploy --dry-run` building it offline and a test calling the entry through `toFetch`.
 
-**Done, but for what waits.** 1: nothing to port; `answer()` already used light's public fetch pieces. 2: Pages' model API on `crudApp` with `Cors`, `SecurityHeaders` and light's 500 (bootstrapp `68a0790e0`), after light let a handler's own `Response` gain the reply's headers (`d4c2a6f`). 3: the Worker and its deploy target retired (bootstrapp `05354e7e0`). 4: declared endpoints on `Cors` with `paths` (light `1553c46`, bootstrapp `f5a3a778e`); the framework's CORS helpers stay for the dev server's node pipeline, Instagram's Worker and the projects' auth Functions. 3b and 5 wait for a project that needs them.
+Rate limits with a shared store also wait for the first route that needs one: a SQL store against the D1 binding's shape (`prepare().bind().first()`), counting with one atomic statement (`INSERT … ON CONFLICT(key) DO UPDATE … RETURNING count, reset`) on D1 and on SQLite through `d1Of`, expired rows swept now and then.
 
-Mapped first (Worker, Pages helpers, generated dispatcher, `framework/endpoints`): Pages' declared endpoints already run on a light `App` but build its context by hand; Pages CRUD and the auth Function answer with their own `Response`s, CORS and errors; the Worker has no tests, its CRUD lacks Pages' public projection, row cap, column check and policies, its 500s carry the thrown message, and only `projects/blog` configures it. **Decision: the Worker is retired**; Pages Functions are the one Cloudflare plane.
-
-1. **Pages dispatcher on `toFetch`.** `answer()` stops building `Context`/`FetchIncoming` by hand; it still answers null when no endpoint matches, so the dispatcher falls through to CRUD.
-2. **Pages CRUD and auth on the shared `App`.** Model routes and the auth Function mounted on one App with `Cors` (shell origins and `ALLOWED_ORIGINS`, credentials), `SecurityHeaders` and a `mapError` keeping the `{ error }` shape; the dispatcher's own preflight and `withCors` go.
-3. **The Worker retired, its target dropped.** Its file (R2) and metadata routes become Pages endpoints on the shared App; blog deploys Pages; the deploy commands deploy no Worker; the Worker's routes and its `server-adapter.js` are deleted. Pages Functions are Workers Cloudflare builds from `functions/`, so nothing is lost; a Worker with static assets (where Cloudflare now steers new projects) comes back as 3b's opt-in target over the same App.
-3b. **An opt-in Worker target over the same App.** A project that chooses it (a `bootstrapp.deploy.target` of `"worker"`, or a small package it adds) gets a generated entry, `export default { fetch: toFetch(app) }` over the App Pages uses, and a generated `wrangler.toml` binding D1, R2 and, optionally, `assets` so the Worker serves the built site too. A deploy target, not a second API: projects that do not choose it carry nothing. Checked by `wrangler deploy --dry-run` building it offline and a test calling the entry through `toFetch`.
-4. **`framework/endpoints` collapsed.** `response.js` and `cors.js` become thin wrappers over light's (or go), keeping browser bundles free of the server.
-5. **Light's policies adopted, where a consumer exists.** Looked at: meetup-rio's `perAddress` is not a counter but a check in the `live` and `rsvp` server policies, counting the rows a hashed address wrote to the model's own table in a sliding window, its `ipHash` stored on the row; the auth core's OTP limits are per email and per code, on the user. Both are better where they are, so no route needs `rateLimit` with a shared store yet. Its design is kept for the first that does: one SQL store against the D1 binding's shape (`prepare().bind().first()`), in `@bootstrapp/auth/server` beside the auth core both planes share, counting with one atomic statement (`INSERT … ON CONFLICT(key) DO UPDATE … RETURNING count, reset`) on D1 and on SQLite through `d1Of`, expired rows swept now and then. Bodies hand-checked in the auth core stay as they are; a package's files endpoint already answers HEAD and 304.
-
-Next after phase F, not part of it: meetup-rio moves from D1 to the SQLite server (`@bootstrapp/server`). What phase F adopts is chosen to carry over: the Pages App's pieces are light's, and a store written against the D1 binding's shape runs on SQLite through `d1Of`.
-
-Each stage: its tests passing before and after, `wrangler pages functions build` compiling a project's vendored Functions offline, then a commit.
+An app can move from D1 to the SQLite server: a store written against the D1 binding's shape runs on SQLite through `d1Of`.
 
 ## Decisions
 
 1. **Validation schemas** are light's model field descriptors, validated by the server's own small validator (no import from light).
 2. **Cookies are written with helpers**, `setCookie(reply, …)` and `clearCookie(reply, …)`.
 3. **Security header defaults** are the safe set above, CSP and `Permissions-Policy` off unless configured.
-4. **Bootstrapp's Cloudflare plane moves to `@lightstart/server/fetch`** in this plan (Phase F), and **the Worker is retired**: Pages Functions are the one Cloudflare plane.
+4. **The Cloudflare plane moves to `@lightstart/server/fetch`** in this plan (Phase F), and **the Worker is retired**: Pages Functions are the one Cloudflare plane.
 
 ## Order and gates
 
-A, then B, then C (its probes first), then F, then D; E only on evidence. Each phase: the package's gates (`light test`, `coverage`, `typecheck`, `check --all`), the hello-get CPU check of principle 3, README and AGENTS.md updated, then bootstrapp's deletions for that phase as a separate change in bootstrapp.
+A, then B, then C (its probes first), then F, then D; E only on evidence. Each phase: the package's gates (`light test`, `coverage`, `typecheck`, `check --all`), the hello-get CPU check of principle 3, README and AGENTS.md updated, then the app's deletions for that phase as a separate change.

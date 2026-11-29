@@ -9,9 +9,8 @@
  * of a dependency and of the styling engine, the controllers of its
  * dependencies and the sync adapter names it registers itself.
  *
- * The manifest's `light` block configures the project. A project not yet moved
- * to that key still works: `check` falls back to `bootstrapp.check`, and the
- * component map to `bootstrapp.components`.
+ * The manifest's `light` block configures the project: its component map and
+ * its `check` options.
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -110,8 +109,8 @@ export function createContext({ projectDir, fileMap = null, pkg: givenPkg = null
       return {};
     }
   })();
-  const config = { ...(pkg.bootstrapp ?? {}), ...(pkg.light ?? {}) };
-  const check = pkg.light?.check ?? pkg.bootstrapp?.check ?? {};
+  const config = { ...(pkg.light ?? {}) };
+  const check = pkg.light?.check ?? {};
   const ignoredDirs = new Set([...DEFAULT_IGNORED_DIRS, ...(host.ignore?.dirs ?? [])]);
   const ignoredPrefixes = [...(host.ignore?.prefixes ?? []), ...(check.ignore ?? [])];
   const extensions = host.extensions ?? TEXT_EXTENSIONS;

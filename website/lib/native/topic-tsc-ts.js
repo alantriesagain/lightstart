@@ -140,7 +140,7 @@ export default {
           items: [
             "`npm run typecheck` is `tsc-ts --noEmit`, over the whole package.",
             "`npm run typecheck:native` checks the native graph (the code scriptc compiles) against es2024 with Node's types and no DOM.",
-            "The bootstrapp monorepo's `typecheck` uses tsc-ts as its checker and keeps TypeScript 6 as the library its tools import.",
+            "The light monorepo's `typecheck` uses tsc-ts as its checker and keeps TypeScript 6 as the library its tools import.",
           ],
         },
       ],
