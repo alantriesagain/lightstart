@@ -6,7 +6,7 @@
  */
 
 import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
-import { adminConfig, clearHistory, configureFiles, DevFilesBackend, files, history, loadAdminSession, toolConfig } from "../index.ts";
+import { adminConfig, clearHistory, configureFiles, DevFilesBackend, files, history, loadAdminSession, toolConfig, toolFetch } from "../index.ts";
 import type { FileEntry, FilesBackend } from "../index.ts";
 
 class MemoryBackend implements FilesBackend {
@@ -111,16 +111,47 @@ const main = async (): Promise<void> => {
 
   class SessionBackend extends MemoryBackend {
     async session() {
-      return { token: "session-token", folders: ["social"], title: "Session admin", tools: { alpha: { mode: "fast", nested: { on: true } } } };
+      return { token: "session-token", folders: ["social"], title: "Session admin", tools: { alpha: { mode: "fast", nested: { on: true } } }, serverTools: ["alpha"] };
     }
   }
 
   eq("the page config is null before a session loads", JSON.stringify(adminConfig.value), "null");
   configureFiles(new SessionBackend());
+  {
+    const realFetch = globalThis.fetch;
+    let early = "";
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      early = new Headers(init?.headers).get("x-light-admin-token") ?? "";
+      return new Response("ok");
+    }) as typeof fetch;
+    try {
+      await toolFetch("alpha", "ping");
+      eq("toolFetch before the session loads it for the token", early, "session-token");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
   await loadAdminSession();
   eq("a session fills the page config", adminConfig.value?.title ?? "", "Session admin");
   eq("the tool's settings are answered by name", JSON.stringify(toolConfig("alpha")), JSON.stringify({ mode: "fast", nested: { on: true } }));
+  eq("the session names the tools with a server", JSON.stringify(adminConfig.value?.serverTools), JSON.stringify(["alpha"]));
   eq("an unknown tool has no settings", JSON.stringify(toolConfig("missing")), "{}");
+
+  const realFetch = globalThis.fetch;
+  let seen: { url: string; init: RequestInit | undefined } | null = null;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    seen = { url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url, init };
+    return new Response("ok");
+  }) as typeof fetch;
+  try {
+    await toolFetch("alpha", "/search?q=x", { headers: { "x-other": "y" } });
+    eq("toolFetch names the tool's prefix", seen === null ? "" : (seen as { url: string }).url, "/__admin/tools/alpha/search?q=x");
+    const sent = new Headers(seen === null ? undefined : (seen as { init: RequestInit | undefined }).init?.headers);
+    eq("toolFetch adds the session token", sent.get("x-light-admin-token") ?? "", "session-token");
+    eq("toolFetch keeps the caller's headers", sent.get("x-other") ?? "", "y");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 
   configureFiles(new DevFilesBackend());
   clearHistory();

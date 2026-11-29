@@ -3,7 +3,7 @@
  * `cli/` folders, with hooks, routes and a native-compilable core.
  */
 import { ArgError, SchemaError, parseArgs } from "./argv.ts";
-import { loadEnv, logicalCwd } from "./env.ts";
+import { loadEnv, logicalCwd, readEnv } from "./env.ts";
 import { formatBytes } from "./format.ts";
 import { hookNameOf } from "./hooks.ts";
 import { renderHelp } from "./help.ts";
@@ -20,7 +20,7 @@ import { defineExtension } from "./types/extension.ts";
 import type { CommandArgs, Extension, ExtensionApi, ExtensionDefinition, ExtensionSetup, Extensions } from "./types/extension.ts";
 
 export type { ArgsSchema, ArgSpec, CliApi, Command, CommandArgs, CommandContext, CommandRecord, Discovered, Discoverer, DiscoverOptions, Extension, ExtensionApi, ExtensionDefinition, ExtensionRecord, ExtensionSetup, Extensions, HookRecord, ListedModule, LoadedCommand, LoadedExtension, LoadedHook, LoadedRoute, Logger, LogLevel, ResolvedArgs, RouteRecord, Source, RunOptions };
-export { ArgError, FileLoader, LoadError, SchemaError, Registry, buildContext, createLogger, defineCommand, defineExtension, formatBytes, loadEnv, logicalCwd, parseArgs, renderHelp, resolveLevel, runCommand, hookNameOf };
+export { ArgError, FileLoader, LoadError, SchemaError, Registry, buildContext, createLogger, defineCommand, defineExtension, formatBytes, loadEnv, logicalCwd, parseArgs, readEnv, renderHelp, resolveLevel, runCommand, hookNameOf };
 
 /** What a hook answers to be run at shutdown. */
 export type HookTeardown = () => Promise<void> | void;

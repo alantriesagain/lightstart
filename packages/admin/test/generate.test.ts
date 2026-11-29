@@ -34,6 +34,7 @@ const main = async (): Promise<void> => {
     ok("the manifest imports this package's shell view", manifest.includes("/app/views/admin-shell.ts"));
     ok("the tool declaring light.admin is an admin extension", manifest.includes('"@example/tool/extension.ts"'));
     ok("a project's own tool in src/admin is an admin extension", manifest.includes('"../../src/admin/project-tool.ts"'));
+    ok("a project tool's server module is not an admin extension", !manifest.includes("project-tool.server.ts"));
     ok("a dev-only admin extension is imported with dev", manifest.includes('"@example/tool-dev/extension.ts"'));
     ok("the site's own app was left untouched", readFileSync(site.manifest, "utf8") === siteManifest);
 

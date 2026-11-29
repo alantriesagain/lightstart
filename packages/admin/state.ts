@@ -19,11 +19,13 @@ export interface AdminNotification {
   at: number;
 }
 
-/** What the session answered: the title, the allowed folders and per-tool settings. */
+/** What the session answered: the title, the allowed folders, per-tool settings and the tools with their own server routes. */
 export interface AdminPageConfig {
   title: string;
   folders: readonly string[];
   tools: Record<string, Record<string, unknown>>;
+  /** The tools answering their own routes under `/__admin/tools/<name>/`. */
+  serverTools: readonly string[];
 }
 
 /** The loaded session, or null until it arrives. */

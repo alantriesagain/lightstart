@@ -80,9 +80,17 @@ const main = async (): Promise<void> => {
 
     const session = await fetchUntil(`${origin}/__admin/session`);
     eqn("the dev file API still answers its session", session.status, 200);
-    const data = (await session.json()) as { title?: unknown; folders?: unknown };
+    const data = (await session.json()) as { title?: unknown; folders?: unknown; token?: unknown; serverTools?: unknown };
     eq("the session carries the project's admin title", String(data.title), "Fixture admin");
     eq("and its allowed folders", JSON.stringify(data.folders), JSON.stringify(["content"]));
+    eq("and the tools with a server", JSON.stringify(data.serverTools), JSON.stringify(["project-tool", "tool"]));
+
+    const toolHeaders = { origin, "x-light-admin-token": String(data.token) };
+    const ping = await fetch(`${origin}/__admin/tools/tool/ping`, { headers: toolHeaders });
+    eqn("a package tool's server route answers on the dev server", ping.status, 200);
+    eq("with its app's reply", await ping.text(), "pong from tool");
+    const hello = await fetch(`${origin}/__admin/tools/project-tool/hello`, { headers: toolHeaders });
+    eq("a project tool's server route answers too", await hello.text(), "hello from project-tool");
   } finally {
     child.kill("SIGTERM");
     await new Promise<void>((settle) => {

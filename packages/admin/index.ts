@@ -37,7 +37,7 @@ export const defineAdmin = (config: AdminConfig): AdminConfig => {
 export type { AdminCommand, AdminHeaderItem, AdminSection } from "./slots.ts";
 export { adminCommands, adminHeader, adminSections } from "./slots.ts";
 export type { AdminSession, FileEntry, FilesBackend } from "./files.ts";
-export { changed, configureFiles, DevFilesBackend, files, loadAdminSession } from "./files.ts";
+export { changed, configureFiles, DevFilesBackend, files, loadAdminSession, toolFetch } from "./files.ts";
 export { canRedo, canUndo, clearHistory, history, labels, redo, snapshot, undo } from "./history.ts";
 export type { ActiveDialog, ConfirmDialog, DialogKind, PromptDialog } from "./dialogs.ts";
 export { activeDialog, confirm, dialogs, message, notify, prompt, setPromptValue, settle } from "./dialogs.ts";

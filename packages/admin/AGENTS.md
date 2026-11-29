@@ -25,6 +25,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `node/app.ts` | `adminAppSource`, `adminAppSourceIn` and `generateAdmin`: the one place the folder, name and extension key live |
 | `node/config.ts` | `adminPathOf`, `readAdmin`, `validateFolders`, `adminTitleOf`, `adminFoldersOf` and `adminToolsOf` |
 | `node/serve.ts` | `createAdminApp`, `resolveAdminPath`, `newAdminToken`, `ADMIN_BODY_LIMIT` and the guard |
+| `node/tools.ts` | `defineAdminServer`, `adminServerContext`, `discoverToolServers`, `loadToolServer` and `toolServerErrorApp`: a tool's own routes under `/__admin/tools/<name>/` |
 | `node/index.ts` | The `@lightstart/admin/node` entry |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`; `test/browser/admin.browser.test.ts.tpl` is copied into a temp fixture and run by `test/admin.browser.test.ts` |
 
@@ -32,7 +33,8 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 - The admin is a separate app, not the project's extension: `package.json` has no `light.extension`, `light.devOnly` or `light.tags`, and its views belong to `app/views/`.
 - `generate(project, { app: { name: "admin", src, extensionKey: "admin" } })` reads `app/`; the source is the project's link when it has one (`adminAppSourceIn`), so generated imports stay under the project.
-- A tool is a dependency whose `package.json` says `"light": { "admin": "<module>", ... }`; its routes are admin-app paths (`/tool`, not `/admin/tool`) and get `admin-shell` from the app's default layout. `devOnly` leaves it out of a release. A project's own top-level `src/admin/<name>.js` (or `.ts`) files are tools too, passed as `extensionDirs: [<project>/src/admin]`; their views are app views (`View.register`/`View.define`) and their written tags and icons are scanned recursively.
+- A tool is a dependency whose `package.json` says `"light": { "admin": "<module>", ... }`; its routes are admin-app paths (`/tool`, not `/admin/tool`) and get `admin-shell` from the app's default layout. `devOnly` leaves it out of a release. A project's own top-level `src/admin/<name>.js` (or `.ts`) files are tools too, passed as `extensionDirs: [<project>/src/admin]`; their views are app views (`View.register`/`View.define`) and their written tags and icons are scanned recursively. A `<name>.server.js` (or `.ts`) is a server module, not an extension, and the generation leaves it out of the admin app.
+- A tool's server module is a package's `light.adminServer` beside `light.admin`, or a project tool's sibling `<name>.server.js` (or `.ts`); it default-exports `defineAdminServer((ctx) => app)`. Its name is the package name without its scope, or the file name before `.server`. Only `light serve` loads and mounts it, at `/__admin/tools/<name>/`, behind the file API's host, token, origin and body guards; a module that throws is logged and its routes answer 500 while files keep working. A release never mounts one.
 - `src/admin.ts` or `src/admin.js`, exactly one (both is an error naming both), default-exports `defineAdmin({ title?, folders, tools? })`; a project with neither allows nothing. `tools` is a record of records of plain JSON data, checked by `config.ts` in the page and in `node/config.ts`.
 - Every folder and every path follows `paths.ts`: relative, forward slashes, no `..`, no leading slash, no control characters, no dotfile, no `.git`, `node_modules`, `.light` or `.deployed`.
 - The server resolves every path inside an allowed folder after symlinks, and refuses a non-loopback host, a wrong token on a file or listing request, a cross-origin session, and a body over 200 MiB. It never sends `Access-Control-Allow-Origin`. Writes are a temp file and a rename.
@@ -52,10 +54,12 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | A package's `"light": { "admin": "<module>" }` and `devOnly` | the app generation, for a tool |
 | `adminSections`, `adminCommands`, `adminHeader`, `AdminSection`, `AdminCommand` and `AdminHeaderItem` | a tool filling them |
 | `files`, `FilesBackend`, `FileEntry`, `changed` and `configureFiles` | a tool, and a later GitHub backend |
+| `defineAdminServer`, `AdminServerContext`, `discoverToolServers`, `loadToolServer` and `toolServerErrorApp` | a tool's server module, and the serve extension |
+| `toolFetch` and `serverTools` in `AdminSession`/`AdminPageConfig` | a page calling a tool's routes |
 | `history` and its `snapshot`/`undo`/`redo` | a tool with edits |
 | `dialogs`, `activeDialog`, `notify` and `notifications` | a tool asking the reader, and the shell drawing it |
 | `adminConfig`, `AdminPageConfig` and `toolConfig` | a tool reading its settings after the session loads |
-| `GET /__admin/session` (`{ token, folders, title, tools }`), `GET|PUT|DELETE /__admin/files`, `GET /__admin/list` and `x-light-admin-token` | the default backend, and a test of the API |
+| `GET /__admin/session` (`{ token, folders, title, tools, serverTools }`), `GET|PUT|DELETE /__admin/files`, `GET /__admin/list`, `/__admin/tools/<name>/...` and `x-light-admin-token` | the default backend, a tool's server routes, and a test of the API |
 
 ## Gates
 
