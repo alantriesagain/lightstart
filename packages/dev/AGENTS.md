@@ -8,7 +8,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 |---|---|
 | `index.ts` | The public entry: port rules, importmap, rewrite, shell, pipeline and the hook payload types |
 | `config.ts` | `DEFAULT_PORT`, `MAX_PORT_ATTEMPTS`, `portOf`, `resolvePort` |
-| `importmap.ts` | `packageImports`, `importMapFor`, `declaredPackages`, `mergeImportMaps`, `importmapFromHtml` |
+| `importmap.ts` | `packageImports`, `importMapFor`, `declaredPackages`, `isLightPackage`, `mergeImportMaps`, `importmapFromHtml` |
 | `rewrite.ts` | `resolveSpecifier`, `rewriteSpecifiers` |
 | `shell.ts` | `renderShell`, `RELOAD_CLIENT` |
 | `pipeline.ts` | `createPipeline`: the request order, extension apps and file roots, the shell, `.js` to `.ts`/`.tsx` probing |
@@ -25,7 +25,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 - The public entry holds the port rules, the importmap, the rewriter, the shell and the pipeline. The node-specific pieces (the disk importmap, type stripping, the watcher, the upgrades and the build preview) stay in `node/`; the pipeline serves the project through `@lightstart/server/static`, reads its `index.html` with `node:fs`, and takes its transform injected.
 - The transform is injected into the pipeline, so the shell, the importmap and the rewriter stay plain functions a caller can test without a server.
 - Port precedence is the flag, then `light.dev.port`, then `PORT`, then 3000; a value that is not a port falls through; `0` is a port. The server tries the next port on `EADDRINUSE`, up to `MAX_PORT_ATTEMPTS`.
-- The importmap is built from the project and the packages it declares, root first; the page's own map is merged on top and wins. A workspace package linked into `node_modules` is served from its real path when that path is inside the project, so a module has one URL.
+- The importmap is built from the project and the packages it declares, root first; a package declaring a `light` field has its own dependencies followed, resolved from its folder and recursively through other light packages, while a plain package's dependencies are not followed. The first package to name a specifier wins (the project's own version), and a later different target is logged with both names. The page's own map is merged on top and wins. A workspace package linked into `node_modules` is served from its real path when that path is inside the project, so a module has one URL.
 - The pipeline order is route apps, the reload client, files, files under `public/` at the root, the shell for `/` and extensionless paths, then a 404 for a missing asset. Route, reload, file and shell replies are `no-store`. A `.js` request probes `.ts` and `.tsx`; only modules are transformed and a `.d.ts` is left as it is.
 - The watcher ignores `node_modules`, `.git` and `.deployed`, debounces per path for 50 ms, broadcasts to the reload clients and then dispatches `serve:file-changed`.
 - A non-ephemeral server replaces a stale serve for the project before listening, writes `<project>/.light/serve.pid` after listening and clears it at shutdown; it stops the recorded process only when its command line is a `light serve`. An ephemeral server writes no pidfile and watches `LIGHT_PARENT_PID` when set.

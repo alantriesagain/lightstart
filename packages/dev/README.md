@@ -70,7 +70,9 @@ cannot be created logs one clear warning and the server keeps running.
 
 The server builds an importmap from the project's `package.json` and from the `package.json` of every package it declares (dependencies, devDependencies, then peerDependencies) that is present under `node_modules`. Each manifest contributes its `.` export as `<name>`, every `./sub` export as `<name>/sub`, and a `./*` export as the `<name>/` prefix. Conditional exports (`default`, `import`, `browser`, `node`, `require`) are read to a file.
 
-A workspace package linked into `node_modules` is served from its real path when that path lies inside the project, so the module has one URL: the one the page's own importmap names.
+A package that declares a `light` field (`extension`, `admin`, `tags` or `locales`) is part of the app's browser code, so its own `dependencies` and `peerDependencies` join the map too, resolved from that package's folder and followed recursively through other light packages. A plain package's own dependencies are its bundle's concern and are not followed; its deep imports keep the entries its own `exports` name. When two packages need different versions of one specifier, the project's own version wins, otherwise the first found, and the server logs a warning naming both packages. The map has no `scopes`, so the other version is not served.
+
+A workspace package linked into `node_modules` is served from its real path when that path lies inside the project, so the module has one URL: the one the page's own importmap names. The admin app generated into `.light/admin` is served with this same map, so its tools' dependencies are there too.
 
 The map the page already carries is read from its `index.html` and merged on top, so the page's entries win. The merged map is what the shell writes and what the module transform resolves.
 

@@ -15,7 +15,11 @@ export type PackageManifest = {
   dependencies?: unknown;
   devDependencies?: unknown;
   peerDependencies?: unknown;
+  light?: unknown;
 };
+
+/** Where an importmap reports a specifier two packages want at different targets. */
+export type ImportMapLog = { warn(message: string): void };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -63,11 +67,34 @@ export const packageImports = (root: string, dir: string, pkg: PackageManifest):
   return out;
 };
 
-/** The importmap of the packages whose manifests are given: the root first, then its dependencies. */
-export const importMapFor = (root: string, packages: ReadonlyArray<{ dir: string; pkg: PackageManifest }>): ImportMap => {
-  const pairs: Array<[string, string]> = [];
-  for (const entry of packages) for (const pair of packageImports(root, entry.dir, entry.pkg)) pairs.push(pair);
-  return Object.fromEntries(pairs);
+/**
+ * The importmap of the packages whose manifests are given: the root first, then its dependencies.
+ * The first package to name a specifier wins; a later one with a different target is reported.
+ */
+export const importMapFor = (root: string, packages: ReadonlyArray<{ dir: string; pkg: PackageManifest; from?: string }>, log?: ImportMapLog): ImportMap => {
+  const map: ImportMap = {};
+  const owners = new Map<string, string>();
+  for (const entry of packages) {
+    const name = typeof entry.pkg.name === "string" && entry.pkg.name !== "" ? entry.pkg.name : "a package";
+    const owner = entry.from ?? name;
+    for (const [specifier, target] of packageImports(root, entry.dir, entry.pkg)) {
+      const kept = map[specifier];
+      if (kept !== undefined) {
+        if (kept !== target) log?.warn(`Importmap conflict for "${specifier}": "${owners.get(specifier) ?? owner}" wants ${kept} and "${owner}" wants ${target}; keeping ${kept}`);
+        continue;
+      }
+      map[specifier] = target;
+      owners.set(specifier, owner);
+    }
+  }
+  return map;
+};
+
+/** Whether a manifest declares one of the fields that make a package part of an app's browser code. */
+export const isLightPackage = (pkg: PackageManifest): boolean => {
+  if (!isRecord(pkg.light)) return false;
+  const light = pkg.light;
+  return typeof light["extension"] === "string" || typeof light["admin"] === "string" || typeof light["tags"] === "string" || light["locales"] === true;
 };
 
 /** The declared package names of a manifest, in dependency, devDependency, peerDependency order. */

@@ -7,9 +7,11 @@ export {
   declaredPackages,
   importMapFor,
   importmapFromHtml,
+  isLightPackage,
   mergeImportMaps,
   packageImports,
   type ImportMap,
+  type ImportMapLog,
   type PackageManifest,
 } from "./importmap.ts";
 export { resolveSpecifier, rewriteSpecifiers } from "./rewrite.ts";
