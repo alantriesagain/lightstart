@@ -16,6 +16,7 @@ import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { App, bytes, empty, fail, HttpError, json } from "@lightstart/server";
 import type { Context, Reply } from "@lightstart/server";
 import { pathProblem, withinFolder } from "../paths.ts";
+import type { LoadedToolServer } from "./tools.ts";
 
 /** The most bytes a write may carry: 200 MiB. */
 export const ADMIN_BODY_LIMIT = 200 * 1024 * 1024;
@@ -36,6 +37,8 @@ export interface AdminApiOptions {
   serverHost?: string;
   /** The body cap; `ADMIN_BODY_LIMIT` when absent. */
   bodyLimit?: number;
+  /** Tool server apps, mounted at `/__admin/tools/<name>/` behind the same guards as the file API. */
+  toolServers?: readonly LoadedToolServer[];
 }
 
 /** 32 random bytes as the per-run token. */
@@ -223,13 +226,14 @@ export const createAdminApp = (options: AdminApiOptions): App => {
   const token = options.token ?? newAdminToken();
   const folders = [...options.folders];
   const tools = options.tools ?? {};
+  const toolServers = options.toolServers ?? [];
   const bodyLimit = options.bodyLimit ?? ADMIN_BODY_LIMIT;
   const app = new App();
 
   app.get("/__admin/session", (c) => {
     guardHost(c, options);
     guardOrigin(c);
-    return json({ token, folders, title: options.title, tools });
+    return json({ token, folders, title: options.title, tools, serverTools: toolServers.map((tool) => tool.name) });
   });
 
   app.get("/__admin/files", async (c) => {
@@ -264,6 +268,20 @@ export const createAdminApp = (options: AdminApiOptions): App => {
     const path = c.query("path") ?? "";
     return await listReply(resolveAdminPath(options.projectDir, folders, path), path);
   });
+
+  if (toolServers.length > 0) {
+    app.use(async (c, next) => {
+      if (!c.path.startsWith("/__admin/tools/")) return await next();
+      guardHost(c, options);
+      guardOrigin(c);
+      guardToken(c, token);
+      c.limit = bodyLimit;
+      return await next();
+    });
+  }
+  for (const tool of toolServers) {
+    app.mount(`/__admin/tools/${tool.name}`, tool.app);
+  }
 
   return app;
 };

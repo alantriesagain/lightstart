@@ -44,7 +44,7 @@ const tool = (project: string): void => {
   const dir = join(project, "node_modules", "@example", "tool");
   write(
     join(dir, "package.json"),
-    `${JSON.stringify({ name: "@example/tool", version: "0.0.0", type: "module", exports: { ".": "./extension.ts", "./*": "./*" }, light: { admin: "./extension.ts", tags: "tags.json" } }, null, 2)}\n`,
+    `${JSON.stringify({ name: "@example/tool", version: "0.0.0", type: "module", exports: { ".": "./extension.ts", "./*": "./*" }, light: { admin: "./extension.ts", adminServer: "./server.js", tags: "tags.json" } }, null, 2)}\n`,
   );
   write(
     join(dir, "extension.ts"),
@@ -69,6 +69,14 @@ export default defineExtension({
   ],
   routes: { "/tool": { name: "tool-page", view: "tool-page" } },
 });
+`,
+  );
+  write(
+    join(dir, "server.js"),
+    `import { defineAdminServer } from "@lightstart/admin/node";
+import { App, text } from "@lightstart/server";
+
+export default defineAdminServer((ctx) => new App().get("/ping", () => text("pong from " + ctx.name)));
 `,
   );
   write(
@@ -143,6 +151,14 @@ export default defineExtension({
   fills: [adminSections.entry({ id: "project", title: "Project tool", icon: "folder", path: "/project" })],
   routes: { "/project": { name: "project-tool-page", view: "project-tool-page" } },
 });
+`,
+  );
+  write(
+    join(project, "src", "admin", "project-tool.server.ts"),
+    `import { defineAdminServer } from "@lightstart/admin/node";
+import { App, text } from "@lightstart/server";
+
+export default defineAdminServer((ctx) => new App().get("/hello", () => text("hello from " + ctx.name)));
 `,
   );
   write(

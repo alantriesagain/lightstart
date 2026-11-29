@@ -399,6 +399,9 @@ export const extensionPackages = (project: string, extensionKey = "extension"): 
 /** Whether an app's own extension file is dev-only by its `.dev.ts` or `.dev.js` name. */
 const devExtension = (file: string): boolean => nameOf(file).endsWith(".dev");
 
+/** Whether a file is an admin tool's server module, a `<name>.server.ts` or `.js` sibling its page extension never imports. */
+const serverExtension = (file: string): boolean => nameOf(file).endsWith(".server");
+
 /** The extensions the manifest imports: the dependencies' modules under the app's extension key, then the app's own `extensions/` files, both sorted; a dev-only one only when `dev`. */
 const extensionImports = (project: string, source: AppSource, helpers: Pick<GenerationHelpers, "specifierFor">, dev: boolean): string[] => [
   ...extensionPackages(project, source.extensionKey)
@@ -409,7 +412,7 @@ const extensionImports = (project: string, source: AppSource, helpers: Pick<Gene
     .map((file) => helpers.specifierFor(dirname(source.out), file)),
   ...source.extensionDirs.flatMap((dir) =>
     flatFiles(dir)
-      .filter((file) => dev || !devExtension(file))
+      .filter((file) => !serverExtension(file) && (dev || !devExtension(file)))
       .map((file) => helpers.specifierFor(dirname(source.out), file)),
   ),
 ];

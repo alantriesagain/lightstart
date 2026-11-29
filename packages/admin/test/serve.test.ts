@@ -40,7 +40,7 @@ const main = async (): Promise<void> => {
 
     const session = await send("/__admin/session", { headers: origin });
     eqn("the session answers 200 same-origin", session.status, 200);
-    eq("it carries the token, folders, title and tools", await session.text(), JSON.stringify({ token, folders: ["social"], title: "Site Admin", tools }));
+    eq("it carries the token, folders, title, tools and server tools", await session.text(), JSON.stringify({ token, folders: ["social"], title: "Site Admin", tools, serverTools: [] }));
     eq("it never grants CORS", session.headers.get("access-control-allow-origin") ?? "", "");
 
     eqn("a non-loopback host is refused", (await send("http://evil.example/__admin/session", { headers: origin })).status, 403);

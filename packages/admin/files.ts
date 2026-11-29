@@ -28,6 +28,8 @@ export interface AdminSession {
   folders: readonly string[];
   title: string;
   tools: Record<string, Record<string, unknown>>;
+  /** The tools that answer their own routes under `/__admin/tools/<name>/`. */
+  serverTools: readonly string[];
 }
 
 /** The store a tool reads and writes through; the dev file API is the default, GitHub can be another. */
@@ -51,14 +53,18 @@ const bump = (): void => {
 const SESSION_PATH = "/__admin/session";
 const FILES_PATH = "/__admin/files";
 const LIST_PATH = "/__admin/list";
+const TOOL_PATH = "/__admin/tools/";
 const TOKEN_HEADER = "x-light-admin-token";
+
+let sessionToken = "";
 
 const url = (path: string, base: string): string => `${base}?path=${encodeURIComponent(path)}`;
 
 /** Put a loaded session into the page state the shell and tools read. */
 const applySession = (session: AdminSession): void => {
+  sessionToken = session.token;
   adminTitle.value = session.title;
-  adminConfig.value = { title: session.title, folders: session.folders, tools: session.tools };
+  adminConfig.value = { title: session.title, folders: session.folders, tools: session.tools, serverTools: session.serverTools };
 };
 
 /** The dev file API as a `FilesBackend`: the session's token stays in memory, never in storage. */
@@ -83,6 +89,7 @@ export class DevFilesBackend implements FilesBackend {
         folders: Array.isArray(data.folders) ? data.folders.filter((folder): folder is string => typeof folder === "string") : [],
         title: typeof data.title === "string" && data.title.trim() !== "" ? data.title : "Admin",
         tools: toolsOf(data.tools),
+        serverTools: Array.isArray(data.serverTools) ? data.serverTools.filter((name): name is string => typeof name === "string") : [],
       };
       this.folders = session.folders;
       applySession(session);
@@ -192,6 +199,15 @@ export const loadAdminSession = async (): Promise<void> => {
   } catch {
     // A page without the dev server (a build preview) keeps the default title and folders.
   }
+};
+
+/** A request to a tool's own server routes: the session token is added and the path is relative to `/__admin/tools/<name>/`. */
+export const toolFetch = async (name: string, path: string, init: RequestInit = {}): Promise<Response> => {
+  if (sessionToken === "" && backend.session !== undefined) applySession(await backend.session());
+  const headers = new Headers(init.headers);
+  headers.set(TOKEN_HEADER, sessionToken);
+  const suffix = path.startsWith("/") ? path.slice(1) : path;
+  return await fetch(`${TOOL_PATH}${encodeURIComponent(name)}/${suffix}`, { ...init, credentials: "same-origin", headers });
 };
 
 /** The files a tool reads and writes; each method validates its path before the backend sees it. */
