@@ -44,8 +44,13 @@ const tool = (project: string): void => {
   const dir = join(project, "node_modules", "@example", "tool");
   write(
     join(dir, "package.json"),
-    `${JSON.stringify({ name: "@example/tool", version: "0.0.0", type: "module", exports: { ".": "./extension.ts", "./*": "./*" }, light: { admin: "./extension.ts", adminServer: "./server.js", tags: "tags.json" } }, null, 2)}\n`,
+    `${JSON.stringify({ name: "@example/tool", version: "0.0.0", type: "module", exports: { ".": "./extension.ts", "./*": "./*" }, dependencies: { "chart-fixture": "0.0.0" }, light: { admin: "./extension.ts", adminServer: "./server.js", tags: "tags.json" } }, null, 2)}\n`,
   );
+  write(
+    join(project, "node_modules", "chart-fixture", "package.json"),
+    `${JSON.stringify({ name: "chart-fixture", version: "0.0.0", type: "module", exports: { ".": "./index.js" } }, null, 2)}\n`,
+  );
+  write(join(project, "node_modules", "chart-fixture", "index.js"), "export const chart = true;\n");
   write(
     join(dir, "extension.ts"),
     `import { defineExtension } from "@lightstart/app";

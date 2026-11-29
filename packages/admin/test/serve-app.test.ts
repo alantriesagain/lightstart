@@ -59,6 +59,7 @@ const main = async (): Promise<void> => {
     eqn("GET /admin answers the admin app", admin.status, 200);
     const adminHtml = await admin.text();
     ok("the admin page carries the merged importmap", adminHtml.includes('type="importmap"'));
+    ok("and maps a tool's own dependency", adminHtml.includes('"chart-fixture":"/node_modules/chart-fixture/index.js"'));
     ok("the admin page loads the generated admin entry", adminHtml.includes("/.light/admin/main.ts"));
     ok("the admin page mounts the admin root", adminHtml.includes("<app-root>"));
 

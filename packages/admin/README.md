@@ -74,7 +74,8 @@ The serve extension mounts the page and its own files:
 
 - `api.shell("/admin", <package>/app/index.html)` answers `/admin` and
   `/admin/...` with the admin's HTML, the merged importmap and, under
-  `--watch`, the reload client.
+  `--watch`, the reload client. That is the project's map, so a tool
+  declaring a `light` field has its own dependencies mapped there too.
 - `api.root("/admin/assets", <package>/app)` serves its stylesheet and view
   styles with the dev pipeline's TypeScript stripping and specifier rewriting.
 

@@ -64,7 +64,7 @@ const identityTransform = (importmap: ImportMap): ModuleTransform => (path: stri
 
 /** The folder's importmap: its `package.json` and the packages it declares, plus its page's own. */
 const projectImportMap = (projectDir: string): ImportMap => {
-  const built = buildImportMap(projectDir);
+  const built = buildImportMap(projectDir, createLogger("dev"));
   let html = "";
   try {
     html = readFileSync(projectDir + "/index.html", "utf8");

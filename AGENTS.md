@@ -25,7 +25,7 @@ Conventions every kind shares:
 - No `any`. Narrow `unknown` with `typeof`, `instanceof` or `Array.isArray`.
 - Run `pnpm verify` before committing: `light verify` runs `check`, `lint`, `typecheck` and `test` in order.
 - Test with `light test` in a web app, and with `node --test` (or the project's test script) elsewhere.
-- Never hand-write an importmap. `light serve` builds it from `package.json`.
+- Never hand-write an importmap. `light serve` builds it from `package.json` and, for every package declaring a `light` field, from that package's own dependencies.
 - Light's package READMEs are the reference for an API; every package under `packages/` has one.
 
 ## What light has

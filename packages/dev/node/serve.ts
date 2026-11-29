@@ -12,7 +12,7 @@ import { serve, type NodeServer } from "@lightstart/server/node";
 import { MAX_PORT_ATTEMPTS, resolvePort } from "../config.ts";
 import { ServeExtension, withBasePaths } from "../extension.ts";
 import type { ServeAfterPayload, ServeBeforePayload, ServeFileChangedPayload } from "../hooks.ts";
-import { importmapFromHtml, mergeImportMaps, type ImportMap } from "../importmap.ts";
+import { importmapFromHtml, mergeImportMaps, type ImportMap, type ImportMapLog } from "../importmap.ts";
 import { createPipeline } from "../pipeline.ts";
 import type { RouteFactory } from "../types.ts";
 import { startChecker, type Checker } from "./check.ts";
@@ -64,8 +64,8 @@ const listenOnFreePort = async (app: App, port: number, host: string): Promise<N
   throw new Error(`No free port between ${port} and ${port + MAX_PORT_ATTEMPTS - 1} on ${host}`);
 };
 
-const projectImportMap = async (projectDir: string): Promise<ImportMap> => {
-  const built = buildImportMap(projectDir);
+const projectImportMap = async (projectDir: string, log?: ImportMapLog): Promise<ImportMap> => {
+  const built = buildImportMap(projectDir, log);
   const html = await readFile(join(projectDir, "index.html"), "utf8").catch(() => "");
   return mergeImportMaps(built, importmapFromHtml(html));
 };
@@ -93,7 +93,7 @@ export const startServer = async (ctx: CommandContext, args: ServeArgs): Promise
   const ephemeral = args.ephemeral === true;
   const namedTunnel = devTunnelOf(pkg);
   if (!ephemeral) await replaceStaleServe(projectDir);
-  const extension = new ServeExtension(projectDir, await projectImportMap(projectDir));
+  const extension = new ServeExtension(projectDir, await projectImportMap(projectDir, ctx.log));
   await ctx.cli.extend("serve", extension);
   const basePort = resolvePort({ argsPort: args.port, pkgPort: devPortOf(pkg), env: ctx.env, fallback: extension.defaultPortValue() });
   const beforePayload = { ...extension.payload, projectDir, port: basePort, watch, ephemeral } as unknown as ServeBeforePayload;

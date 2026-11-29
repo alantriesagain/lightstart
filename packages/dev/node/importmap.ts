@@ -3,8 +3,8 @@
  * declares under `node_modules`; node-only because it reads the disk.
  */
 import { readFileSync, existsSync, realpathSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { declaredPackages, importMapFor, type ImportMap, type PackageManifest } from "../importmap.ts";
+import { dirname, join, relative, sep } from "node:path";
+import { declaredPackages, importMapFor, isLightPackage, type ImportMap, type ImportMapLog, type PackageManifest } from "../importmap.ts";
 import { tunnelOf, type DevTunnel } from "./tunnel.ts";
 
 /** The project's `package.json`, or null when it has none or it is not JSON. */
@@ -55,22 +55,77 @@ export const devTunnelOf = (pkg: PackageManifest | null): DevTunnel | null => {
  * The folder a package is served from: its real path when that lies inside the project, so a
  * workspace package linked into `node_modules` has one URL, the one a page's own importmap names.
  */
-const servedDir = (projectDir: string, dir: string): string => {
+const servedDir = (projectDir: string, dir: string, name?: string): string => {
   const real = realpathSync(dir);
   const rel = relative(realpathSync(projectDir), real);
-  return rel === "" || rel === ".." || rel.startsWith(`..${sep}`) ? dir : join(projectDir, rel);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`)) {
+    if (name !== undefined) {
+      const linked = join(projectDir, "node_modules", name);
+      try {
+        if (existsSync(join(linked, "package.json")) && realpathSync(linked) === real) return linked;
+      } catch {}
+    }
+    return dir;
+  }
+  return join(projectDir, rel);
 };
 
-/** The project's own entries and those of every package it declares and has in `node_modules`. */
-export const buildImportMap = (projectDir: string): ImportMap => {
+const runtimePackages = (pkg: PackageManifest): string[] => {
+  const out: string[] = [];
+  for (const section of [pkg.dependencies, pkg.peerDependencies]) {
+    if (!isRecord(section)) continue;
+    for (const name of Object.keys(section)) if (!out.includes(name)) out.push(name);
+  }
+  return out;
+};
+
+/** The folder of `name` as node would resolve it from `dir`, walking up its `node_modules` folders. */
+const resolvedPackageDir = (dir: string, name: string): string | null => {
+  let current = dir;
+  while (true) {
+    const candidate = join(current, "node_modules", name);
+    if (existsSync(join(candidate, "package.json"))) return candidate;
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+};
+
+/**
+ * The project's own entries and those of every package it declares and has in `node_modules`,
+ * plus the dependencies of every one of those packages that declares a `light` field, resolved
+ * from that package's folder and followed through light packages. A plain package's own
+ * dependencies are its bundle's concern and are not followed.
+ */
+export const buildImportMap = (projectDir: string, log?: ImportMapLog): ImportMap => {
   const root = readPackageJson(projectDir);
-  const packages: Array<{ dir: string; pkg: PackageManifest }> = [];
-  if (root !== null) packages.push({ dir: projectDir, pkg: root });
+  const packages: Array<{ dir: string; pkg: PackageManifest; from: string }> = [];
+  const followed: Array<{ realDir: string; pkg: PackageManifest }> = [];
+  const seen = new Set<string>();
+  const add = (dir: string, pkg: PackageManifest, name: string, from: string): void => {
+    const real = realpathSync(dir);
+    if (seen.has(real)) return;
+    seen.add(real);
+    packages.push({ dir: servedDir(projectDir, dir, name), pkg, from });
+    if (isLightPackage(pkg)) followed.push({ realDir: real, pkg });
+  };
+  const projectName = typeof root?.name === "string" && root.name !== "" ? root.name : "the project";
+  if (root !== null) packages.push({ dir: projectDir, pkg: root, from: projectName });
   for (const name of declaredPackages(root)) {
     const dir = join(projectDir, "node_modules", name);
     const pkg = readPackageJson(dir);
-    if (pkg !== null) packages.push({ dir: servedDir(projectDir, dir), pkg });
+    if (pkg !== null) add(dir, pkg, name, projectName);
   }
-  return importMapFor(projectDir, packages);
+  while (followed.length > 0) {
+    const parent = followed.shift();
+    if (parent === undefined) break;
+    for (const name of runtimePackages(parent.pkg)) {
+      const dir = resolvedPackageDir(parent.realDir, name);
+      if (dir === null) continue;
+      const pkg = readPackageJson(dir);
+      if (pkg !== null) add(dir, pkg, name, typeof parent.pkg.name === "string" && parent.pkg.name !== "" ? parent.pkg.name : "a package");
+    }
+  }
+  return importMapFor(projectDir, packages, log);
 };
 
