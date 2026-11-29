@@ -150,6 +150,18 @@ const sameScreen = (name, a, b) => {
   osc.feed("\x07");
   eqn("the bell reaches its callback", bells, 1);
   eq("the OSC sequences write no cells", osc.screen.text(), "");
+
+  let privateCode = 0;
+  let privateData = "";
+  osc.onPrivate = (code, data) => {
+    privateCode = code;
+    privateData = data;
+  };
+  osc.feed("\x1b]7737;show;claude-abc\x07");
+  eqn("an unhandled OSC number reaches onPrivate", privateCode, 7737);
+  eq("with its payload", privateData, "show;claude-abc");
+  osc.feed("\x1b]0;a title\x07");
+  eq("a title does not reach onPrivate", privateData, "show;claude-abc");
 }
 
 {
