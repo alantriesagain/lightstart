@@ -36,6 +36,7 @@
     "@lightstart/maps": "workspace:*",
     "@lightstart/mobile": "workspace:*",
     "@lightstart/native": "workspace:*",
+    "@lightstart/prose": "workspace:*",
     "@lightstart/pwa": "workspace:*",
     "@lightstart/qr": "workspace:*",
     "@lightstart/server": "workspace:*",
