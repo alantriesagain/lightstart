@@ -45,6 +45,7 @@ The engine is [`@lightstart/light`](packages/light/README.md): views, the `html`
 | [`@lightstart/components`](packages/components/README.md) | The `lc-*` component library, with its mixins, libs and stylesheets |
 | [`@lightstart/router`](packages/router/README.md) | A client router with route patterns, a navigation stack, locales and base paths |
 | [`@lightstart/markdown`](packages/markdown/README.md) | One Markdown parser, shared by the terminal renderer and `<lc-markdown>` |
+| [`@lightstart/prose`](packages/prose/README.md) | A prose linter over content and UI copy, with a score, statistics and a writing brief |
 | [`@lightstart/highlight`](packages/highlight/README.md) | Syntax coloring for terminal views and `<lc-code-block>` |
 | [`@lightstart/server`](packages/server/README.md) | A small HTTP server over one `Context` and `Reply`, on node, Fetch hosts and Lambda |
 | [`@lightstart/sqlite`](packages/sqlite/README.md) | One synchronous SQLite driver over node's engine or a native shim |

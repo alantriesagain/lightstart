@@ -29,6 +29,7 @@ packages:
   - 'packages/images'
   - 'packages/maps'
   - 'packages/qr'
+  - 'packages/prose'
   - 'packages/highlight'
   - 'packages/form'
   - 'packages/i18n'

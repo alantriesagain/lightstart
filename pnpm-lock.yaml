@@ -48,6 +48,9 @@ importers:
       '@lightstart/native':
         specifier: workspace:*
         version: link:packages/native
+      '@lightstart/prose':
+        specifier: workspace:*
+        version: link:packages/prose
       '@lightstart/pwa':
         specifier: workspace:*
         version: link:packages/pwa
@@ -651,6 +654,25 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
+
+  packages/prose:
+    dependencies:
+      '@lightstart/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@lightstart/light':
+        specifier: workspace:*
+        version: link:../light
+    devDependencies:
+      '@lightstart/test':
+        specifier: workspace:*
+        version: link:../test
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
 
   packages/pwa:
     dependencies:
