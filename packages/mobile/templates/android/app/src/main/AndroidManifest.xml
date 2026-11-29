@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />__ADDON_USES____QUERIES__
+__USES_PERMISSIONS____ADDON_FEATURES____QUERIES__
 
     <application
         android:label="@string/app_name"
-        android:icon="@drawable/ic_launcher"
+        android:icon="__APP_ICON__"__APP_ROUND_ICON__
         android:theme="@style/Theme.LightMobile"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true">
@@ -21,7 +19,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>__SHARE_INTENT_FILTERS__
+            </intent-filter>__SHARE_INTENT_FILTERS____DEEP_LINK_FILTERS__
         </activity>__RESULT_ACTIVITIES____ADDON_SERVICES__
 
         <receiver

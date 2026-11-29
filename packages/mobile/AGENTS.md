@@ -6,12 +6,12 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 | Where | What |
 |---|---|
-| `index.ts` | `defineMobile`, `MobileConfig`, `MobileAddonsConfig`, `ResolvedMobile`, `MobileVersion`, `MobileOrientation`, `MobileShareTarget`, `MobileResultTarget`, and the page API's types re-exported |
+| `index.ts` | `defineMobile`, `MobileConfig`, `MobileAddonsConfig`, `MobilePermission`, `ResolvedMobile`, `MobileVersion`, `MobileOrientation`, `MobileShareTarget`, `MobileResultTarget`, and the page API's types re-exported |
 | `page.ts` | `mobile`, `MobileApi`, `MobileReady`, the share out types, `MobileShared`, `MobileReminder`, `MobileCaptureOptions`, `MobileResultRequest`, `MobileResultApi`: the request protocol, capabilities, events, `shared()`, reminders, results and the web fallbacks |
-| `node/config.ts` | `mobilePathOf`, `appPathOf`, `readMobile`, `appIdentityOf`, `resolveMobile`: read `src/mobile` and `src/app` without their views, and validate the share targets, result target, camera app and add-on opt-out |
+| `node/config.ts` | `mobilePathOf`, `appPathOf`, `readMobile`, `appIdentityOf`, `resolveMobile`: read `src/mobile` and `src/app` without their views, and validate the share targets, result target, camera app, resources folder, permissions, deep links and add-on opt-out |
 | `node/addons.ts` | `discoverAddons`, `mergeAddonUses`, `MobileAddon`, `MobileAddonPermission`, `MobileAddonFeature`, `MobileAddonService`, `AddonUses`, `AddonDiscovery`: find packages that declare `light.android`, validate them, sort them, apply `addons.disable` and merge their manifest lines |
 | `node/addon-fixture.ts` | `addonFixture`, `AddonFixture`, `FixtureRun`: a temp copy of an add-on package's fixture app with its declared `@lightstart` packages linked as the caller resolves them, and the CLI run in it |
-| `node/template.ts` | `androidDir`, `assetsDir`, `sdkDirOf`, `targetSdkOf`, `writeAndroid`, `rewriteAndroid`, `writeAddons`, `writeLocalProperties`: the template and the config-derived files, including the share and result intent filters, reminder receiver, camera query and add-on sources, `Addons.kt`, manifest lines and Gradle dependencies |
+| `node/template.ts` | `androidDir`, `assetsDir`, `sdkDirOf`, `targetSdkOf`, `resourceFilesOf`, `writeResources`, `writeAndroid`, `rewriteAndroid`, `writeAddons`, `writeLocalProperties`: the template and the config-derived files, including the share, result and deep-link intent filters, icon, merged permissions, reminder receiver, camera query and add-on sources, `Addons.kt`, manifest lines and Gradle dependencies |
 | `templates/android/` | The Gradle project: `MainActivity.kt`, `ResultActivity.kt`, `Bridge.kt`, `MobileAddon.kt`, `Reminders.kt`, `Notifications.kt`, the manifest, resources and the cached wrapper |
 | `cli/commands/mobile/init.ts` | `light mobile:init` |
 | `cli/commands/mobile/sync.ts` | `light mobile:sync` |
@@ -25,7 +25,10 @@ What the package is and how to use it: [README.md](README.md). This file is what
 - Defaults: `name` is the app's `title` then `name`; `version` is `{ name: "0.1.0", code: 1 }`; `orientation` is `"any"`; `minSdk` is `26`. `resolveMobile` refuses values Android cannot use.
 - The app id is both `namespace` and `applicationId`. The shell's own Kotlin classes stay in `dev.lightstart.mobile`, and the manifest names the activity fully qualified. No framework name appears in code or resources.
 - `targetSdk` is the newest platform under `ANDROID_HOME/platforms`, else the newest build tools, else 36. `minSdk` comes from the config.
-- `mobile:init` writes the whole tree and refuses an existing folder without `--force`. `mobile:sync` runs `light build`, copies `.deployed/current` under `assets/www`, and rewrites only the config-derived files, so a project's own edits survive.
+- `mobile/android/` is derived from `src/mobile`, the template and the add-ons; a project keeps it out of git and out of `light check`/eslint with `light.check.ignore`. `mobile:init` writes the whole tree and refuses an existing folder without `--force`. `mobile:sync` with no shell runs `init` first, then `light build`, copies `.deployed/current` under `assets/www`, and rewrites only the config-derived files, so a project's own edits survive.
+- `resources` is a project-relative folder copied over `app/src/main/res/` on init and sync, the app's files winning. Its top level holds only Android resource folder names (a qualifier suffix allowed), no file sits at its root, and no path (a symlink included) leaves it. A tracked list in `mobile/android/.mobile-resources.json` is cleared before each copy, so a file the app removed leaves the shell. When an app supplies `mipmap*/ic_launcher`, the manifest icon points at `@mipmap/ic_launcher`; `mipmap*/ic_launcher_round.xml` adds `android:roundIcon`.
+- `permissions` takes the same shape as an add-on's (`name` or `{ name, maxSdkVersion?, usesPermissionFlags? }`). The manifest writes one `<uses-permission>` per name, merging the config's, the add-ons' and the template's defaults (`INTERNET`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`).
+- `deepLinks` is a list of full `https://host/path` prefixes, validated for https, host and no credentials. Each writes an `<intent-filter android:autoVerify="true">` with `VIEW`, `DEFAULT`, `BROWSABLE`, host and path prefix on the main activity. `BuildConfig.DEEP_LINKS` carries them, `$ready` lists `link`, and `MainActivity` emits a `link` event with the URL on a cold start (after `$ready`) and in `onNewIntent`.
 - The WebView is served from `assets/www` over `https://appassets.androidplatform.net/` with `WebViewAssetLoader`, resolving `path/index.html`, `path.html`, `404.html` and `index.html`. The app base is stripped before the asset lookup and prefixed on the first load.
 - The bridge is `WebViewCompat.addWebMessageListener` restricted to the shell origin, not `addJavascriptInterface`; it is the only channel, and the document-start script only marks presence.
 - The protocol is a request `[id, method, args]` and a reply `{ id, ok, value | error }`, out of order allowed; events are `{ event, payload }`. `$ready` answers `{ platform: "android", capabilities: [...] }` with only what the shell has.
@@ -48,12 +51,13 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 | Contract | Who relies on it |
 |---|---|
-| `defineMobile`, `MobileConfig` and its fields (`appId`, `name`, `version`, `orientation`, `minSdk`, `shareTarget`, `resultTarget`, `cameraApp`, `addons`) | a project's `src/mobile.ts` (or `.js`) |
+| `defineMobile`, `MobileConfig` and its fields (`appId`, `name`, `version`, `orientation`, `minSdk`, `shareTarget`, `resultTarget`, `cameraApp`, `resources`, `permissions`, `deepLinks`, `addons`) | a project's `src/mobile.ts` (or `.js`) |
 | `readMobile`, `appIdentityOf`, `resolveMobile` | every `mobile:*` command |
 | `discoverAddons`, `mergeAddonUses` and the `light.android` declaration (`sources`, `entry`, `permissions`, `features`, `services`, `dependencies`) | init, sync and a package shipping Kotlin |
-| `writeAndroid`, `rewriteAndroid`, `writeAddons`, `targetSdkOf`, `writeLocalProperties` | init and sync |
+| `writeAndroid`, `rewriteAndroid`, `writeAddons`, `resourceFilesOf`, `writeResources`, `targetSdkOf`, `writeLocalProperties` | init and sync |
 | `MobileAddon`, `Addons.kt` and the `/__mobile/native/` path | a package's Kotlin sources and the page |
-| The request protocol and `$ready`'s capability list (`share`, `shareTarget`, `result`, `capture`, `reminders`, then each add-on's `families`) | `page.ts` and `Bridge.kt` |
+| The request protocol and `$ready`'s capability list (`share`, `shareTarget`, `result`, `capture`, `reminders`, `link`, then each add-on's `families`) | `page.ts` and `Bridge.kt` |
+| The `link` event (`mobile.on("link", fn)`) carrying an opened `https://` URL | an app's page and `MainActivity.kt` |
 | `mobile.present`, `mobile.ready`, `mobile.can`, `mobile.request`, `mobile.on`, `mobile.share`, `mobile.shared`, `mobile.reminders`, `mobile.capture`, `mobile.result` | an app's page |
 | `mobile/android/app/src/main/assets/www` | sync, build and the shell |
 

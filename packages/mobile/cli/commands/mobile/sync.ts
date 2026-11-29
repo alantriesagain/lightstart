@@ -22,8 +22,8 @@ export default defineCommand({
       return 1;
     }
     if (!existsSync(androidDir(ctx.projectDir))) {
-      ctx.log.error(`No ${androidDir(ctx.projectDir)}; run 'light mobile:init' first`);
-      return 1;
+      const code = await ctx.cli.runCommand("mobile:init");
+      if (code !== 0) return code;
     }
     const code = await ctx.cli.runCommand("build");
     if (code !== 0) return code;
