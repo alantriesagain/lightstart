@@ -65,8 +65,22 @@ const manifestOf = (dir) => {
 };
 
 /**
+ * Whether a manifest makes a package part of an app's browser code, so its own
+ * dependencies are mapped too: the same rule as `light serve`'s importmap.
+ * @param {Record<string, unknown> | null} pkg
+ */
+const isLightPackage = (pkg) => {
+  const light = pkg?.["light"];
+  if (typeof light !== "object" || light === null || Array.isArray(light)) return false;
+  const fields = /** @type {Record<string, unknown>} */ (light);
+  return typeof fields["extension"] === "string" || typeof fields["admin"] === "string" || typeof fields["tags"] === "string" || fields["locales"] === true;
+};
+
+/**
  * The importmap a page in `root` needs: the root package by its own name,
- * every package it declares, and the `node:` shims.
+ * every package it declares, the dependencies of those that are light
+ * packages (followed through light packages, each under its parent's URL, the
+ * first entry for a specifier kept), and the `node:` shims.
  * @param {string} root
  * @returns {{ imports: Record<string, string>, lightDir: string }}
  */
@@ -74,22 +88,44 @@ export const importmapFor = (root) => {
   /** @type {Record<string, string>} */
   const imports = {};
   const urlOf = (/** @type {string} */ dir, /** @type {string} */ file) => `/${path.relative(root, path.join(dir, file)).split(path.sep).join("/")}`;
-  const map = (/** @type {string} */ dir) => {
+  const map = (/** @type {string} */ dir, keep = false) => {
     const pkg = manifestOf(dir);
-    if (!pkg?.name) return;
+    if (!pkg?.name) return null;
+    const set = (/** @type {string} */ key, /** @type {string} */ value) => {
+      if (!keep || !Object.prototype.hasOwnProperty.call(imports, key)) imports[key] = value;
+    };
     const exports = typeof pkg.exports === "object" && pkg.exports ? pkg.exports : { ".": pkg.main ?? "./index.js" };
     for (const [key, target] of Object.entries(exports)) {
       const entry = typeof target === "string" ? target : /** @type {{ default?: string }} */ (target)?.default;
       if (typeof entry !== "string") continue;
-      if (key === ".") imports[pkg.name] = urlOf(dir, entry);
-      else if (key === "./*") imports[`${pkg.name}/`] = dir === root ? "/" : `${urlOf(dir, "")}/`;
-      else if (key.startsWith("./") && !key.includes("*")) imports[`${pkg.name}/${key.slice(2)}`] = urlOf(dir, entry);
+      if (key === ".") set(pkg.name, urlOf(dir, entry));
+      else if (key === "./*") set(`${pkg.name}/`, dir === root ? "/" : `${urlOf(dir, "")}/`);
+      else if (key.startsWith("./") && !key.includes("*")) set(`${pkg.name}/${key.slice(2)}`, urlOf(dir, entry));
     }
+    return pkg;
   };
   const self = manifestOf(root);
   map(root);
+  /** @type {string[]} */
+  const followed = [];
   for (const section of ["dependencies", "devDependencies", "peerDependencies"])
-    for (const name of Object.keys(self?.[section] ?? {})) map(path.join(root, "node_modules", name));
+    for (const name of Object.keys(self?.[section] ?? {})) {
+      const dir = path.join(root, "node_modules", name);
+      if (isLightPackage(map(dir))) followed.push(dir);
+    }
+  const seen = new Set(followed);
+  while (followed.length > 0) {
+    const parent = /** @type {string} */ (followed.shift());
+    const pkg = manifestOf(parent);
+    for (const section of ["dependencies", "peerDependencies"])
+      for (const name of Object.keys(pkg?.[section] ?? {})) {
+        const own = path.join(parent, "node_modules", name);
+        const dir = existsSync(path.join(own, "package.json")) ? own : path.join(root, "node_modules", name);
+        if (seen.has(dir) || !existsSync(path.join(dir, "package.json"))) continue;
+        seen.add(dir);
+        if (isLightPackage(map(dir, true))) followed.push(dir);
+      }
+  }
   const lightDir = self?.name === "@lightstart/light" ? root : path.join(root, "node_modules", "@lightstart", "light");
   imports["node:test"] = urlOf(lightDir, "test/node-test.js");
   imports["node:assert"] = urlOf(lightDir, "test/node-assert.js");
