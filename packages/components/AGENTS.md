@@ -9,8 +9,8 @@ Two things must agree, and a rule fails the package if they do not: the generate
 `tags.json` and `loaders.js`, both written by `scripts/tags.js` and the tag map light reads, and the
 `tag:` the definition declares. `tags.json` carries each module's doc text and `loaders.js` names
 every module and demo with a static `import()`, so a bundler can split them; `tags.test.js` fails
-when either is stale. The `bootstrapp.components` map in this package's `package.json` is read by the website's
-build. The loader takes the tag from the map, so a definition without one still registers and renders, and that is
+when either is stale. The `light.components` map in this package's `package.json` is read by light's
+check. The loader takes the tag from the map, so a definition without one still registers and renders, and that is
 the trap: every rule guarded on "is this a component" answers no, and the file goes unchecked.
 Ten components sat that way until 2026-09-10.
 
@@ -20,7 +20,7 @@ identifier now, but the direct form is the convention.
 
 `style: true` needs a sibling `.css`, and a `.css` beside a component needs `style: true`.
 
-A new component belongs to one of the nine categories in `@bootstrapp/showcase`'s
+A new component belongs to one of the nine categories in `@lightstart/showcase`'s
 `lib/categories.js`, which is what the catalogue and the IDE sidebar navigate by; its
 `categories.test.js` fails on a component directory that is not a category.
 
@@ -154,7 +154,7 @@ mount, so it neither doubles nor wants a teardown.
 ## The catalogue
 
 The catalogue, each component's documentation page and the theme editor are
-`@bootstrapp/showcase`, a framework-side package that reads this one; `projects/light` (light's `website/`) is the site
+`@lightstart/showcase`, a framework-side package that reads this one; light's `website/` is the site
 around it and the IDE opens the same pages as tabs. What this package owns is the demo beside
 each component.
 

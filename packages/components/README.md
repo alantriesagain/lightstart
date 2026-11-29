@@ -150,7 +150,7 @@ import { lcText } from "../utils/text.js";
 html`<div class="chart-empty">${lcText("lc-chart", "noData")}</div>`
 ```
 
-`bootstrapp.locales: true` in this package's `package.json` is read by the website's build, for now. Without a translator `lcText` answers the English in `locales/en.js`, interpolation included, so that file is both the contribution and the default. A component outside this package hands its own words in as the fourth argument.
+`light.locales: true` in this package's `package.json` tells light to merge this package's `locales/` into the app's words. Without a translator `lcText` answers the English in `locales/en.js`, interpolation included, so that file is both the contribution and the default. A component outside this package hands its own words in as the fourth argument.
 
 A component that takes copy as a prop (`loadmoreText`, `confirmText`, `nextLabel`, the auth form's labels) defaults it to empty and falls through to the locale file. Set the prop and it wins: it is the caller's word for this one instance, the locale file is the language everywhere else.
 

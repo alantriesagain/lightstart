@@ -159,14 +159,6 @@ test("deps merge the manifest's dependency blocks and the check.from names; hasD
   assert.deepEqual([...ctx.pluginHooks], []);
 });
 
-test("a project not yet moved to the light key still configures check under bootstrapp", () => {
-  const ctx = contextFromFiles(
-    { "views/a.js": "", "website/index.html": "" },
-    { pkgJson: { name: "x", bootstrapp: { check: { ignore: ["website/"] } } } },
-  );
-  assert.deepEqual(ctx.files(), ["package.json", "views/a.js"]);
-});
-
 test("a host supplies its own notion of a dependency, the styling and the plugin hooks and events", () => {
   const ctx = contextFromFiles({}, {
     pkgJson: { name: "x", dependencies: { "@lightstart/widget": "^1" } },

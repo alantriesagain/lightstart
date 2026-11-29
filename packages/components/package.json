@@ -48,7 +48,16 @@
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
   },
-  "bootstrapp": {
+  "light": {
+    "check": {
+      "rules": {
+        "light/no-any": "error",
+        "light/declare-instance-surface": "error"
+      },
+      "noAny": {}
+    },
+    "locales": true,
+    "tags": "tags.json",
     "components": {
       "lc": {
         "about-section": "page/about-section.js",
@@ -184,18 +193,6 @@
         "week-hours": "form/week-hours.js",
         "wizard": "navigation/wizard.js"
       }
-    },
-    "locales": true
-  },
-  "light": {
-    "check": {
-      "rules": {
-        "light/no-any": "error",
-        "light/declare-instance-surface": "error"
-      },
-      "noAny": {}
-    },
-    "locales": true,
-    "tags": "tags.json"
+    }
   }
 }
