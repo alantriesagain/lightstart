@@ -11,9 +11,11 @@
  *   node scripts/any-report.js --list     one line per origin
  *   node scripts/any-report.js dom/ html/ only these files and folders
  *
- * It reads the program of the root tsconfig, so tests are left out as the
- * typecheck leaves them. The scriptc probes under native/probes/ are left out
- * too: they exercise what scriptc compiles, dynamic code included.
+ * A line after a `@ts-expect-error` is left out: a type test reads a wrong
+ * member there on purpose. It reads the program of the root tsconfig, so
+ * tests are left out as the typecheck leaves them. The scriptc probes under
+ * native/probes/ are left out too: they exercise what scriptc compiles,
+ * dynamic code included.
  */
 
 import { dirname, join, relative } from "node:path";
@@ -71,6 +73,18 @@ const inScope = (file) => !file.startsWith("..") && !LEFT_OUT.some((prefix) => f
 
 /** @type {Origin[]} */
 const origins = [];
+/**
+ * Whether the line before `line` is a `@ts-expect-error`: a type test that
+ * reads a wrong member on purpose, whose `any` is the point.
+ * @param {SourceFile} source @param {number} line
+ */
+const expectsError = (source, line) => {
+  if (line === 0) return false;
+  const lines = source.getLineStarts();
+  const text = source.text.slice(lines[line - 1], lines[line]);
+  return text.includes("@ts-expect-error");
+};
+
 for (const sf of program.getSourceFiles()) {
   const file = relative(LIGHT, sf.fileName);
   if (sf.isDeclarationFile || !inScope(file)) continue;
@@ -79,7 +93,7 @@ for (const sf of program.getSourceFiles()) {
     const kind = originKind(node);
     if (kind) {
       const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source));
-      origins.push({ file, line: line + 1, col: character + 1, kind, text: node.getText(source).replace(/\s+/g, " ").slice(0, 80) });
+      if (!expectsError(source, line)) origins.push({ file, line: line + 1, col: character + 1, kind, text: node.getText(source).replace(/\s+/g, " ").slice(0, 80) });
     }
     ts.forEachChild(node, (child) => visit(source, child));
   };

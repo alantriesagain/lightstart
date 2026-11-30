@@ -94,8 +94,8 @@ export const typecheckProject = async (projectDir, options = {}) => {
   return await new Promise((resolve) => {
     const child = spawn(process.execPath, [tsc, "--noEmit", "-p", "tsconfig.json", "--pretty", "false"], { cwd: projectDir, env: process.env });
     let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk.toString()));
-    child.stderr.on("data", (chunk) => (output += chunk.toString()));
+    child.stdout.on("data", (/** @type {Buffer} */ chunk) => (output += chunk.toString()));
+    child.stderr.on("data", (/** @type {Buffer} */ chunk) => (output += chunk.toString()));
     child.on("error", (error) => {
       options.log?.error(`light typecheck could not start tsc: ${error.message}`);
       resolve(1);

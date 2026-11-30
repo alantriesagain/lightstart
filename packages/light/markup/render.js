@@ -51,7 +51,7 @@ export const renderToStringAsync = async (template, options) => {
   configureView({
     wrap: (work, label) => {
       previousWrap(work, label);
-      work.catch((error) => {
+      work.catch((/** @type {unknown} */ error) => {
         markupHost.reportError(error);
       });
     },

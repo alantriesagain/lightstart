@@ -128,7 +128,7 @@ const createStyle = (el) => {
   return new Proxy(target, {
     /** @param {typeof target} obj @param {string | symbol} prop */
     get(obj, prop) {
-      if (prop in obj) return Reflect.get(obj, prop, obj);
+      if (prop in obj) return /** @type {Record<string | symbol, unknown>} */ (obj)[prop];
       if (typeof prop !== "string") return undefined;
       return declarations.get(camelToKebab(prop)) ?? "";
     },
