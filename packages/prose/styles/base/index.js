@@ -5,4 +5,5 @@ import translations from "./translations.js";
 import voice from "./voice.js";
 
 /** The rules every project starts from. @type {import("../../types.ts").Style} */
-export default { name: "base", rules: [...dashes, ...framing, ...words, ...translations], voice };
+const style = { name: "base", rules: [...dashes, ...framing, ...words, ...translations], voice };
+export default style;

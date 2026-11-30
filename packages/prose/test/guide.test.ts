@@ -4,9 +4,17 @@ import { done, ok } from "@lightstart/test/assert.ts";
 import { renderGuide } from "../styles/guide.js";
 import base from "../styles/base/index.js";
 
+const voice = base.voice?.es;
 const text = renderGuide({
   rules: base.rules,
-  voice: { ...base.voice?.es, glossary: ["roda", "samba"], references: ["place/bip"] },
+  voice: {
+    person: voice?.person,
+    register: voice?.register,
+    rules: voice?.rules,
+    avoid: voice?.avoid,
+    glossary: ["roda", "samba"],
+    references: ["place/bip"],
+  },
   lang: "es",
   references: [{ model: "place", slug: "bip", source: { description: "One narrow room." }, target: { description: "Una sala angosta." } }],
   appName: "example-app",

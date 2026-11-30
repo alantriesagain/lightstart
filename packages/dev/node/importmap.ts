@@ -99,7 +99,7 @@ const resolvedPackageDir = (dir: string, name: string): string | null => {
  */
 export const buildImportMap = (projectDir: string, log?: ImportMapLog): ImportMap => {
   const root = readPackageJson(projectDir);
-  const packages: Array<{ dir: string; pkg: PackageManifest; from: string }> = [];
+  const packages: Array<{ dir: string; pkg: PackageManifest; from?: string }> = [];
   const followed: Array<{ realDir: string; served: string; pkg: PackageManifest }> = [];
   const seen = new Set<string>();
   const add = (dir: string, pkg: PackageManifest, name: string, from: string): void => {

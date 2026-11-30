@@ -500,7 +500,7 @@ const generation: HostGeneration = {
     const src = helpers.source.src;
     const from = dirname(dir);
     const pwaPath = pwaPathOf(src);
-    if (pwaPath !== null && !dependencyNames(project).includes("@lightstart/pwa")) throw new Error(`The app has ${pwaPath.slice(src.length + 1)} but does not declare @lightstart/pwa; add it to package.json`);
+    if (pwaPath !== null && !dependencyNames(project).includes("@lightstart/pwa")) throw new Error(`The app has src/${pwaPath.slice(src.length + 1)} but does not declare @lightstart/pwa; add it to package.json`);
     const workerPath = join(dir, "worker.js");
     const adapterTypes = projectAdapterTypes(project, helpers.info);
     const adapterLines = adapterTypes.map((entry, index) => `import { ${entry.exported} as ProjectAdapter${String(index)} } from ${JSON.stringify(entry.specifier)};`);

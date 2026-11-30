@@ -59,7 +59,8 @@ export const backendPolicy = (policies: Record<string, ServerPolicy> = {}): Poli
   },
   check(schema, operation, user, row = null): PermissionDecision {
     const permissions = permissionsOf(schema);
-    const decision = apiCheck(permissions, operation as Operation, user);
+    const caller = user === null ? null : { id: user.id, admin: user.admin };
+    const decision = apiCheck(permissions, operation as Operation, caller);
     if (!decision.allowed) return { allowed: false };
     const field = ownerFieldName(schema);
     if (row !== null && decision.scope !== null && String(row[field] ?? "") !== user?.id) return { allowed: false };

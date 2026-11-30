@@ -31,7 +31,7 @@ try {
   if (generated !== null) {
     const components = readFileSync(join(generated.dir, "components.js"), "utf8");
     ok("the tag table imports the view module", components.includes('import mapsView from "@lightstart/maps/views/view.js";'));
-    ok("the tag table defines the view", components.includes("View.define(mapsView);"));
+    ok("the tag table defines the view", components.includes('defineTag("maps-view", mapsView);'));
     const style = readFileSync(join(generated.dir, "components.css"), "utf8");
     ok("the tag table imports the view stylesheet", style.includes('@import "../node_modules/@lightstart/maps/views/view.css";'));
   }

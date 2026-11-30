@@ -19,7 +19,7 @@ interface Block {
   order?: number;
 }
 
-const ids = (items: readonly { id: string }[]): string => items.map((item) => item.id).join(",");
+const ids = (items: readonly Block[]): string => items.map((item) => item.id).join(",");
 
 const thrown = (fn: () => unknown): string => {
   try {

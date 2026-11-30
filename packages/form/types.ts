@@ -18,6 +18,9 @@ declare module "@lightstart/light/model/types.ts" {
 export interface ModelFormField extends FormField {
   label: string;
   required: boolean;
+  fields?: ModelFormField[];
+  itemFields?: ModelFormField[];
+  itemField?: ModelFormField;
 }
 
 /** The form metadata a model's `T.*` field definition may carry. */

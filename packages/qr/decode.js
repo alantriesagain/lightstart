@@ -520,7 +520,10 @@ const scan = (bin, width, height) => {
       const corners = [];
       const alignment = dimension > 21 ? findAlignment(bin, width, height, [flat, deep], dimension - 10) : null;
       if (alignment) corners.push({ from: [3.5, 3.5, near, 3.5, dimension - 6.5, dimension - 6.5, 3.5, near], to: [tl.x, tl.y, tr.x, tr.y, alignment.x, alignment.y, bl.x, bl.y] });
-      for (const guess of [flat, deep]) corners.push({ from, to: [tl.x, tl.y, tr.x, tr.y, ...guess(reach, reach), bl.x, bl.y] });
+      for (const guess of [flat, deep]) {
+        const mapped = guess(reach, reach);
+        corners.push({ from, to: [tl.x, tl.y, tr.x, tr.y, mapped[0], mapped[1], bl.x, bl.y] });
+      }
       for (const { from, to } of corners) {
         const modules = sample(bin, width, height, perspective(from, to), dimension);
         const text = readMatrix(modules, dimension) ?? readMatrix(transpose(modules, dimension), dimension);

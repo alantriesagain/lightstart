@@ -18,8 +18,12 @@ const examples = fileURLToPath(new URL("../../../examples", import.meta.url));
 const roots: [string, string][] = [
   ["todomvc", join(fixtures, "todomvc")],
   ["starter", join(fixtures, "starter")],
-  ["tasks-web", join(examples, "tasks-web")],
 ];
+
+const exampleDepsInstalled = (root: string): boolean => {
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+  return Object.keys(pkg.dependencies ?? {}).every((name) => existsSync(join(root, "node_modules", name)));
+};
 
 /** Generate the app's `.light/` in `root`, as `light build` does first: `light app`, from this checkout's CLI. */
 const generate = (root: string): void => {
@@ -27,7 +31,13 @@ const generate = (root: string): void => {
 };
 
 const main = async (): Promise<void> => {
-  generate(join(examples, "tasks-web"));
+  const tasksWeb = join(examples, "tasks-web");
+  if (exampleDepsInstalled(tasksWeb)) {
+    generate(tasksWeb);
+    roots.push(["tasks-web", tasksWeb]);
+  } else {
+    console.log(`SKIP tasks-web: its dependencies are not installed (run pnpm install in ${tasksWeb})`);
+  }
   for (const [name, root] of roots) {
     const out = mkdtempSync(join(tmpdir(), `light-build-${name}-`));
     try {

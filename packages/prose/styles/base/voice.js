@@ -1,5 +1,5 @@
 /** The workspace voice, per language: root AGENTS.md "Prose style" as data. @type {Record<string, import("../../types.ts").Voice>} */
-export default {
+const voice = {
   en: {
     person: "you",
     register: "plain, declarative sentences; a section earns its length with information, not enthusiasm",
@@ -22,3 +22,4 @@ export default {
     avoid: ["vosotros", "coger", "vale", "móvil", "ordenador", "zumo", "vos", "che", "boludo"],
   },
 };
+export default voice;
