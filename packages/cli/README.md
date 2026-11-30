@@ -254,4 +254,4 @@ light build packages/cli
 
 ## Packaging
 
-`npm run pack` in this folder runs `scripts/pack.js`: it stages the package into `dist/`, turns each TypeScript module into JavaScript (types stripped in place, so lines and columns match) with a `.d.ts` beside it, rewrites relative `.ts` specifiers to `.js`, and writes a `package.json` whose exports name both. Tests, scripts and the native `dist/` are left out.
+`npm run pack` in this folder runs the repository's `scripts/release/pack.js` on it: the shared stage (`scripts/release/stage.js`) turns each TypeScript module into JavaScript (types stripped in place, so lines and columns match) with a `.d.ts` beside it, rewrites `.ts` specifiers to `.js`, and writes a `package.json` whose exports name both, then `pnpm pack` packs it. Tests, scripts and the native `dist/` are left out.

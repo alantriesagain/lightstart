@@ -56,5 +56,8 @@
     "adapters": {
       "api": "./page/adapter.ts#ApiAdapterType"
     }
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

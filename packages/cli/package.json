@@ -26,7 +26,7 @@
     "light": "./bin/light.js"
   },
   "scripts": {
-    "pack": "node scripts/pack.js"
+    "pack": "node ../../scripts/release/pack.js ."
   },
   "exports": {
     ".": "./index.ts",
@@ -44,5 +44,8 @@
   "native": {
     "entry": "native/light.ts",
     "binary": "light"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

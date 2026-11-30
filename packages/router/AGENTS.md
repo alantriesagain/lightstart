@@ -15,7 +15,6 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `listen.ts` | The document click interceptor |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`, run under node and natively, the outputs equal |
 | `test/navigation-contract.ts` | The type-level check that `router.navigation` is assignable to light's `Navigation` |
-| `scripts/pack.js` | What npm gets: JavaScript with a `.d.ts` per module (`npm run pack`, into `dist/`) |
 
 ## Rules the sources keep
 

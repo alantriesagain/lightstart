@@ -60,7 +60,7 @@ What each does in 0.4.5 (`../scriptc/docs/content/docs/contracts.mdx`, checked o
 
 Steps, measured with item 1's CPU mode and kept only if they show:
 
-1. `@scriptc/types` as a devDependency (types only; `import type` is erased, `scripts/pack.js` drops devDependencies).
+1. `@scriptc/types` as a devDependency (types only; `import type` is erased, and the release stage drops devDependencies).
 2. `Immutable` on the module tables: MIME types, status texts, the 405 and 404 bodies.
 3. `Int32` on status codes and lengths in `Reply` and `writeReply`.
 4. Not `ProgramLifetime` in the package: an `App` a test builds and drops would never be freed. The README says an app may put it on its own long-lived classes.

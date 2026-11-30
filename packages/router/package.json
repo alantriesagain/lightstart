@@ -25,7 +25,7 @@
     "access": "public"
   },
   "scripts": {
-    "pack": "node scripts/pack.js"
+    "pack": "node ../../scripts/release/pack.js ."
   },
   "exports": {
     ".": "./index.ts",
@@ -45,5 +45,8 @@
     "@lightstart/light": "workspace:*",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

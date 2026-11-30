@@ -11,7 +11,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { scriptcPath } from "../scriptc.js";
 
 /** @import { DesktopExtension, DesktopInput } from "../../cli/extensions.ts" */
@@ -21,7 +21,7 @@ const light = join(here, "..", "..");
 const components = join(light, "..", "components");
 const shimDir = join(here, "shim");
 const vendor = join(shimDir, "vendor", "webview");
-const packModule = "../../scripts/pack.js";
+const stageModule = join(light, "..", "..", "scripts", "release", "stage.js");
 
 /** @typedef {{ dir: string, manifest: { exports: Record<string, string | { types: string, default: string }> } }} Staged */
 
@@ -29,7 +29,7 @@ const packModule = "../../scripts/pack.js";
 const manifestIn = (dir) => /** @type {Staged["manifest"]} */ (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")));
 
 /**
- * Light's files as a page can load them: staged through scripts/pack.js in the checkout, or the
+ * Light's files as a page can load them: staged through the repository's release stage in a checkout, or the
  * installed package itself, which is already that staging.
  * @param {boolean} keepLight reuse the previous staging
  * @returns {Promise<Staged>}
@@ -37,9 +37,9 @@ const manifestIn = (dir) => /** @type {Staged["manifest"]} */ (JSON.parse(readFi
 const stageLight = async (keepLight) => {
   const dist = join(light, "dist");
   if (keepLight && existsSync(join(dist, "package.json"))) return { dir: dist, manifest: manifestIn(dist) };
-  if (!existsSync(join(light, "scripts", "pack.js"))) return { dir: light, manifest: manifestIn(light) };
-  const pack = /** @type {{ stage: () => Staged }} */ (await import(packModule));
-  return pack.stage();
+  if (!existsSync(stageModule)) return { dir: light, manifest: manifestIn(light) };
+  const release = /** @type {{ stage: (packageDir: string) => Staged }} */ (await import(pathToFileURL(stageModule).href));
+  return release.stage(light);
 };
 
 /** @param {string[]} args @param {string} name @param {string | null} fallback */
