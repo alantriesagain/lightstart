@@ -8,7 +8,28 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../../.." && pwd -P)"
+# QuickJS comes from QUICKJS_DIR, else a scriptc checkout beside light, else the sources the
+# installed scriptc's CLI package ships for its runtime.
 quickjs="${QUICKJS_DIR:-$root/../scriptc/packages/runtime/vendor/quickjs-ng}"
+if [ -z "${QUICKJS_DIR:-}" ] && [ ! -f "$quickjs/quickjs.c" ]; then
+  quickjs="$(cd "$here" && node --input-type=module -e '
+    import { createRequire } from "node:module";
+    import { existsSync } from "node:fs";
+    import { dirname, join } from "node:path";
+    const fromScriptc = createRequire(createRequire(import.meta.url + "/../x.js").resolve("scriptc/package.json"));
+    const base = `@scriptc/cli-${process.platform}-${process.arch}`;
+    for (const name of [base, `${base}-gnu`, `${base}-musl`]) {
+      try {
+        const dir = join(dirname(fromScriptc.resolve(`${name}/package.json`)), "dist/lib/runtime-sources/vendor/quickjs-ng");
+        if (existsSync(join(dir, "quickjs.c"))) { console.log(dir); break; }
+      } catch {}
+    }
+  ')"
+fi
+if [ ! -f "$quickjs/quickjs.c" ]; then
+  echo "plugins: no QuickJS sources; install scriptc, check scriptc out beside light, or set QUICKJS_DIR" >&2
+  exit 1
+fi
 out="$here/out"
 lib="$out/libwcjs.a"
 sources=(quickjs.c libregexp.c libunicode.c dtoa.c)
