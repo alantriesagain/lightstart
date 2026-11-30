@@ -43,8 +43,9 @@ const fieldOf = (name: string, def: ModelFieldDef, labels: OptionLabels): ModelF
   if (def.rows) field.rows = def.rows;
   if (def.cmsType) field.cmsType = def.cmsType;
   const named = labels[name];
-  if (def.enum) field.options = def.enum.map((v) => ({ value: v, label: enumLabel(labels, name, v) }));
-  else if (field.type === "multi-select" && named !== undefined) field.options = Object.keys(named).map((v) => ({ value: v, label: enumLabel(labels, name, v) }));
+  const option = (value: string, label: string): NonNullable<ModelFormField["options"]>[number] => ({ value, label });
+  if (def.enum) field.options = def.enum.map((v) => option(v, enumLabel(labels, name, v)));
+  else if (field.type === "multi-select" && named !== undefined) field.options = Object.keys(named).map((v) => option(v, enumLabel(labels, name, v)));
   return field;
 };
 

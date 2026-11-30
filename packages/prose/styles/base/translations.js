@@ -1,5 +1,5 @@
 /** @type {import("../../types.ts").Rule[]} */
-export default [
+const rules = [
   {
     id: "base/untranslated",
     extends: "untranslated",
@@ -8,3 +8,4 @@ export default [
     message: "Translation file field is the source text: a stub nobody has translated yet.",
   },
 ];
+export default rules;

@@ -1,4 +1,4 @@
-import type { HookContext, Row, RowReader } from "./types.ts";
+import type { HookContext, Row, Store } from "./types.ts";
 
 /**
  * URL-friendly slug from arbitrary text: lowercase, ASCII-folded,
@@ -32,7 +32,7 @@ const probeCandidate = (takenSlugs: Set<string>, base: string): string => {
  * otherwise probes candidates sequentially.
  */
 export const generateUniqueSlug = async (
-  store: RowReader & { supportsOperator?(model: string, operator: string): boolean },
+  store: Store,
   model: string,
   field: string,
   value: string,

@@ -77,7 +77,10 @@ export const inferFields = (modelSchema?: object, { operation = "add" }: { opera
     if (def.placeholder) field.placeholder = def.placeholder;
     if (def.help) field.help = def.help;
     if (def.rows || type === "textarea") field.rows = def.rows || 3;
-    if (def.enum) field.options = def.enum.map((value) => ({ value, label: humanizeName(value) }));
+    if (def.enum) {
+      const options: NonNullable<ModelFormField["options"]> = def.enum.map((value): NonNullable<ModelFormField["options"]>[number] => ({ value, label: humanizeName(value) }));
+      field.options = options;
+    }
     if (def.defaultValue !== undefined) field.defaultValue = def.defaultValue;
     if (def.cmsType) field.cmsType = def.cmsType;
     fields.push(field);

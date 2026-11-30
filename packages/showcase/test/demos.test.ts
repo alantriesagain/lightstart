@@ -22,9 +22,8 @@ interface Demo {
 type DemoEntry = [string, Demo | null, string?];
 
 const COMPONENTS = dirname(fileURLToPath(import.meta.resolve("@lightstart/components/package.json")));
-const MANIFEST = ["boot", "strapp"].join("");
-const manifest = JSON.parse(await readFile(join(COMPONENTS, "package.json"), "utf-8")) as Record<string, { components: { lc: Record<string, string> } }>;
-const components = manifest[MANIFEST].components.lc;
+const manifest = JSON.parse(await readFile(join(COMPONENTS, "package.json"), "utf-8")) as { light: { components: { lc: Record<string, string> } } };
+const components = manifest.light.components.lc;
 
 const browsable = Object.entries(components);
 

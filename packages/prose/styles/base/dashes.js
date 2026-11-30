@@ -1,5 +1,5 @@
 /** @type {import("../../types.ts").Rule[]} */
-export default [
+const rules = [
   {
     id: "base/em-dash",
     extends: "existence",
@@ -28,3 +28,4 @@ export default [
     examples: { flag: ["Cash only - no cards."], pass: ["Cash only, no cards.", "A hang-gliding launch."] },
   },
 ];
+export default rules;

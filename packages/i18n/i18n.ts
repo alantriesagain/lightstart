@@ -11,8 +11,10 @@ import { resolve } from "./translate.ts";
 import type { I18nOptions, I18nWarning, LocaleBundle, LocaleLoader, TranslationMiss, TranslationTree } from "./types.ts";
 
 /** The tree a loader answered: its `default` when it wrapped one, else the bundle itself. */
-const bundleTree = (bundle: LocaleBundle): TranslationTree =>
-  "default" in bundle && typeof bundle.default === "object" && bundle.default !== null ? bundle.default : bundle;
+const bundleTree = (bundle: LocaleBundle): TranslationTree => {
+  if ("default" in bundle && typeof bundle.default === "object" && bundle.default !== null) return bundle.default;
+  return bundle as TranslationTree;
+};
 
 const MISSES: Record<TranslationMiss, (key: string, locale: string) => I18nWarning> = {
   not_found: (key, locale) => ({ type: "translation_not_found", key, locale }),
@@ -21,7 +23,7 @@ const MISSES: Record<TranslationMiss, (key: string, locale: string) => I18nWarni
 };
 
 export class I18n {
-  translations: Record<string, TranslationTree> = {};
+  translations: Record<string, TranslationTree | undefined> = {};
   readonly language: Signal<string>;
   fallbackLocale: string;
   defaultLocale: string;

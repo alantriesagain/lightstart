@@ -1,5 +1,8 @@
 import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
 import { sampleSpring, simplifyChannel, springChannel, springDurationMs } from "../spring.js";
+import type { SpringConfig } from "../types.ts";
+
+const springConfig = (config: SpringConfig): SpringConfig => config;
 
 {
   const points = sampleSpring({ from: 0, to: 1 });
@@ -46,7 +49,7 @@ eq("sampleSpring: no-op spring is a single point", JSON.stringify(sampleSpring({
 }
 
 {
-  const config = { from: 0, to: 1, damping: 14 };
+  const config = springConfig({ from: 0, to: 1, damping: 14 });
   const dense = sampleSpring(config);
   const baked = springChannel(config);
   ok("springChannel: compacts a dense sample", baked.length < dense.length / 2);
@@ -56,7 +59,7 @@ eq("sampleSpring: no-op spring is a single point", JSON.stringify(sampleSpring({
 }
 
 {
-  const config = { from: 0, to: 1, damping: 20 };
+  const config = springConfig({ from: 0, to: 1, damping: 20 });
   const dense = sampleSpring(config);
   eqn("springDurationMs: matches the last sample", springDurationMs(config), dense[dense.length - 1].t);
   ok(

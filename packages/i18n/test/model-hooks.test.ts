@@ -7,14 +7,7 @@ import { assert, done, same, test } from "./check.ts";
 import type { FacetResult, HookContext, QueryPage, QueryOptions, Row, Store, WhereClause } from "@lightstart/light/model";
 import { createI18nHooks, i18nPublishingHooks, i18nSlugHooks } from "../model-hooks.ts";
 
-type FakeRow = Row & {
-  locale?: string;
-  slug?: string;
-  canonicalId?: string;
-  status?: string;
-  publishedAt?: string;
-  scheduledAt?: string;
-};
+type FakeRow = Row;
 
 interface Fake {
   store: Store;

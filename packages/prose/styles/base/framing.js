@@ -1,5 +1,5 @@
 /** @type {import("../../types.ts").Rule[]} */
-export default [
+const rules = [
   {
     id: "base/contrast-framing",
     extends: "existence",
@@ -85,6 +85,7 @@ export default [
     max: 35,
     level: "warning",
     message: "Sentence of %s words. Split it at the comma that is doing the most work.",
-    examples: { pass: ["A 30 minute trail from the trailhead on Estrada das Canoas leads to a granite slab and the hang-gliding launch."] },
+    examples: { flag: [], pass: ["A 30 minute trail from the trailhead on Estrada das Canoas leads to a granite slab and the hang-gliding launch."] },
   },
 ];
+export default rules;

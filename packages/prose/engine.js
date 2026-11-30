@@ -18,10 +18,12 @@ const cache = new Map();
  * One regex for a rule's tokens. A token is a regex source; `nonword` drops
  * the word boundaries, `ignorecase` defaults on.
  * @param {string[]} tokens
- * @param {{ ignorecase?: boolean, nonword?: boolean }} [opts]
+ * @param {{ ignorecase?: boolean, nonword?: boolean }} [options]
  * @returns {RegExp}
  */
-export const compile = (tokens, { ignorecase = true, nonword = false } = {}) => {
+export const compile = (tokens, options) => {
+  const ignorecase = options?.ignorecase ?? true;
+  const nonword = options?.nonword ?? false;
   const key = `${ignorecase ? "i" : ""}${nonword ? "n" : ""}:${tokens.join("\u0000")}`;
   let re = cache.get(key);
   if (!re) {
@@ -168,5 +170,8 @@ export const lint = (text, { rules, lang = "en", field, model }) => {
     else if (rule.extends === "repetition") hits.push(...repetition(rule, level, text));
     else if (rule.extends === "length") hits.push(...length(rule, level, text, lang));
   }
-  return hits.sort((a, b) => a.start - b.start || a.ruleId.localeCompare(b.ruleId));
+  return hits.sort((a, b) => {
+    if (a.start !== b.start) return a.start - b.start;
+    return a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0;
+  });
 };

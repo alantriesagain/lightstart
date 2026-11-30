@@ -1,5 +1,5 @@
 /** @type {import("../../types.ts").Rule[]} */
-export default [
+const rules = [
   {
     id: "base/voseo",
     extends: "existence",
@@ -80,3 +80,4 @@ export default [
     examples: { flag: ["Energy and culture to film.", "Calm and very safe."], pass: ["The birthplace of the genre."] },
   },
 ];
+export default rules;
