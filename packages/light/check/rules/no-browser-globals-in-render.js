@@ -5,6 +5,7 @@ import { elements } from "../parse/markup.js";
 import ts from "../parse/typescript.js";
 
 /** @import { Expression, Node, SourceFile } from "typescript" */
+/** @import { ParsedComponent } from "../types.ts" */
 
 const GLOBALS = new Set([
   "window", "document", "location", "history", "navigator", "localStorage", "sessionStorage",
@@ -255,6 +256,7 @@ export default defineRule({
       if (!source) continue;
       /** @type {SourceFile} */
       let sf;
+      /** @type {ParsedComponent[]} */
       let views;
       try {
         views = parseComponentSources(source, file);

@@ -256,6 +256,8 @@ export type ViewStatics = Omit<typeof View, keyof Function | "prototype">;
  * `this.$ctor` returns.
  */
 export type ViewConstructor = (new (...args: unknown[]) => View) & ViewStatics & {
+  /** The class's prototype, where a prop's accessor is defined. */
+  prototype: View;
   icons?: string[];
   formAssociated?: boolean;
   style?: boolean;

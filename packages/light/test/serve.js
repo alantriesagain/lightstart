@@ -51,7 +51,7 @@ const IMPORT_SPECIFIER = /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]
 
 const rewriteSpecifiers = (/** @type {string} */ source, /** @type {Record<string, string>} */ importmap) => {
   if (Object.keys(importmap).length === 0) return source;
-  return source.replace(IMPORT_SPECIFIER, (match, prefix, quote, specifier) => {
+  return source.replace(IMPORT_SPECIFIER, (/** @type {string} */ match, /** @type {string} */ prefix, /** @type {string} */ quote, /** @type {string} */ specifier) => {
     if (!isBare(specifier)) return match;
     const target = resolveSpecifier(specifier, importmap);
     return target === null ? match : prefix + quote + target + quote;
