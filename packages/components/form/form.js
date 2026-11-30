@@ -106,11 +106,6 @@ export default defineComponent({
     if (changedProps.has("fields")) void this._syncControls();
   },
 
-  /**
-   * Define every control tag the current fields will draw, and hold the fields
-   * back until they exist. A page without a definer, or a tag already defined,
-   * answers null and the form draws as it always has.
-   */
   async _syncControls() {
     const load = ++this._controlLoad;
     const waiting = defineOnDemand([...controlTagsOf(this.fields || [])]);
@@ -125,7 +120,6 @@ export default defineComponent({
       this._pendingControls = true;
       this.$requestUpdate();
     }
-    // A control that fails to load is drawn as a plain element rather than holding the fields back for good.
     await waiting.catch(() => {});
     if (this._controlLoad !== load) return;
     this._pendingControls = false;

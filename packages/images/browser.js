@@ -43,9 +43,9 @@ export async function resizeImage(file, options = {}) {
 
   /** @type {OffscreenCanvas | HTMLCanvasElement} */
   let canvas;
-  if (typeof OffscreenCanvas !== "undefined") {
+  if (typeof OffscreenCanvas !== "undefined")
     canvas = new OffscreenCanvas(newWidth, newHeight);
-  } else {
+  else {
     const element = document.createElement("canvas");
     element.width = newWidth;
     element.height = newHeight;

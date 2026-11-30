@@ -57,11 +57,6 @@ const sourceFiles = (dir) =>
 
 const sources = sourceFiles(".").map((file) => join(ROOT, file));
 
-/**
- * The components that bind a model on purpose: `lc-data-table` takes a model
- * api in its `model` prop and follows it with `modelQuery`, so it reaches the
- * model and the controller's resource by design. Everything else stays out.
- */
 const MODEL_BOUND = new Set(["display/data-table.js"].map((file) => join(ROOT, file)));
 
 describe("@lightstart/components: nothing loads light's private engines", () => {

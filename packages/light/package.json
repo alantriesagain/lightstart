@@ -242,7 +242,6 @@
           "html/parts.ts#ChildPart._commitItems",
           "html/parts.ts#ChildPart._reconcileKeyed",
           "view/core.ts#enqueueUpdate",
-          "view/core.ts#flushUpdates",
           "view/core.ts#ViewCore.$requestUpdate",
           "view/core.ts#ViewCore.$schedule",
           "view/core.ts#ViewCore.$flushUpdate",
@@ -272,8 +271,7 @@
           "model/jsonl.ts#readLines": "every line of a JSONL file is JSON unless the file is corrupt; the catch marks it for compaction"
         },
         "light/perf-hot-allocation": {
-          "html/parts.ts#ChildPart._commitItems": "measured (native/probes/pairs keyed-map): .map sizes its result once, and a loop pushing into two arrays ran 1.9x slower natively; the slice keeps the part list whole for _clear when a commit throws mid-reconcile",
-          "view/core.ts#flushUpdates": "the comparator is made once per flush that orders more than one view, not once per view"
+          "html/parts.ts#ChildPart._commitItems": "measured (native/probes/pairs keyed-map): .map sizes its result once, and a loop pushing into two arrays ran 1.9x slower natively; the slice keeps the part list whole for _clear when a commit throws mid-reconcile"
         }
       }
     }

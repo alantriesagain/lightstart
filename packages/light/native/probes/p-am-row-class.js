@@ -75,8 +75,6 @@ for (const value of incoming) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
   feed.push(/** @type {Record<string, unknown>} */ (value));
 }
-// The rows reach LiveRows through a real model query over a store in memory, as an app's do; the
-// damaged ones are written into the adapter directly, as a file damaged on disk would hold them.
 /** @type {Map<string, Record<string, unknown>>} */
 const stored = new Map();
 registerStorageAdapter("memory", {
