@@ -29,5 +29,8 @@
   "devDependencies": {
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

@@ -14,6 +14,7 @@ import type { IconEntry } from "@lightstart/light/theme";
 import { dependencyNames, extensionPackages, isProjectApp, packageJsonOf, workerPathIn } from "../node/generate.ts";
 import type { AppSource, GenerationHelpers, HostGeneration, HostPrepared } from "../node/generate.ts";
 import { collectionOf, ownIcons, scanIcons } from "../node/icons.ts";
+import { sourceExtension } from "../node/source.ts";
 import type { ScannedIcons } from "../node/icons.ts";
 import { scanSync } from "../node/sync.ts";
 
@@ -376,7 +377,7 @@ const identifier = (tag: string): string =>
     .join("");
 
 const moduleSource = (order: readonly string[], onDemand: readonly string[], table: TagTable): string => {
-  const lines = ['import { defineTag } from "@lightstart/app/web/tags.ts";'];
+  const lines = [`import { defineTag } from "@lightstart/app/web/tags${sourceExtension()}";`];
   for (const tag of order) {
     const entry = table[tag];
     if (entry !== undefined) lines.push(`import ${identifier(tag)} from "${entry.package}/${entry.module}";`);
@@ -513,7 +514,7 @@ const generation: HostGeneration = {
       models.forEach((file, index) => lines.push(`import model${String(index)} from "${helpers.specifierFor(from, file)}";`));
       if (ownWorker !== null) lines.push(`import worker from "${helpers.specifierFor(from, ownWorker)}";`);
       if (adapterTypes.length > 0) {
-        lines.push('import { registerAdapterType } from "@lightstart/app/stores.ts";');
+        lines.push(`import { registerAdapterType } from "@lightstart/app/stores${sourceExtension()}";`);
         lines.push(...adapterLines);
       }
       lines.push("");
@@ -535,7 +536,7 @@ const generation: HostGeneration = {
     if (!helpers.worker) {
       const expressions: string[] = [];
       if (helpers.info.indexeddb) {
-        featureImports.push('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";');
+        featureImports.push(`import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb${sourceExtension()}";`);
         expressions.push("new IndexedDBAdapterType()");
       }
       featureImports.push(...adapterLines);
@@ -543,22 +544,22 @@ const generation: HostGeneration = {
       if (expressions.length > 0) options.push(`adapters: [${expressions.join(", ")}],`);
     }
     if (helpers.worker) {
-      featureImports.push('import { WorkerStores } from "@lightstart/app/web/worker.ts";');
+      featureImports.push(`import { WorkerStores } from "@lightstart/app/web/worker${sourceExtension()}";`);
       options.push('stores: new WorkerStores(() => new Worker(new URL("./worker.js", import.meta.url), { type: "module" })),');
     } else {
-      featureImports.push('import { LocalStores } from "@lightstart/app/web/local.ts";');
+      featureImports.push(`import { LocalStores } from "@lightstart/app/web/local${sourceExtension()}";`);
       options.push("stores: new LocalStores(),");
     }
     if (helpers.info.transitions) {
-      featureImports.push('import { Transitions } from "@lightstart/app/web/transitions.ts";');
+      featureImports.push(`import { Transitions } from "@lightstart/app/web/transitions${sourceExtension()}";`);
       options.push("transitions: new Transitions(),");
     }
     if (helpers.info.utilities) {
-      featureImports.push('import { Utilities } from "@lightstart/app/web/utilities.ts";');
+      featureImports.push(`import { Utilities } from "@lightstart/app/web/utilities${sourceExtension()}";`);
       options.push("utilities: new Utilities(),");
     }
     if (helpers.info.args) {
-      featureImports.push('import { queryArgs } from "@lightstart/app/web/args.ts";');
+      featureImports.push(`import { queryArgs } from "@lightstart/app/web/args${sourceExtension()}";`);
       options.push("args: queryArgs,");
     }
     const lines = ['import { start } from "@lightstart/app/web";', `import manifest from "./app${helpers.extension}";`];

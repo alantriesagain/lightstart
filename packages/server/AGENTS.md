@@ -11,7 +11,6 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `plugins/` | The built-in plugins; `static.ts` reads the disk (`node:fs`), `mime.ts` and the rest are runtime-neutral |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`, run under node and natively, the outputs equal |
 | `probes/` | What scriptc refused and what each became (`probes/README.md`), and `backpressure.ts` |
-| `scripts/pack.js` | What npm gets: JavaScript with a `.d.ts` per module (`npm run pack`, into `dist/`) |
 
 ## Rules the sources keep
 

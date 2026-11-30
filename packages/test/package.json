@@ -1,7 +1,6 @@
 {
   "name": "@lightstart/test",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "What a member's tests share: the assertions that print what they check, and a headless screen for a light view.",
   "dependencies": {
@@ -12,5 +11,11 @@
   },
   "exports": {
     "./*": "./*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

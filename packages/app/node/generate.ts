@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { appBase } from "../base.ts";
+import { sourceExtension } from "./source.ts";
 
 /**
  * One app the generation reads and the folder it writes: a project's own
@@ -273,7 +274,7 @@ export const routesOf = async (routes: string): Promise<Record<string, unknown> 
 const manifestSource = (source: AppSource, app: string, extension: ".ts" | ".js", models: string[], content: string | null, seeds: string[], controllers: string[], views: string[], routes: string | null, rootFile: string | null, appImports: readonly string[], extensions: readonly string[], profile: string | undefined): string => {
   const from = dirname(source.out);
   const lines: string[] = [];
-  if (extension === ".ts") lines.push('import type { AppManifest } from "@lightstart/app/manifest.ts";');
+  if (extension === ".ts") lines.push(`import type { AppManifest } from "@lightstart/app/manifest${sourceExtension()}";`);
   lines.push(`import app from "${specifierFor(from, app)}";`);
   for (const specifier of appImports) lines.push(`import ${JSON.stringify(specifier)};`);
   extensions.forEach((specifier, index) => lines.push(`import extension${String(index)} from ${JSON.stringify(specifier)};`));
@@ -494,7 +495,7 @@ const writeLocales = (project: string, source: AppSource, locale: string, helper
   };
 
   const lines: string[] = ['import { applyLanguage, configureI18n, onLanguageSet } from "@lightstart/i18n";'];
-  lines.push('import { navigateLocale, onRouteLocale } from "@lightstart/app/run.ts";');
+  lines.push(`import { navigateLocale, onRouteLocale } from "@lightstart/app/run${sourceExtension()}";`);
   if (languages.length > 0 && extension === ".ts") lines.push('import type { TranslationTree } from "@lightstart/i18n";');
   if (languages.length > 0 && extension === ".js") lines.push('/** @import { TranslationTree } from "@lightstart/i18n" */');
   lines.push(...imports);
@@ -576,13 +577,13 @@ const writeContent = async (project: string, source: AppSource, models: string[]
   const require = createRequire(join(project, "package.json"));
   let entry = "";
   try {
-    entry = require.resolve("@lightstart/content/collect.ts");
+    entry = require.resolve(`@lightstart/content/collect${sourceExtension()}`);
   } catch {
-    throw new Error('The project depends on @lightstart/content, and "@lightstart/content/collect.ts" does not resolve');
+    throw new Error(`The project depends on @lightstart/content, and "@lightstart/content/collect${sourceExtension()}" does not resolve`);
   }
   const module = await import(pathToFileURL(entry).href);
   const collect = (module as { collect?: (folder: string, options: { model?: unknown }) => Record<string, unknown>[] }).collect;
-  if (collect === undefined) throw new Error("@lightstart/content/collect.ts exports no collect");
+  if (collect === undefined) throw new Error(`@lightstart/content/collect${sourceExtension()} exports no collect`);
 
   const data: Record<string, unknown> = {};
   for (const folder of folders) {
@@ -607,12 +608,12 @@ const hostGeneration = async (host: string): Promise<HostGeneration> => {
   if (!/^[a-z][a-z0-9-]*$/.test(host)) throw new Error(`The app's host "${host}" is not a host's name (web, tui)`);
   let module: unknown;
   try {
-    module = await import(`../${host}/generate.ts`);
+    module = await import(`../${host}/generate${sourceExtension()}`);
   } catch {
-    throw new Error(`The app's host "${host}" has no generation: @lightstart/app/${host}/generate.ts is not there`);
+    throw new Error(`The app's host "${host}" has no generation: @lightstart/app/${host}/generate${sourceExtension()} is not there`);
   }
   const part = (module as { default?: HostGeneration }).default;
-  if (part === undefined) throw new Error(`@lightstart/app/${host}/generate.ts default-exports no host generation`);
+  if (part === undefined) throw new Error(`@lightstart/app/${host}/generate${sourceExtension()} default-exports no host generation`);
   return part;
 };
 

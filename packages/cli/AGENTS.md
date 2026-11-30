@@ -16,7 +16,6 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `node/` | Discovery: `walkFiles`, the scoped packages, the workspace root, the `light` manifest, `discover`, `NodeFileLoader`, `importFile`. Node-only |
 | `bin/light.js` | The `light` binary: `createCli` with `discover` |
 | `native/light.ts` | The native entry: `createCli` with a static command table, no discovery |
-| `scripts/pack.js` | What npm gets: JavaScript with a `.d.ts` per module (`npm run pack`, into `dist/`) |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`, under node and natively, the outputs equal |
 | `package.json` | `bin`, `exports`, and the `native` entry and binary name |
 

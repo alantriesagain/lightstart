@@ -123,7 +123,7 @@
     "./*": "./*"
   },
   "scripts": {
-    "pack": "node scripts/pack.js",
+    "pack": "node ../../scripts/release/pack.js .",
     "typecheck": "tsc-ts --noEmit",
     "typecheck:native": "tsc-ts -p native/tui",
     "typecheck:desktop": "tsc-ts -p native/desktop",
@@ -280,5 +280,8 @@
     "onlyBuiltDependencies": [
       "scriptc"
     ]
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

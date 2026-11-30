@@ -103,6 +103,10 @@ To get `light` on PATH from a checkout, link its binary:
 ln -s "$PWD/packages/cli/bin/light.js" ~/.local/bin/light
 ```
 
+## Releasing
+
+A package's sources stay TypeScript; npm gets a staged copy, since node strips no types inside `node_modules`. `npm run release:pack` stages every public package into its `dist/` (JavaScript with a `.d.ts` beside each module) and packs it with `pnpm pack`, which turns `workspace:*` into the version; `npm run release:rehearse` installs a fresh `light new web --npm` app from those tarballs and serves, builds, checks, typechecks and tests it. Run the rehearsal before a release. A runtime import of a package's own file picks the running file's extension (`.ts` in a checkout, `.js` installed), never a literal `.ts`. `scripts/release/README.md` is the reference.
+
 ## Packages
 
 A new module is its own scoped package, `@lightstart/<name>` in `packages/<name>/`, as `@lightstart/server`, `@lightstart/sqlite` and `@lightstart/cli` are. Never add a subpath to light for it (`@lightstart/light/<name>`): `@lightstart/light` holds the engine, and what is built on it ships beside it.

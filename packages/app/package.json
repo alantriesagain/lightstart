@@ -1,7 +1,6 @@
 {
   "name": "@lightstart/app",
   "version": "0.1.0",
-  "private": true,
   "description": "A project's folders as an app: defineApp, the generated .light manifest, and the web host that opens the store, names the controllers, applies the theme, builds the router and mounts the root view.",
   "type": "module",
   "license": "MIT",
@@ -48,5 +47,11 @@
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

@@ -16,7 +16,6 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `types.ts` | `TranslationTree`, `TranslationValue`, `LocaleLoader`, `I18nWarning` and the rest |
 | `check/rules/` | `locale-imports-nothing`, which light loads from a dependency's `check/rules/` |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts` through `test/check.ts`, run under node and natively, the outputs equal |
-| `scripts/pack.js` | What npm gets: JavaScript with a `.d.ts` per module, and the check rule as written (`npm run pack`, into `dist/`) |
 
 ## Rules the sources keep
 

@@ -23,7 +23,7 @@
     "access": "public"
   },
   "scripts": {
-    "pack": "node scripts/pack.js"
+    "pack": "node ../../scripts/release/pack.js ."
   },
   "exports": {
     ".": "./index.ts",
@@ -42,5 +42,8 @@
   },
   "native": {
     "tooling": true
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

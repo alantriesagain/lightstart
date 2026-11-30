@@ -47,5 +47,8 @@
     "adapters": {
       "content": "./store.ts#ContentAdapterType"
     }
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }
