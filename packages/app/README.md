@@ -190,7 +190,7 @@ Light installs default rules for the `morph` group: the snapshots are not scaled
 
 A route with parameters may list their values with `params: () => Array<Record<string, string>>` (or a promise of one), as the site's `/components/:category` does. `pathsOf` (`@lightstart/app/node/paths.ts`) answers every concrete path of a routes table, sorted and unique: a path without parameters is itself, and a path with them is filled from the entries `params` answers, each value URL-encoded, an entry missing a parameter skipped. A wildcard path, a route marked `spa: true` and a redirect are left out, and nested `routes` join their parent's path. The build's sitemap and prerendering read it.
 
-A route's `title` and `description` may be a string or a function of the matched parameters: `"/p/:slug": { view: "app-project", title: ({ slug }) => slug, description: ({ slug }) => \`About ${slug}\` }`. The function is read on every navigation, so a page titled by its data says so; in a localized app it runs after the route's language is set, so a title written with `t()` is in that language.
+A route's `title`, `description` and `image` may be a string or a function of the matched parameters: `"/p/:slug": { view: "app-project", title: ({ slug }) => slug, description: ({ slug }) => \`About ${slug}\`, image: ({ slug }) => \`/covers/${slug}.png\` }`. The image is the page's link-preview picture (`og:image`, and the large `twitter:card`), a path from the site's root or a full address. The function is read on every navigation, so a page titled by its data says so; in a localized app it runs after the route's language is set, so a title written with `t()` is in that language.
 
 ### The page head
 
