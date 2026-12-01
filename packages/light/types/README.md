@@ -2,6 +2,8 @@
 
 `T`: the descriptors a component's `props`, a controller's state and a model's fields are declared with. A descriptor carries its type, whether it reads an attribute, its default, whether a model persists it, and a `validate` method; the shorthand a `props` block allows (`count: 0`, `items: []`) reads a descriptor off the default. `parse` coerces what an attribute, an input or a stored row holds into the declared type.
 
+An attribute with no value on a string prop (`<lc-search query="">`) parses to the empty string, not `null`. The attribute text `"null"` and `"undefined"` still parse to `null` and `undefined`: they are how a caller spells an absent value for a string, and a test has pinned that since the first release.
+
 ## Exports
 
 - `T` (default): the factories below

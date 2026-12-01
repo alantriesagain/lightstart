@@ -749,7 +749,7 @@ class View extends BaseElement {
       const key = this.$ctor._attrs[attr.name];
       if (!key) continue;
       const prop = this.$ctor.properties[key];
-      if (prop && prop.$type !== "boolean" && attr.value === "") {
+      if (prop && prop.$type !== "boolean" && prop.$type !== "string" && attr.value === "") {
         this.removeAttribute(attr.name);
         continue;
       }

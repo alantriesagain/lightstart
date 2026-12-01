@@ -50,6 +50,7 @@ export const parsers = {
   boolean: (value, prop) =>
     ((prop?.attribute ?? true) && value === "") || ["true", 1, "1", true].includes(/** @type {string | number | boolean} */ (value)),
   string: (value) => {
+    if (value === "") return "";
     const key = String(value);
     return key in specialCases ? specialCases[key] : key;
   },
