@@ -4,6 +4,8 @@
 
 An attribute with no value on a string prop (`<lc-search query="">`) parses to the empty string, not `null`. The attribute text `"null"` and `"undefined"` still parse to `null` and `undefined`: they are how a caller spells an absent value for a string, and a test has pinned that since the first release.
 
+On a view, an attribute with no value on any other type but a boolean (`<x count="">`) means the prop is not set: it takes its default, whether the attribute was written in the markup or emptied later. A boolean's empty attribute is `true`, as in HTML.
+
 ## Exports
 
 - `T` (default): the factories below

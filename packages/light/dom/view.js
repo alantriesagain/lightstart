@@ -173,6 +173,14 @@ const installProps = (component, base, declared, tag, plugins, definition) => {
   );
 };
 
+/**
+ * Whether an empty attribute leaves `prop` at its default: every type but a
+ * string, whose empty attribute is "", and a boolean, whose empty attribute is true.
+ * @param {TypeDefinition | undefined} prop
+ * @returns {prop is TypeDefinition}
+ */
+const emptyMeansUnset = (prop) => prop !== undefined && prop.$type !== "string" && prop.$type !== "boolean";
+
 const SLOT_OBSERVE = { childList: true, attributes: true, attributeFilter: ["slot", "name"] };
 /** @type {WeakSet<View>} */
 const projectingHosts = new WeakSet();
@@ -749,8 +757,12 @@ class View extends BaseElement {
       const key = this.$ctor._attrs[attr.name];
       if (!key) continue;
       const prop = this.$ctor.properties[key];
-      if (prop && prop.$type !== "boolean" && prop.$type !== "string" && attr.value === "") {
+      if (attr.value === "" && emptyMeansUnset(prop)) {
+        const ignoring = this.$ignoreAttributeChange;
+        this.$ignoreAttributeChange = true;
         this.removeAttribute(attr.name);
+        this.$ignoreAttributeChange = ignoring;
+        this.$state.set(key, cloneDefault(prop));
         continue;
       }
       this.$state.set(key, prop ? parse(attr.value, { ...prop, attribute: true }) : attr.value);
@@ -970,7 +982,7 @@ class View extends BaseElement {
     if (this.$ignoreAttributeChange) return;
     this.$attrOriginated = true;
     const prop = this.$ctor.properties[key];
-    this.$state.set(key, parse(value, prop));
+    this.$state.set(key, value === "" && emptyMeansUnset(prop) ? cloneDefault(prop) : parse(value, prop));
     this.$attrOriginated = false;
     if (prop?.attribute && attrName === key.toLowerCase() && kebabOf(key) !== attrName)
       this.$updateAttribute({ key, value: this.$state.get(key), skipPropUpdate: true, type: prop.$type });
