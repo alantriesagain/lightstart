@@ -60,10 +60,19 @@ export default defineComponent({
     /** @type {HTMLElement | null} */ (this.querySelector(".select-dropdown"))?.scrollIntoView?.({ block: "nearest" });
   },
 
-  onClickOutside() {
-    if (!this.open) return;
+  _openList() {
+    this.open = true;
+    this.search = "";
+  },
+
+  _closeList() {
     this.open = false;
     this.search = "";
+    this.highlightIndex = -1;
+  },
+
+  onClickOutside() {
+    if (this.open) this._closeList();
   },
 
   /** @returns {string} */
@@ -145,14 +154,11 @@ export default defineComponent({
     this.search = /** @type {HTMLInputElement} */ (e.target).value;
     this.highlightIndex = 0;
     if (!this.open) this.open = true;
-    if (!this.search && !this.value)
-      this.open = false;
-
+    if (!this.search && !this.value) this._closeList();
   },
 
   _onSearchFocus() {
-    this.open = true;
-    this.search = "";
+    this._openList();
   },
 
   /** @param {KeyboardEvent} e */
@@ -165,19 +171,21 @@ export default defineComponent({
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      if (!this.open) {
+        this._openList();
+        return;
+      }
       const moved = nextIndex(e.key, this.highlightIndex, filtered.length);
       if (moved !== null) this.highlightIndex = moved;
     } else if (
       e.key === "Enter" &&
+      this.open &&
       this.highlightIndex >= 0 &&
       filtered[this.highlightIndex]
     ) {
       e.preventDefault();
       this._selectOption(filtered[this.highlightIndex]);
-    } else if (e.key === "Escape") {
-      this.open = false;
-      this.search = "";
-    }
+    } else if (e.key === "Escape") this._closeList();
   },
 
   /** @param {SelectOption} option */
@@ -187,13 +195,10 @@ export default defineComponent({
       const selected = this.selected;
       if (!selected.includes(value) && this._full()) return;
       this._commit(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
-      this.search = "";
-      this.highlightIndex = 0;
-      this.open = false;
+      this._closeList();
       return;
     }
-    this.open = false;
-    this.search = "";
+    this._closeList();
     this._commit(/** @type {string} */ (this._getValue(option)));
   },
 
@@ -223,12 +228,9 @@ export default defineComponent({
   _toggleDropdown(e) {
     e.preventDefault();
     e.stopPropagation();
-    if (this.open) {
-      this.open = false;
-      this.search = "";
-    } else {
-      this.open = true;
-      this.search = "";
+    if (this.open) this._closeList();
+    else {
+      this._openList();
       const input = /** @type {HTMLElement | null} */ (this.querySelector(".select-search-input"));
       if (input) input.focus();
     }
@@ -369,7 +371,7 @@ export default defineComponent({
             @change=${this._onChange.bind(this)}
           >
             ${
-              placeholder && !this.multiple && !value
+              placeholder && !this.multiple && !value && !options.some((option) => String(this._getValue(option)) === "")
                 ? html`<option value="" disabled selected hidden>
                   ${placeholder}
                 </option>`

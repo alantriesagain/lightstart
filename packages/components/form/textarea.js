@@ -1,4 +1,4 @@
-import { html } from "@lightstart/light/html";
+import { html, nothing } from "@lightstart/light/html";
 import { defineComponent } from "@lightstart/light";
 import { withFormControl } from "@lightstart/components/mixins/form-control.js";
 import T from "@lightstart/light/types";
@@ -43,6 +43,10 @@ export default defineComponent({
         .value=${this.value ?? ""}
         placeholder=${this.placeholder}
         rows=${this.rows}
+        maxlength=${this.maxlength ?? nothing}
+        minlength=${this.minlength ?? nothing}
+        autocomplete=${this.autocomplete || nothing}
+        autocapitalize=${this.autocapitalize || nothing}
         ?disabled=${this.disabled}
         ?readonly=${this.readonly}
         ?required=${this.required}

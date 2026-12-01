@@ -43,6 +43,8 @@ export default defineComponent({
         class="input"
         type=${this.type}
         inputmode=${this.inputmode || nothing}
+        autocomplete=${this.autocomplete || nothing}
+        autocapitalize=${this.autocapitalize || nothing}
         .value=${this.value ?? ""}
         placeholder=${this.placeholder}
         min=${this.min ?? nothing}

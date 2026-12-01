@@ -70,3 +70,67 @@ describe("@lightstart/light - lc-input", () => {
     assert.equal(field(el).value, "Again");
   });
 });
+
+describe("@lightstart/light - lc-input full width", () => {
+  before(() => {
+    if (!customElements.get("lc-input")) View.define("lc-input", inputDef);
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.href = new URL("./input.css", import.meta.url).href;
+    document.head.append(sheet);
+    return new Promise((resolve) => { sheet.onload = () => resolve(undefined); sheet.onerror = () => resolve(undefined); });
+  });
+
+  /** @param {number} width @param {(el: HTMLElement & { fullWidth: boolean }) => void} [setup] */
+  const mountIn = async (width, setup) => {
+    const el = /** @type {HTMLElement & { fullWidth: boolean, $requestUpdate: () => Promise<unknown> }} */ (document.createElement("lc-input"));
+    setup?.(el);
+    const host = document.createElement("div");
+    host.style.width = `${width}px`;
+    host.append(el);
+    document.body.append(host);
+    await tick();
+    await el.$requestUpdate();
+    return { el, host };
+  };
+
+  it("fills its container when fullWidth is set", async () => {
+    const { el, host } = await mountIn(600, (e) => { e.fullWidth = true; });
+    assert.ok(el.hasAttribute("full-width"), "the prop reflects as full-width");
+    assert.equal(getComputedStyle(el).display, "block");
+    assert.ok(Math.abs(el.getBoundingClientRect().width - 600) <= 1, `measured ${el.getBoundingClientRect().width}`);
+    host.remove();
+  });
+
+  it("fills its container from the full-width attribute", async () => {
+    const { el, host } = await mountIn(600, (e) => e.setAttribute("full-width", ""));
+    assert.equal(el.fullWidth, true);
+    assert.ok(Math.abs(el.getBoundingClientRect().width - 600) <= 1, `measured ${el.getBoundingClientRect().width}`);
+    host.remove();
+  });
+
+  it("keeps its own width without it", async () => {
+    const { el, host } = await mountIn(600);
+    assert.equal(getComputedStyle(el).display, "inline-block");
+    assert.ok(el.getBoundingClientRect().width < 600, `measured ${el.getBoundingClientRect().width}`);
+    host.remove();
+  });
+});
+
+describe("@lightstart/light - lc-input autofill attributes", () => {
+  before(() => {
+    if (!customElements.get("lc-input")) View.define("lc-input", inputDef);
+  });
+
+  it("hands autocomplete and autocapitalize to its field, where the browser reads them", async () => {
+    const el = await mount({ type: "password", autocomplete: "new-password", autocapitalize: "characters" });
+    assert.equal(field(el).getAttribute("autocomplete"), "new-password");
+    assert.equal(field(el).getAttribute("autocapitalize"), "characters");
+  });
+
+  it("leaves both off its field when neither is set", async () => {
+    const el = await mount({ label: "Username" });
+    assert.equal(field(el).hasAttribute("autocomplete"), false);
+    assert.equal(field(el).hasAttribute("autocapitalize"), false);
+  });
+});
