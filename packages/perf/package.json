@@ -1,0 +1,51 @@
+{
+  "name": "@lightstart/perf",
+  "version": "0.1.0",
+  "description": "Measure a web app in headless Chromium over the DevTools protocol and compare two measurements of the same scripted runs.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/perf"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "performance",
+    "chromium",
+    "devtools",
+    "benchmark",
+    "light"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.ts",
+    "types.ts",
+    "stats.ts",
+    "measure.ts",
+    "compare.ts",
+    "cli.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./measure": "./measure.ts",
+    "./compare": "./compare.ts",
+    "./stats": "./stats.ts",
+    "./cli": "./cli.ts",
+    "./*": "./*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

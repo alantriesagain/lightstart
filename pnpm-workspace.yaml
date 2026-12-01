@@ -3,6 +3,7 @@ packages:
   - 'packages/components'
   - 'packages/native'
   - 'packages/lib'
+  - 'packages/perf'
   - 'packages/plugins'
   - 'packages/workspace'
   - 'packages/kernel'
