@@ -7,6 +7,25 @@ import { lcText } from "../utils/text.js";
 
 const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i;
 
+/**
+ * Whether a file passes an `accept` list as the picker reads one: `.ext` by the
+ * end of its name, `type/*` by its MIME major type, anything else as its exact
+ * MIME type. A picker's "All files" lets anything through, and a drop never asks.
+ * @param {File} file
+ * @param {string | null} accept
+ */
+const accepts = (file, accept) => {
+  const tokens = (accept ?? "").split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return tokens.some((token) => {
+    if (token.startsWith(".")) return name.endsWith(token);
+    const [major, minor] = token.split("/");
+    return minor === "*" ? type.startsWith(`${major}/`) : type === token;
+  });
+};
+
 export default defineComponent({
   tag: "lc-file-upload",
   props: {
@@ -93,6 +112,7 @@ export default defineComponent({
 
   /** @param {Event} e */
   handleFileSelect(e) {
+    e.stopPropagation();
     const files = Array.from(/** @type {HTMLInputElement} */ (e.target).files || []);
     this._processFiles(files);
   },
@@ -128,6 +148,13 @@ export default defineComponent({
 
     if (!this.multiple && files.length > 1) {
       this.error = "Only one file is allowed";
+      this.$emit("error", { error: this.error });
+      return;
+    }
+
+    const refused = files.find((file) => !accepts(file, this.accept));
+    if (refused) {
+      this.error = `File ${refused.name} is not an accepted type`;
       this.$emit("error", { error: this.error });
       return;
     }

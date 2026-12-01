@@ -28,29 +28,75 @@ export default defineComponent({
     text: "",
     label: "",
     copiedLabel: "",
+    failedLabel: "",
     iconOnly: T.boolean(),
     size: T.string({ defaultValue: "sm", enum: ["xs", "sm", "md"] }),
     timeout: 1400,
     copied: T.boolean(),
+    failed: T.boolean(),
     _timer: T.number({ defaultValue: 0, reactive: false }),
   },
   events: {
     copy: T.object(),
+    error: T.object(),
   },
   async _copy() {
-    await navigator.clipboard.writeText(this.text);
+    clearTimeout(this._timer);
+    this.copied = false;
+    this.failed = false;
+    const written = await this._write();
+    if (!written) {
+      this.failed = true;
+      this.$emit("error", { text: this.text });
+      this._timer = window.setTimeout(() => {
+        this.failed = false;
+      }, this.timeout);
+      return;
+    }
     this.copied = true;
     this.$emit("copy", { text: this.text });
-    clearTimeout(this._timer);
     this._timer = window.setTimeout(() => {
       this.copied = false;
     }, this.timeout);
+  },
+  async _write() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(this.text);
+        return true;
+      }
+    } catch {
+      return this._legacyCopy();
+    }
+    return this._legacyCopy();
+  },
+  _legacyCopy() {
+    const field = document.createElement("textarea");
+    field.value = this.text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.top = "-1000px";
+    field.style.opacity = "0";
+    document.body.append(field);
+    field.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    field.remove();
+    return copied;
   },
   disconnected() {
     clearTimeout(this._timer);
   },
   render() {
-    const label = this.copied ? this.copiedLabel || lcText(TAG, "copied") : this.label || lcText(TAG, "copy");
+    const label = this.failed
+      ? this.failedLabel || lcText(TAG, "failed")
+      : this.copied
+        ? this.copiedLabel || lcText(TAG, "copied")
+        : this.label || lcText(TAG, "copy");
     return html`
       <lc-button
         class="clipboard-button"
