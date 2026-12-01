@@ -13,6 +13,8 @@ export const withFormControl = defineMixin({
     id: T.string(),
     value: /** @type {Prop<Renderable>} */ (T.any("")),
     placeholder: "",
+    autocomplete: T.string(),
+    autocapitalize: T.string(),
     disabled: false,
     readonly: false,
     required: false,
