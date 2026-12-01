@@ -89,6 +89,26 @@ describe("@lightstart/light - lc-search", () => {
     assert.ok(el.querySelector("input"), "the field is there");
   });
 
+  it("takes an empty query attribute as the empty string, not null", async () => {
+    const errors = [];
+    const onError = (/** @type {ErrorEvent} */ e) => errors.push(e.message);
+    window.addEventListener("error", onError);
+    try {
+      const el = await mount();
+      el.setAttribute("query", "");
+      await el.$requestUpdate();
+
+      assert.equal(el.query, "", "an attribute set without a value is the empty string");
+      assert.ok(el.querySelector("input"), "and the field still draws");
+
+      await type(el, "arpo");
+      assert.equal(el.querySelectorAll(".search-result").length, 1, "typing still searches");
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    assert.deepEqual(errors, []);
+  });
+
   it("joins the field to whatever the host puts beside it", async () => {
     const el = await mount({ leading: () => "meetup.rio" });
     const join = el.querySelector("lc-join");
@@ -316,6 +336,20 @@ describe("@lightstart/light - lc-search", () => {
     assert.ok(panel.width >= 360, `a narrow field can still show a readable row: ${Math.round(panel.width)}px`);
     assert.equal(Math.round(panel.left), Math.round(el.getBoundingClientRect().left),
       "and it still hangs from the field's leading edge");
+  });
+
+  it("leaves the active row to the keyboard until the pointer moves over it", async () => {
+    const el = await mount();
+    await type(el, "arpo");
+    const row = /** @type {HTMLElement} */ (el.querySelector(".search-result"));
+
+    row.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+    await el.$requestUpdate();
+    assert.equal(el.active, -1, "a pointer merely resting over a row does not choose it");
+
+    row.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    await el.$requestUpdate();
+    assert.equal(el.active, 0, "moving over the row highlights it");
   });
 
   it("moves the magnifier to the other end on request", async () => {

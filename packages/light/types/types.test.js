@@ -72,7 +72,9 @@ describe("light/types: parse", () => {
     assert.equal(parse("", T.boolean()), true);
     assert.equal(parse("false", T.boolean()), false);
     assert.equal(parse("4", T.number()), 4);
+    assert.equal(parse("", T.string()), "");
     assert.equal(parse("null", T.string()), null);
+    assert.equal(parse("undefined", T.string()), undefined);
     assert.deepEqual(parse("[1,2]", T.array()), [1, 2]);
     assert.deepEqual(parse("nope", T.array()), []);
     assert.deepEqual(parse('{"a":1}', T.object({ props: { b: T.number(2) } })), { a: 1, b: 2 });

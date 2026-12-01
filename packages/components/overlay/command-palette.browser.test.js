@@ -178,6 +178,22 @@ describe("lc-command-palette anchored", () => {
     assert.equal(document.activeElement, anchor);
   });
 
+  it("closes on Escape once there is a query but no active row", async () => {
+    await open();
+    const search = palette.querySelector("lc-search");
+    const input = /** @type {HTMLInputElement} */ (search.querySelector("input"));
+    input.value = "sw";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await rendered(search);
+    await settle();
+    assert.equal(palette.open, true, "typing keeps the palette open");
+
+    key({ key: "Escape" });
+    await rendered(palette);
+    await settle();
+    assert.equal(palette.open, false, "the search leaves an Escape it cannot use to the palette");
+  });
+
   it("closes on a pointer down outside the panel and the anchor", async () => {
     await open();
     await new Promise((resolve) => setTimeout(resolve, 10));

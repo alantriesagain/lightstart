@@ -74,6 +74,27 @@ describe("light - View.createClass()", () => {
     });
   });
 
+  describe("empty attributes in markup", () => {
+    it("takes an empty string attribute as the empty string", async () => {
+      const tag = getUniqueTag("empty-attr");
+      View.define(tag, {
+        props: {
+          label: T.string({ defaultValue: "fallback" }),
+        },
+        render() {
+          return null;
+        },
+      });
+      const host = document.createElement("div");
+      host.innerHTML = `<${tag} label=""></${tag}>`;
+      document.body.append(host);
+      const el = /** @type {HTMLElement & { label: string }} */ (host.firstElementChild);
+      await Promise.resolve();
+      assert.equal(el.label, "");
+      host.remove();
+    });
+  });
+
   describe("property inheritance", () => {
     it("should inherit properties from base class", () => {
       const baseTag = getUniqueTag("base-inherit");
