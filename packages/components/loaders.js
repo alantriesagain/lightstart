@@ -70,6 +70,7 @@ export default {
   "lc-list": { module: () => import("./display/list.js"), demo: () => import("./display/list.demo.js") },
   "lc-list-item": { module: () => import("./display/list-item.js"), demo: () => import("./display/list-item.demo.js") },
   "lc-list-row": { module: () => import("./display/list-row.js"), demo: () => import("./display/list-row.demo.js") },
+  "lc-live-tile": { module: () => import("./display/live-tile.js"), demo: () => import("./display/live-tile.demo.js") },
   "lc-markdown": { module: () => import("./display/markdown.js"), demo: () => import("./display/markdown.demo.js") },
   "lc-media-card": { module: () => import("./display/media-card.js"), demo: () => import("./display/media-card.demo.js") },
   "lc-menu": { module: () => import("./navigation/menu.js"), demo: () => import("./navigation/menu.demo.js") },
