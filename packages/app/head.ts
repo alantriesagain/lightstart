@@ -62,12 +62,12 @@ const textOf = (value: unknown, params: Record<string, string>): string => {
 
 /** Reset the head from the route a navigation matched; a view may patch it during its render. */
 export const setRouteHead = (app: App, route: unknown, params: Record<string, string>, path: string): void => {
-  const config = typeof route === "object" && route !== null ? (route as { title?: unknown; description?: unknown; locale?: unknown }) : {};
+  const config = typeof route === "object" && route !== null ? (route as { title?: unknown; description?: unknown; image?: unknown; locale?: unknown }) : {};
   const pagePath = path === "" ? "/" : path;
   currentHead.value = {
     title: textOf(config.title, params),
     description: textOf(config.description, params),
-    image: "",
+    image: textOf(config.image, params),
     path: pagePath,
     appTitle: app.title ?? app.name,
     namedTitle: app.title !== undefined,

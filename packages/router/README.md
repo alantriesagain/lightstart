@@ -40,7 +40,7 @@ router.go("post", { slug: "hello-world" });
 
 A route value may also be a bare function. The router keeps it as `{ component: fn }` and never calls it; rendering belongs to the app.
 
-A route's `title` and `description` may be a string or a function of the matched params, read at navigation: `"/p/:slug": { title: ({ slug }) => slug, description: ({ slug }) => \`About ${slug}\` }`. The router answers the page title through the adapter and `onTitleChange`; the description stays on the route config for the app to read.
+A route's `title`, `description` and `image` may be a string or a function of the matched params, read at navigation: `"/p/:slug": { title: ({ slug }) => slug, description: ({ slug }) => \`About ${slug}\`, image: ({ slug }) => \`/covers/${slug}.png\` }`. The router answers the page title through the adapter and `onTitleChange`; the description and the image stay on the route config for the app to read.
 
 ## Route syntax and precedence
 

@@ -1,7 +1,7 @@
 // node-only
 /**
  * @file A prerendered page carries its own title, description, canonical link
- * and link-preview tags. A route's title and description may be functions of
+ * and link-preview tags. A route's title, description and image may be functions of
  * its params, a view may patch the head with `pageHead`, and `defineApp({ title })`
  * makes the app's display title the suffix.
  */
@@ -41,7 +41,7 @@ const main = async (): Promise<void> => {
   try {
     writeFileSync(
       join(project, "src", "routes.js"),
-      'export default {\n  "/": { name: "home", title: "Home", view: "app-home" },\n  "/about": { name: "about", title: "About", description: "About the fixture", view: "app-about" },\n  "/p/:slug": { name: "project", title: ({ slug }) => `Route ${slug}`, description: ({ slug }) => `About ${slug}`, view: "app-project", params: () => [{ slug: "alpha" }, { slug: "beta" }] },\n};\n',
+      'export default {\n  "/": { name: "home", title: "Home", view: "app-home" },\n  "/about": { name: "about", title: "About", description: "About the fixture", view: "app-about" },\n  "/cover": { name: "cover", title: "Cover", image: "/images/cover.png", view: "app-about" },\n  "/c/:slug": { name: "card", title: ({ slug }) => slug, image: ({ slug }) => `/cards/${slug}.png`, view: "app-about", params: () => [{ slug: "gamma" }] },\n  "/p/:slug": { name: "project", title: ({ slug }) => `Route ${slug}`, description: ({ slug }) => `About ${slug}`, view: "app-project", params: () => [{ slug: "alpha" }, { slug: "beta" }] },\n};\n',
     );
     const dir = await buildOf(project);
 
@@ -57,6 +57,14 @@ const main = async (): Promise<void> => {
     ok("og:type is a website", about.includes('property="og:type" content="website"'));
     ok("twitter:card is a summary without an image", about.includes('name="twitter:card" content="summary"'));
     ok("the about page has no og:image", !about.includes('property="og:image"'));
+
+    const cover = readFileSync(join(dir, "cover", "index.html"), "utf8");
+    ok("a route's image is the page's og:image, made absolute", cover.includes('property="og:image" content="https://fixture.example/images/cover.png"'));
+    ok("a route's image makes the twitter card large", cover.includes('name="twitter:card" content="summary_large_image"'));
+    eq("the cover page counts one og:image", String(count(cover, 'property="og:image"')), "1");
+
+    const card = readFileSync(join(dir, "c", "gamma", "index.html"), "utf8");
+    ok("a route's image function reads its params", card.includes('property="og:image" content="https://fixture.example/cards/gamma.png"'));
 
     for (const slug of ["alpha", "beta"]) {
       const page = readFileSync(join(dir, "p", slug, "index.html"), "utf8");
