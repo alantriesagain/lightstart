@@ -1,0 +1,12 @@
+:where(.lc-tile-grid, lc-tile-grid) {
+  display: block;
+
+  & [part~=lc-tile-grid-container] {
+    display: grid;
+    align-content: start;
+  }
+
+  & [part~=lc-tile-grid-container] > slot > [data-grid-out] {
+    display: none;
+  }
+}
