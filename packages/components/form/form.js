@@ -1,6 +1,6 @@
 import { html } from "@lightstart/light/html";
 import T from "@lightstart/light/types";
-import { getFormFieldRenderer, renderFormControl, drawsOwnLabel, controlTagsOf } from "./field-renderers.js";
+import { getFormFieldRenderer, renderFormControl, drawsOwnLabel, controlTagsOf, pathKey } from "./field-renderers.js";
 import { setPath } from "./path.js";
 import { defineComponent } from "@lightstart/light";
 import { lcText } from "../utils/text.js";
@@ -82,6 +82,7 @@ export default defineComponent({
   events: {
     "field-change": T.object({ name: T.string(), value: T.any(), values: T.object() }),
     "form-invalid": T.object({ errors: T.object() }),
+    "form-submit": T.object(),
   },
 
   connected() {
@@ -547,20 +548,21 @@ export default defineComponent({
 
   render() {
     const formData = this.deserialize(this.data || {});
+    const errors = Object.fromEntries(Object.entries(this.errors).map(([path, message]) => [pathKey(path), String(message)]));
 
     return html`
       <form @submit=${this._handleSubmit}>
         ${this._pendingControls ? "" : this.visibleFields().map((original) => {
           const value = formData[original.name];
-          const field = this._withOptions(original, value);
-          const error = this.errors[field.name];
+          const field = { ...this._withOptions(original, value), errors };
+          const error = errors[pathKey(field.name)];
           const hint = field.help || field.description;
           return html`
             <div class="form-field ${field.class || ""} ${error ? "has-error" : ""}">
               ${field.label && !drawsOwnLabel(field) ? html`<lc-label text=${field.label} ?required=${field.required}></lc-label>` : ""}
               ${this.renderField(field, value)}
               ${hint ? html`<small class="form-hint">${hint}</small>` : ""}
-              ${error ? html`<span class="form-error">${error}</span>` : ""}
+              ${error ? html`<span class="form-error" role="alert">${error}</span>` : ""}
             </div>
           `;
         })}

@@ -24,13 +24,13 @@ lc-form form {
       lc-input,
       lc-select,
       lc-textarea {
-        --lc-input-border-color: var(--lc-form-error-color, #ef4444);
+        --lc-input-border-color: var(--lc-form-error-color, var(--color-danger, #ef4444));
       }
     }
   }
 
   .form-error {
-    color: var(--lc-form-error-color, #ef4444);
+    color: var(--lc-form-error-color, var(--color-danger, #ef4444));
     font-size: 0.75rem;
     margin-top: 0.25rem;
   }

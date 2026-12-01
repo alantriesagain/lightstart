@@ -1058,3 +1058,132 @@ describe("lc-form: options that have to be fetched", () => {
     ], "and the loaded label replaces the placeholder once it lands");
   });
 });
+
+describe("lc-form: the gaps ordinary use finds", () => {
+  /** @type {HTMLElement[]} */
+  const mounted = [];
+  after(() => {
+    for (const el of mounted) el.remove();
+  });
+  const mount = async (props) => {
+    const el = /** @type {any} */ (document.createElement("lc-form"));
+    Object.assign(el, props);
+    document.body.appendChild(el);
+    mounted.push(el);
+    await frame();
+    await tick();
+    return el;
+  };
+
+  it("declares form-submit among its events, with the two it already declared", () => {
+    assert.deepEqual(Object.keys(formDef.events ?? {}).sort(), ["field-change", "form-invalid", "form-submit"]);
+  });
+
+  it("a refused field's border takes the theme's danger colour, as the same field does outside a form", async () => {
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.href = new URL("./form.css", import.meta.url).href;
+    const loaded = new Promise((resolve) => { sheet.onload = resolve; sheet.onerror = resolve; });
+    document.head.append(sheet);
+    await loaded;
+    document.documentElement.style.setProperty("--color-danger", "rgb(138, 25, 21)");
+    const el = await mount({ fields: [{ name: "title", label: "Title", type: "text" }] });
+    el.setErrors({ title: "Pick one." });
+    await frame();
+    await tick();
+    const control = /** @type {HTMLElement} */ (el.querySelector('lc-input[name="title"]'));
+    assert.equal(getComputedStyle(control).getPropertyValue("--lc-input-border-color").trim(), "rgb(138, 25, 21)");
+    assert.equal(getComputedStyle(/** @type {HTMLElement} */ (el.querySelector(".form-error"))).color, "rgb(138, 25, 21)");
+    document.documentElement.style.removeProperty("--color-danger");
+    sheet.remove();
+  });
+
+  it("an array field with an empty emptyLabel draws no empty line, and with none draws the default words", async () => {
+    const el = await mount({
+      fields: [
+        { name: "quiet", label: "Quiet", type: "array", itemField: { name: "item", type: "text" }, emptyLabel: "" },
+        { name: "plain", label: "Plain", type: "array", itemField: { name: "item", type: "text" } },
+        { name: "named", label: "Named", type: "array", itemField: { name: "item", type: "text" }, emptyLabel: "No rows" },
+      ],
+    });
+    const lists = [...el.querySelectorAll(".lc-form-list")];
+    assert.equal(lists.length, 3);
+    assert.equal(lists[0].querySelector(".lc-form-list-empty"), null);
+    assert.ok(lists[1].querySelector(".lc-form-list-empty")?.textContent?.trim());
+    assert.equal(lists[2].querySelector(".lc-form-list-empty")?.textContent?.trim(), "No rows");
+  });
+
+  it("hands a text field's inputmode, autocomplete and autocapitalize to its control", async () => {
+    const el = await mount({
+      fields: [
+        { name: "amount", label: "Amount", type: "text", inputmode: "decimal" },
+        { name: "code", label: "Code", type: "text", autocomplete: "one-time-code", autocapitalize: "characters" },
+      ],
+    });
+    const amount = /** @type {HTMLElement} */ (el.querySelector('lc-input[name="amount"]'));
+    const code = /** @type {HTMLElement} */ (el.querySelector('lc-input[name="code"]'));
+    assert.equal(/** @type {HTMLInputElement} */ (amount.querySelector("input")).getAttribute("inputmode"), "decimal");
+    assert.equal(amount.hasAttribute("autocomplete"), false);
+    assert.equal(code.getAttribute("autocomplete"), "one-time-code");
+    assert.equal(code.getAttribute("autocapitalize"), "characters");
+  });
+
+  /** @param {Element} el @param {string} name */
+  const messageOf = (el, name) => {
+    const control = /** @type {Element} */ (el.querySelector(`[name="${name}"]`));
+    const own = control.querySelector(".input-error");
+    const beside = control.nextElementSibling?.matches(".form-error") ? control.nextElementSibling : null;
+    return (own ?? beside)?.textContent?.trim() ?? null;
+  };
+  const PARTS = {
+    name: "parts",
+    label: "Parts",
+    type: "array",
+    itemFields: [
+      { name: "count", label: "Count", type: "number" },
+      { name: "kind", label: "Kind", type: "select", options: ["a", "b"] },
+    ],
+  };
+
+  it("draws an error addressed to a row's control at that control, whichever way the index is spelled", async () => {
+    const el = await mount({ fields: [PARTS], data: { parts: [{ count: 1, kind: "a" }, { count: 2, kind: "b" }] } });
+    el.setErrors({ "parts.0.count": "Too many.", "parts[1].kind": "Pick another." });
+    await frame();
+    await tick();
+    assert.equal(messageOf(el, "parts[0].count"), "Too many.");
+    assert.equal(messageOf(el, "parts[1].kind"), "Pick another.");
+    assert.equal(messageOf(el, "parts[1].count"), null);
+    assert.equal(messageOf(el, "parts[0].kind"), null);
+    assert.equal(el.querySelectorAll("[role=alert]").length, 2, "each message is drawn once");
+  });
+
+  it("draws an error addressed to a group's field at that field, at any depth", async () => {
+    const el = await mount({
+      fields: [{
+        name: "place",
+        label: "Place",
+        type: "object",
+        fields: [
+          { name: "city", label: "City", type: "text" },
+          { name: "links", label: "Links", type: "array", itemFields: [{ name: "url", label: "URL", type: "url" }] },
+        ],
+      }],
+      data: { place: { city: "", links: [{ url: "x" }] } },
+    });
+    el.setErrors({ "place.city": "Name a city.", "place.links[0].url": "Not an address." });
+    await frame();
+    await tick();
+    assert.equal(messageOf(el, "place.city"), "Name a city.");
+    assert.equal(messageOf(el, "place.links[0].url"), "Not an address.");
+  });
+
+  it("still draws an error addressed to the list itself once, under the list", async () => {
+    const el = await mount({ fields: [PARTS, { name: "title", label: "Title", type: "text" }], data: { parts: [{ count: 1, kind: "a" }] } });
+    el.setErrors({ parts: "Add at least two.", title: "Taken." });
+    await frame();
+    await tick();
+    const list = /** @type {Element} */ (el.querySelector(".lc-form-list")?.closest(".form-field"));
+    assert.deepEqual([...list.querySelectorAll("[role=alert]")].map((message) => message.textContent?.trim()), ["Add at least two."]);
+    assert.equal(messageOf(el, "title"), "Taken.");
+  });
+});
