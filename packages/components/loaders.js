@@ -127,6 +127,7 @@ export default {
   "lc-text": { module: () => import("./display/text.js"), demo: () => import("./display/text.demo.js") },
   "lc-textarea": { module: () => import("./form/textarea.js"), demo: () => import("./form/textarea.demo.js") },
   "lc-tile": { module: () => import("./display/tile.js"), demo: () => import("./display/tile.demo.js") },
+  "lc-tile-grid": { module: () => import("./layout/tile-grid.js"), demo: () => import("./layout/tile-grid.demo.js") },
   "lc-time": { module: () => import("./form/time.js"), demo: () => import("./form/time.demo.js") },
   "lc-timeline": { module: () => import("./display/timeline.js"), demo: () => import("./display/timeline.demo.js") },
   "lc-title-bar": { module: () => import("./app/title-bar.js"), demo: () => import("./app/title-bar.demo.js") },

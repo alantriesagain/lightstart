@@ -2472,6 +2472,32 @@
       "slots": []
     }
   },
+  "lc-tile-grid": {
+    "module": "layout/tile-grid.js",
+    "style": "layout/tile-grid.css",
+    "extends": null,
+    "uses": [],
+    "loads": [],
+    "doc": {
+      "description": "Tile Grid Component",
+      "parts": [
+        {
+          "name": "lc-tile-grid-container",
+          "description": "The grid holding the tiles and the dock"
+        }
+      ],
+      "slots": [
+        {
+          "name": "default",
+          "description": "The tiles"
+        },
+        {
+          "name": "dock",
+          "description": "What spans the last rows: a search field, a row of actions"
+        }
+      ]
+    }
+  },
   "lc-time": {
     "module": "form/time.js",
     "style": null,
