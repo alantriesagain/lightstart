@@ -90,7 +90,7 @@ export default defineComponent({
       <dialog part="lc-modal-dialog">
         <div part="lc-modal-header" class="modal-header">
           <slot name="header"></slot>
-          <button
+          <button type="button"
             part="lc-modal-close-button"
             class="modal-close-button"
             @click=${() => this.close()}

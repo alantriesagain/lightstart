@@ -46,7 +46,7 @@ export default defineComponent({
       ></lc-nav-item>`;
 
     if (this.compact)
-      return html`<button aria-label="darkmode toggle">
+      return html`<button type="button" aria-label="darkmode toggle">
         <lc-icon ghost name=${this.getIcon()} size=${this.size || "28"} class="cursor-pointer shrink-0"></lc-icon>
       </button>`;
 

@@ -136,13 +136,13 @@ export default defineComponent({
             ${
               this.showCancel
                 ? html`
-                  <button class="alert-dialog-button cancel" @click=${this.cancel}>
+                  <button type="button" class="alert-dialog-button cancel" @click=${this.cancel}>
                     ${this.cancelText || lcText("lc-alert-dialog", "cancel")}
                   </button>
                 `
                 : ""
             }
-            <button class="alert-dialog-button confirm" @click=${this.confirm}>
+            <button type="button" class="alert-dialog-button confirm" @click=${this.confirm}>
               ${this.confirmText || lcText("lc-alert-dialog", "confirm")}
             </button>
           </div>
