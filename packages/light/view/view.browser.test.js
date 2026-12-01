@@ -75,6 +75,29 @@ describe("light - View.createClass()", () => {
   });
 
   describe("empty attributes in markup", () => {
+    it("takes an empty number attribute as the prop's default, in markup and when it is emptied later", async () => {
+      const tag = getUniqueTag("empty-number");
+      View.define(tag, {
+        props: {
+          count: T.number({ defaultValue: 3 }),
+        },
+        render() {
+          return null;
+        },
+      });
+      const host = document.createElement("div");
+      host.innerHTML = `<${tag} count=""></${tag}>`;
+      document.body.append(host);
+      const el = /** @type {HTMLElement & { count: number }} */ (host.firstElementChild);
+      await Promise.resolve();
+      assert.equal(el.count, 3);
+      el.setAttribute("count", "7");
+      assert.equal(el.count, 7);
+      el.setAttribute("count", "");
+      assert.equal(el.count, 3);
+      host.remove();
+    });
+
     it("takes an empty string attribute as the empty string", async () => {
       const tag = getUniqueTag("empty-attr");
       View.define(tag, {
