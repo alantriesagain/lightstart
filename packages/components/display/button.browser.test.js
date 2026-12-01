@@ -200,4 +200,46 @@ describe("@lightstart/light - lc-button inherits lc-link's click wiring", () => 
     anchorOf(el).click();
     assert.equal(clicks, 1, "the shadow click still composes out to the host");
   });
+
+  it("keeps a variant button's label colour over its hover fill", async () => {
+    const [linkCss, buttonCss] = await Promise.all([
+      fetch(new URL("./link.css", import.meta.url)).then((response) => response.text()),
+      fetch(new URL("./button.css", import.meta.url)).then((response) => response.text()),
+    ]);
+    const style = document.createElement("style");
+    style.textContent = `
+      :root {
+        --color-primary: #0a7a6a;
+        --color-primary-dark: #075a4e;
+        --color-primary-darker: #043a32;
+        --color-secondary: #7a4a0a;
+        --color-secondary-dark: #5a3607;
+        --color-secondary-darker: #3a2204;
+        --text-color: #131711;
+      }
+      * { transition: none !important; }
+      ${linkCss.replaceAll(":hover", "[data-test-hover]")}
+      ${buttonCss.replaceAll(":hover", "[data-test-hover]")}
+    `;
+    document.head.append(style);
+    try {
+      for (const variant of ["primary", "secondary"]) {
+        const el = await button({ variant });
+        const anchor = anchorOf(el);
+        const normal = getComputedStyle(anchor).color;
+        el.setAttribute("data-test-hover", "");
+        anchor.setAttribute("data-test-hover", "");
+        const hovered = getComputedStyle(anchor).color;
+        const fill = getComputedStyle(el).backgroundColor;
+        assert.equal(hovered, normal, `${variant}: the label keeps its colour on hover`);
+        assert.notEqual(hovered, fill, `${variant}: the label does not take the hover fill's colour`);
+        el.removeAttribute("data-test-hover");
+        anchor.removeAttribute("data-test-hover");
+        el.remove();
+        mounted.splice(mounted.indexOf(el), 1);
+      }
+    } finally {
+      style.remove();
+    }
+  });
 });

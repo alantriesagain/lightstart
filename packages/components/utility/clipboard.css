@@ -5,4 +5,8 @@
   &[copied] {
     color: var(--lc-clipboard-copied-color, var(--color-success));
   }
+
+  &[failed] {
+    color: var(--lc-clipboard-failed-color, var(--color-danger));
+  }
 }

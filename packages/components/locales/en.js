@@ -37,6 +37,7 @@ export default {
   "lc-clipboard": {
     copy: "Copy",
     copied: "Copied",
+    failed: "Copy failed",
   },
   "lc-code-block": {
     showAll: "Show all {count} lines",
