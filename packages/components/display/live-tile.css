@@ -1,0 +1,52 @@
+:where(.lc-live-tile, lc-live-tile) {
+  position: relative;
+  display: block;
+  perspective: var(--lc-live-tile-perspective, 600px);
+
+  & [part~=lc-live-tile-front],
+  & [part~=lc-live-tile-back] {
+    overflow: hidden;
+    backface-visibility: hidden;
+    transition: transform var(--lc-live-tile-duration, 600ms) var(--lc-live-tile-easing, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+
+  & [part~=lc-live-tile-front] {
+    position: relative;
+    height: 100%;
+  }
+
+  & [part~=lc-live-tile-back] {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+  }
+
+  & [part~=lc-live-tile-back][data-axis="x"] {
+    transform: rotateX(-180deg);
+  }
+
+  & [part~=lc-live-tile-front].turned {
+    transform: rotateY(-180deg);
+  }
+
+  & [part~=lc-live-tile-front].turned[data-axis="x"] {
+    transform: rotateX(180deg);
+  }
+
+  & [part~=lc-live-tile-back].turned {
+    transform: none;
+  }
+
+  & slot {
+    display: contents;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.lc-live-tile, lc-live-tile) {
+    & [part~=lc-live-tile-front],
+    & [part~=lc-live-tile-back] {
+      transition: none;
+    }
+  }
+}

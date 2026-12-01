@@ -1432,6 +1432,36 @@
       "slots": []
     }
   },
+  "lc-live-tile": {
+    "module": "display/live-tile.js",
+    "style": "display/live-tile.css",
+    "extends": null,
+    "uses": [],
+    "loads": [],
+    "doc": {
+      "description": "Live Tile Component",
+      "parts": [
+        {
+          "name": "lc-live-tile-front",
+          "description": "The face shown first, holding the children"
+        },
+        {
+          "name": "lc-live-tile-back",
+          "description": "The other side, holding the back slot"
+        }
+      ],
+      "slots": [
+        {
+          "name": "default",
+          "description": "The front"
+        },
+        {
+          "name": "back",
+          "description": "The back"
+        }
+      ]
+    }
+  },
   "lc-markdown": {
     "module": "display/markdown.js",
     "style": "display/markdown.css",
