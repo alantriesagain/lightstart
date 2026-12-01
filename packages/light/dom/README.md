@@ -12,3 +12,7 @@ The browser host of the renderer: everything in light that needs a document.
 | `types.ts` | `SlotHost`, `ProjectHooks`, `ProjectedUnit` |
 
 `@lightstart/light/html` installs the DOM host when it loads; `@lightstart/light/html/core` is the same engine without it, for hosts that are not a browser.
+
+## Trusted Types
+
+A page that requires Trusted Types (`require-trusted-types-for 'script'`, as an installed web app's CSP does) refuses a string assigned to `innerHTML`. `DomHost` parses two kinds of markup, a template's own static strings and what an author passed to `unsafeHTML`, so both go through one policy named `light`, as lit does with its own. The policy is made the first time markup is parsed. On a page without Trusted Types, or whose CSP does not allow the name `light`, the host keeps plain strings, and in the second case the browser reports the refused assignment as it would have anyway. `html/trusted-types.browser.test.js` renders `html`, `svg` and `unsafeHTML` under the requirement.

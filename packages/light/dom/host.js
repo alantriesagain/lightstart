@@ -18,6 +18,27 @@ import { SlotPart } from "./slots.js";
 const SHOW_ELEMENT_AND_COMMENT = 129;
 const ELEMENT_MARKER = "data-$$";
 
+/** @type {{ createHTML: (markup: string) => unknown } | null | undefined} */
+let policy;
+
+/**
+ * @param {string} markup
+ * @returns {string}
+ */
+const trustedMarkup = (markup) => {
+  if (policy === undefined) {
+    policy = null;
+    const factory = /** @type {{ trustedTypes?: { createPolicy?: (name: string, rules: { createHTML: (s: string) => string }) => { createHTML: (s: string) => unknown } } }} */ (globalThis).trustedTypes;
+    if (factory !== undefined && typeof factory.createPolicy === "function")
+      try {
+        policy = factory.createPolicy("light", { createHTML: (s) => s });
+      } catch {
+        policy = null;
+      }
+  }
+  return policy === null ? markup : /** @type {string} */ (policy.createHTML(markup));
+};
+
 /** A prepared DOM template: the part specs with the node index each binds to, and the `<template>` holding the markup. */
 export class DomPrepared extends Prepared {
   /**
@@ -47,7 +68,7 @@ export class DomHost extends Host {
   prepare(strings, kind) {
     const { markup, parts } = parseTemplate(strings, kind);
     const el = document.createElement("template");
-    el.innerHTML = kind === SVG_KIND ? `<svg>${markup}</svg>` : markup;
+    el.innerHTML = trustedMarkup(kind === SVG_KIND ? `<svg>${markup}</svg>` : markup);
     if (kind === SVG_KIND) {
       const wrapper = /** @type {Element} */ (el.content.firstChild);
       wrapper.replaceWith(.../** @type {Iterable<ChildNode>} */ (/** @type {unknown} */ (wrapper.childNodes)));
@@ -284,7 +305,7 @@ export class DomHost extends Host {
   /** @param {string} markup */
   parseMarkup(markup) {
     const template = document.createElement("template");
-    template.innerHTML = markup;
+    template.innerHTML = trustedMarkup(markup);
     return template.content;
   }
 
