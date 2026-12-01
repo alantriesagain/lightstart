@@ -275,7 +275,8 @@ class Session {
     const reply = asRecord(await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true, userGesture: true }));
     if (reply.exceptionDetails) {
       const details = asRecord(reply.exceptionDetails);
-      throw new Error(`The page threw while evaluating: ${String(details.text ?? "unknown error")}`);
+      const thrown = asRecord(details.exception);
+      throw new Error(`The page threw while evaluating: ${String(thrown.description ?? details.text ?? "unknown error")}`);
     }
     return asRecord(reply.result).value as T;
   }
@@ -356,7 +357,11 @@ const runOnce = async (cdp: Cdp, options: MeasureOptions, viewport: Viewport, se
       await session.evaluate(RECORD);
       await session.evaluate(NEXT_FRAME);
       const before = checkpoint;
-      await session.evaluate(`(async () => {\n${step.script}\n})()`);
+      try {
+        await session.evaluate(`(async () => {\n${step.script}\n})()`);
+      } catch (error) {
+        throw new Error(`Step "${step.name}": ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      }
       if (step.wait !== undefined && step.wait > 0) await wait(step.wait);
       const intervals = await session.evaluate<number[]>(STOP);
       const after = await session.metrics();
