@@ -599,10 +599,15 @@ export class WebHost extends AppHost {
     const historyNavigation = this.historyNavigation;
     this.historyNavigation = false;
     const win = globalThis.window;
-    const target = historyNavigation ? null : hashTarget(run);
+    // A plain in-page link (#section) reaches here through popstate too, as a new entry with no
+    // position recorded: only an entry visited before restores its position, a new one goes to its
+    // #hash, like a push.
+    const saved = historyNavigation ? this.scrollPositions.get(win.location.href) : undefined;
+    const target = saved === undefined ? hashTarget(run) : null;
     this.releaseScroll();
-    if (historyNavigation) this.restoreScroll(this.scrollPositions.get(win.location.href) ?? 0);
+    if (saved !== undefined) this.restoreScroll(saved);
     else if (target !== null) target.scrollIntoView();
+    else if (historyNavigation) this.restoreScroll(0);
     else writeScroll(0);
     if (run.app.focusOnNavigate) this.focusView(target);
     const region = this.liveRegion();

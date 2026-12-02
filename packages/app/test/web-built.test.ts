@@ -150,6 +150,36 @@ const main = async (): Promise<void> => {
       await column.close();
     }
 
+    const anchor = await openBuilt(report.dir, "/");
+    try {
+      await anchor.evaluate(() => {
+        const spacer = document.createElement("div");
+        spacer.style.height = "3000px";
+        const deep = document.createElement("section");
+        deep.id = "deep";
+        deep.style.height = "2000px";
+        const link = document.createElement("a");
+        link.href = "/#deep";
+        link.setAttribute("data-no-router", "");
+        link.textContent = "To the deep section";
+        document.body.prepend(link);
+        document.body.append(spacer, deep);
+      });
+      await anchor.evaluate(() => {
+        const link = document.querySelector('a[href="/#deep"]');
+        if (link instanceof HTMLElement) link.click();
+      });
+      const settled = await anchor.evaluate(() => new Promise<number>((resolve) => {
+        setTimeout(() => resolve(Math.round(document.getElementById("deep")?.getBoundingClientRect().top ?? -1)), 1000);
+      }));
+      ok("a plain in-page link (#deep) brings its section to the top, not back to the page's top", settled >= 0 && settled <= 2);
+      await anchor.back();
+      const top = await anchor.evaluate(() => new Promise<number>((resolve) => setTimeout(() => resolve(window.scrollY), 300)));
+      ok("back from it returns to where the page was", top === 0);
+    } finally {
+      await anchor.close();
+    }
+
     const morph = await openBuilt(report.dir, "/");
     try {
       await morph.evaluate(() => {
