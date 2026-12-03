@@ -9,16 +9,27 @@
 import { parseArgs } from "@lightstart/cli/argv.ts";
 import type { App } from "../index.ts";
 
-/** The URL query as argv tokens for the app's own arguments: `?name=value` and a bare `?flag`; a parameter the app does not declare is left out. */
-const queryArgv = (app: App): string[] => {
+/**
+ * The URL query as argv tokens for the app's own arguments: `?name=value` and a bare `?flag`; a
+ * parameter the app does not declare is left out, and so is a value outside its declared choices
+ * (with a warning), since an address anyone can type or an old link must never stop the app.
+ */
+export const queryArgv = (app: App, search: string = globalThis.location?.search ?? ""): string[] => {
   const out: string[] = [];
-  const query = new URLSearchParams(globalThis.location?.search ?? "");
+  const query = new URLSearchParams(search);
   for (const [key, value] of query) {
     const spec = app.argsSchema[key];
     if (spec === undefined) continue;
     if ("flag" in spec && spec.flag === true) {
       if (value === "" || value === "true") out.push("--" + key);
-    } else out.push("--" + key, value);
+      continue;
+    }
+    const choices = "choices" in spec ? (spec.choices as readonly string[] | undefined) : undefined;
+    if (choices !== undefined && !choices.includes(value)) {
+      console.warn(`?${key}=${value} is not one of ${choices.join(", ")}; left out`);
+      continue;
+    }
+    out.push("--" + key, value);
   }
   return out;
 };
