@@ -1,7 +1,9 @@
 /**
  * @file The local preview page: the whole canvas laid out as claude.ai lays it out, each board in
  * an iframe where it sits, the notes beside them, and a zoom control. It is a layout preview, not
- * the canvas itself.
+ * the canvas itself. Each iframe gets its board from a script once the page has loaded, never from
+ * its markup: Firefox gives a reloaded page's iframes back the documents they held before, by their
+ * order, so after a build that adds or moves a board, the boards would sit under each other's names.
  */
 import type { CanvasIndex, PreviewOptions } from "./types.ts";
 
@@ -20,7 +22,7 @@ export const previewPage = ({ title, boards, notes }: CanvasIndex, { base = "" }
   const parts = [
     ...Object.entries(boards).map(
       ([file, b]) =>
-        `<div class="board" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><div class="cap">${esc(file.replace(".dc.html", ""))} · ${esc(b.title || "")}</div><iframe src="${esc(base)}${esc(file)}" loading="lazy" title="${esc(file)}"></iframe></div>`,
+        `<div class="board" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><div class="cap">${esc(file.replace(".dc.html", ""))} · ${esc(b.title || "")}</div><iframe data-src="${esc(base)}${esc(file)}" loading="lazy" title="${esc(file)}"></iframe></div>`,
     ),
     ...Object.values(notes).map(
       (n) =>
@@ -40,7 +42,7 @@ html,body{margin:0;background:#e9e7e2;font-family:system-ui,-apple-system,'Segoe
 </style></head><body>
 <div class="bar"><strong>${esc(title)}</strong><span>zoom</span><input id="z" type="range" min="0.25" max="1" step="0.05" value="0.6"><span id="zv">60%</span><span style="opacity:.7">${Object.keys(boards).length} boards · a local preview of canvas.json, not the canvas itself</span></div>
 <div class="stage" id="stage">${parts.join("")}</div>
-<script>const z=document.getElementById('z'),s=document.getElementById('stage'),v=document.getElementById('zv');const apply=()=>{s.style.transform='scale('+z.value+')';v.textContent=Math.round(z.value*100)+'%';document.body.style.height=(${H}*z.value+60)+'px';document.body.style.width=(${W}*z.value)+'px'};z.oninput=apply;apply();</script>
+<script>for(const f of document.querySelectorAll('iframe[data-src]'))f.src=f.dataset.src;const z=document.getElementById('z'),s=document.getElementById('stage'),v=document.getElementById('zv');const apply=()=>{s.style.transform='scale('+z.value+')';v.textContent=Math.round(z.value*100)+'%';document.body.style.height=(${H}*z.value+60)+'px';document.body.style.width=(${W}*z.value)+'px'};z.oninput=apply;apply();</script>
 </body></html>
 `;
 };
