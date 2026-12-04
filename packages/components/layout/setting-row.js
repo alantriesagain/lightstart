@@ -3,8 +3,6 @@ import T from "@lightstart/light/types";
 import { defineComponent } from "@lightstart/light";
 import { uniqueId } from "../utils/id.js";
 
-/** @import { Prop } from "../types.ts" */
-
 export default defineComponent({
   tag: "lc-setting-row",
   style: true,
