@@ -25,13 +25,13 @@
 
   .switch-control {
     position: relative;
-    width: 2.5rem;
-    height: 1.5rem;
+    width: var(--lc-switch-width, 2.5rem);
+    height: var(--lc-switch-height, 1.5rem);
     background: var(--lc-switch-track-background, var(--color-surface-lighter, #d5d0c4));
-    border-radius: var(--radius-full, 9999px);
+    border-radius: var(--lc-switch-border-radius, var(--radius-full, 9999px));
     transition: background-color 0.2s ease;
     cursor: pointer;
-    padding: 0.125rem;
+    padding: var(--lc-switch-padding, 0.125rem);
 
     &:has(.switch-native:disabled) {
       cursor: not-allowed;
@@ -45,14 +45,14 @@
 
   .switch-thumb {
     position: absolute;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: var(--lc-switch-thumb-size, 1.25rem);
+    height: var(--lc-switch-thumb-size, 1.25rem);
     background: var(--lc-switch-thumb-background, #ffffff);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    border-radius: var(--radius-full, 9999px);
-    transition: transform 0.1s ease;
-    top: 0.125rem;
-    left: 0.125rem;
+    box-shadow: var(--lc-switch-thumb-shadow, 0 1px 2px rgba(0, 0, 0, 0.25));
+    border-radius: var(--lc-switch-thumb-border-radius, var(--radius-full, 9999px));
+    transition: transform 0.1s ease, background-color 0.1s ease;
+    top: var(--lc-switch-padding, 0.125rem);
+    left: var(--lc-switch-padding, 0.125rem);
   }
 
   .switch-native {
@@ -69,7 +69,8 @@
   }
 
   &:has(.switch-native:checked) .switch-thumb {
-    transform: translateX(1rem);
+    transform: translateX(calc(var(--lc-switch-width, 2.5rem) - var(--lc-switch-thumb-size, 1.25rem) - 2 * var(--lc-switch-padding, 0.125rem)));
+    background: var(--lc-switch-thumb-checked-background, var(--lc-switch-thumb-background, #ffffff));
   }
 
   &[disabled] {
@@ -84,79 +85,31 @@
   }
 
   &[size="xs"] {
-    .switch-control {
-      width: 1.75rem;
-      height: 1rem;
-      padding: 0.0625rem;
-    }
-
-    .switch-thumb {
-      width: 0.875rem;
-      height: 0.875rem;
-      top: 0.0625rem;
-      left: 0.0625rem;
-    }
-
-    &:has(.switch-native:checked) .switch-thumb {
-      transform: translateX(0.75rem);
-    }
+    --lc-switch-width: 1.75rem;
+    --lc-switch-height: 1rem;
+    --lc-switch-padding: 0.0625rem;
+    --lc-switch-thumb-size: 0.875rem;
   }
 
   &[size="sm"] {
-    .switch-control {
-      width: 2rem;
-      height: 1.25rem;
-      padding: 0.125rem;
-    }
-
-    .switch-thumb {
-      width: 1rem;
-      height: 1rem;
-      top: 0.125rem;
-      left: 0.125rem;
-    }
-
-    &:has(.switch-native:checked) .switch-thumb {
-      transform: translateX(0.75rem);
-    }
+    --lc-switch-width: 2rem;
+    --lc-switch-height: 1.25rem;
+    --lc-switch-padding: 0.125rem;
+    --lc-switch-thumb-size: 1rem;
   }
 
   &[size="lg"] {
-    .switch-control {
-      width: 3rem;
-      height: 1.75rem;
-      padding: 0.125rem;
-    }
-
-    .switch-thumb {
-      width: 1.5rem;
-      height: 1.5rem;
-      top: 0.125rem;
-      left: 0.125rem;
-    }
-
-    &:has(.switch-native:checked) .switch-thumb {
-      transform: translateX(1.25rem);
-    }
+    --lc-switch-width: 3rem;
+    --lc-switch-height: 1.75rem;
+    --lc-switch-padding: 0.125rem;
+    --lc-switch-thumb-size: 1.5rem;
   }
 
   &[size="xl"] {
-    .switch-control {
-      width: 3.5rem;
-      height: 2rem;
-      padding: 0.125rem;
-    }
-
-    .switch-thumb {
-      width: 1.75rem;
-      height: 1.75rem;
-      top: 0.125rem;
-      left: 0.125rem;
-    }
-
-    &:has(.switch-native:checked) .switch-thumb {
-      transform: translateX(1.5rem);
-    }
+    --lc-switch-width: 3.5rem;
+    --lc-switch-height: 2rem;
+    --lc-switch-padding: 0.125rem;
+    --lc-switch-thumb-size: 1.75rem;
   }
 
   &[variant="primary"]:has(.switch-native:checked) .switch-control {

@@ -8,8 +8,8 @@
   .segmented-track {
     display: inline-flex;
     align-items: stretch;
-    gap: 0.125rem;
-    padding: 0.1875rem;
+    gap: var(--lc-segmented-gap, 0.125rem);
+    padding: var(--lc-segmented-track-padding, 0.1875rem);
     background: var(--lc-segmented-track-background, var(--color-surface-lighter, rgba(127, 127, 127, 0.16)));
     border: var(--lc-segmented-track-border-width, 0) solid var(--lc-segmented-track-border-color, transparent);
     border-radius: var(--lc-segmented-border-radius, 999px);
@@ -32,10 +32,11 @@
     background: transparent;
     color: var(--lc-segmented-color, var(--text-muted, inherit));
     border-radius: var(--lc-segmented-border-radius, 999px);
-    padding: 0.375rem 0.875rem;
-    font-size: 0.8125rem;
+    min-height: var(--lc-segmented-option-min-height, auto);
+    padding: var(--lc-segmented-option-padding, 0.375rem 0.875rem);
+    font-size: var(--lc-segmented-font-size, 0.8125rem);
     font-weight: var(--lc-segmented-font-weight, var(--control-weight, var(--font-semibold, 600)));
-    line-height: 1.25;
+    line-height: var(--lc-segmented-line-height, 1.25);
     white-space: nowrap;
     cursor: pointer;
     transition: background 120ms ease, color 120ms ease;
@@ -48,6 +49,11 @@
   .segmented-option.is-selected {
     background: var(--lc-segmented-selected-background, var(--color-primary));
     color: var(--lc-segmented-selected-color, var(--color-on-primary, #ffffff));
+    font-weight: var(--lc-segmented-selected-font-weight, var(--lc-segmented-font-weight, var(--control-weight, var(--font-semibold, 600))));
+  }
+
+  .segmented-option:hover:not(.is-selected):not(:disabled) {
+    background: var(--lc-segmented-hover-background, transparent);
   }
 
   .segmented-count {
@@ -72,13 +78,13 @@
     opacity: 0.5;
   }
 
-  &[size="sm"] .segmented-option {
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
+  &[size="sm"] {
+    --lc-segmented-option-padding: 0.25rem 0.625rem;
+    --lc-segmented-font-size: 0.75rem;
   }
 
-  &[size="lg"] .segmented-option {
-    padding: 0.5rem 1.125rem;
-    font-size: 0.9375rem;
+  &[size="lg"] {
+    --lc-segmented-option-padding: 0.5rem 1.125rem;
+    --lc-segmented-font-size: 0.9375rem;
   }
 }
