@@ -340,38 +340,38 @@
   }
 
   &[size="xs"] {
-    --lc-button-height: 1.5rem;
-    --lc-button-padding-x: 0.5rem;
+    --lc-button-height: var(--lc-button-xs-height, 1.5rem);
+    --lc-button-padding-x: var(--lc-button-xs-padding-x, 0.5rem);
     --lc-button-font-size: var(--lc-button-xs-font-size, 0.6rem);
-    --lc-button-gap: 0.25rem;
+    --lc-button-gap: var(--lc-button-xs-gap, 0.25rem);
   }
 
   &[size="sm"] {
-    --lc-button-height: 2rem;
-    --lc-button-padding-x: 0.8rem;
+    --lc-button-height: var(--lc-button-sm-height, 2rem);
+    --lc-button-padding-x: var(--lc-button-sm-padding-x, 0.8rem);
     --lc-button-font-size: var(--lc-button-sm-font-size, 0.8rem);
-    --lc-button-gap: 0.375rem;
+    --lc-button-gap: var(--lc-button-sm-gap, 0.375rem);
   }
 
   &[size="md"] {
-    --lc-button-height: 2.5rem;
-    --lc-button-padding-x: 1.25rem;
+    --lc-button-height: var(--lc-button-md-height, 2.5rem);
+    --lc-button-padding-x: var(--lc-button-md-padding-x, 1.25rem);
     --lc-button-font-size: var(--lc-button-md-font-size, 0.9rem);
-    --lc-button-gap: 0.5rem;
+    --lc-button-gap: var(--lc-button-md-gap, 0.5rem);
   }
 
   &[size="lg"] {
-    --lc-button-height: 3rem;
-    --lc-button-padding-x: 1.5rem;
+    --lc-button-height: var(--lc-button-lg-height, 3rem);
+    --lc-button-padding-x: var(--lc-button-lg-padding-x, 1.5rem);
     --lc-button-font-size: var(--lc-button-lg-font-size, 1.1rem);
-    --lc-button-gap: 0.625rem;
+    --lc-button-gap: var(--lc-button-lg-gap, 0.625rem);
   }
 
   &[size="xl"] {
-    --lc-button-height: 3.5rem;
-    --lc-button-padding-x: 2rem;
+    --lc-button-height: var(--lc-button-xl-height, 3.5rem);
+    --lc-button-padding-x: var(--lc-button-xl-padding-x, 2rem);
     --lc-button-font-size: var(--lc-button-xl-font-size, 1.25rem);
-    --lc-button-gap: 0.75rem;
+    --lc-button-gap: var(--lc-button-xl-gap, 0.75rem);
   }
 
   &[w-full],
