@@ -15,6 +15,7 @@ export default defineComponent({
     size: T.string({ defaultValue: "md", enum: ["sm", "md", "lg"] }),
     block: false,
     name: "",
+    label: "",
   },
   style: true,
   events: {
@@ -54,7 +55,7 @@ export default defineComponent({
     const options = this._options();
     const multiple = this.multiple;
     return html`
-      <div class="segmented-track" role=${multiple ? "group" : "radiogroup"} aria-disabled=${this.disabled ? "true" : "false"}>
+      <div class="segmented-track" role=${multiple ? "group" : "radiogroup"} aria-label=${this.label || nothing} aria-disabled=${this.disabled ? "true" : "false"}>
         ${options.map((option) => {
           const on = this._isOn(option.value);
           return html`
@@ -88,7 +89,8 @@ export default defineComponent({
  *
  * `multiple` turns the segments into toggles: `values` holds every option that
  * is on, in the order of the options, and `change` carries the option just
- * toggled as `value` beside the new `values`.
+ * toggled as `value` beside the new `values`. `label` names the group to
+ * assistive technology.
  *
  * @example
  * // Units
