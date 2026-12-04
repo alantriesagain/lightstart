@@ -63,6 +63,22 @@ export interface WorkerInput {
   adapters?: readonly AdapterType[];
   /** The adapter type of a store that names none; the first of `adapters` when absent. */
   defaultAdapter?: string;
+  /**
+   * A store the process opened itself (`openServedStore`) and keeps: `open` answers at once (the
+   * project's `opened` runs on the first), and `store.close` leaves it open. A backend whose own
+   * work writes the models before any page connects, and outlives a page's reload, serves this way.
+   */
+  store?: Store;
+}
+
+/** What `openServedStore` takes: the app, its model modules, and the adapter types its stores open with. */
+export interface ServedStoreInput {
+  app: App;
+  models: WorkerModels;
+  adapters?: readonly AdapterType[];
+  defaultAdapter?: string;
+  /** Open every store in memory instead. */
+  memoryOnly?: boolean;
 }
 
 /** An emitter that repeats what `source` emits, as `unknown`: the side that serves only sends these, so one way is enough. */
@@ -128,17 +144,39 @@ const commandOf = (model: string, data: Record<string, unknown>): ModelCommand =
 };
 
 /** The host the stores open on: the adapter types given (else `memory`), and every project adapter type registered here. */
-const hostOf = (input: WorkerInput): StoreHost => {
+const hostOf = (input: ServedStoreInput | WorkerInput): StoreHost => {
   const adapters: readonly AdapterType[] = input.adapters !== undefined && input.adapters.length > 0 ? input.adapters : [new MemoryAdapterType()];
   const first = adapters[0];
   return { name: "worker", adapters, defaultAdapter: input.defaultAdapter ?? (first !== undefined ? first.name : "memory") };
 };
 
+/** The model modules as the manifest lists them. */
+const listed = (models: WorkerModels): { name: string; model: ModelApi<Row, ModelSchema> }[] => {
+  const out: { name: string; model: ModelApi<Row, ModelSchema> }[] = [];
+  for (const name of Object.keys(models)) out.push({ name, model: models[name] as ModelApi<Row, ModelSchema> });
+  return out;
+};
+
+/**
+ * Plan and open every store the app declares with the given adapter types, build the engine store
+ * over them, and make it what every model call in this process goes through. A backend opens its
+ * stores this way at its start and hands them to `serveModels({ store })`.
+ */
+export const openServedStore = async (input: ServedStoreInput): Promise<Store> => {
+  const app = input.app;
+  const manifest: AppManifest = { app, models: listed(input.models), controllers: [], routes: null, views: [] };
+  const schemas = schemasOf(manifest);
+  const databases: Record<string, StorageAdapter> = {};
+  for (const planned of plan(manifest, hostOf(input), input.memoryOnly === true)) {
+    databases[planned.store] = await planned.type.open(app, planned.store, planned.at, schemas, planned.store === "main");
+  }
+  const made = createStore({ models: schemas, databases, defaultAdapter: "main" });
+  configureModel({ request: storeRequest(made) });
+  return made;
+};
+
 /** Serve the worker's stores and model layer, and the project's own worker part, on this worker's port. */
 export const serveModels = (input: WorkerInput): { dispose(): void } => {
-  const models: { name: string; model: ModelApi<Row, ModelSchema> }[] = [];
-  for (const name of Object.keys(input.models)) models.push({ name, model: input.models[name] as ModelApi<Row, ModelSchema> });
-  const workerHost = hostOf(input);
   const worker = input.worker ?? {};
   const ownServe = worker.serve ?? {};
   const ownRelay = worker.relay ?? {};
@@ -155,7 +193,9 @@ export const serveModels = (input: WorkerInput): { dispose(): void } => {
   const port = input.port ?? portOf(globalThis);
   const workerClient = client(port, { timeoutMs: REQUEST_TIMEOUT, idPrefix: "worker:" });
 
-  let store: Store | null = null;
+  const kept = input.store ?? null;
+  let store: Store | null = kept;
+  let openedRan = false;
   const openStore = (): Store => {
     if (store === null) throw new Error("the worker's stores are not open");
     return store;
@@ -164,16 +204,14 @@ export const serveModels = (input: WorkerInput): { dispose(): void } => {
 
   const open = async (value: unknown): Promise<void> => {
     const payload = recordOf(value);
-    const memoryOnly = payload["memoryOnly"] === true;
     const app = input.app;
-    const manifest: AppManifest = { app, models, controllers: [], routes: null, views: [] };
-    const schemas = schemasOf(manifest);
-    const databases: Record<string, StorageAdapter> = {};
-    for (const planned of plan(manifest, workerHost, memoryOnly)) {
-      databases[planned.store] = await planned.type.open(app, planned.store, planned.at, schemas, planned.store === "main");
+    if (kept !== null) {
+      if (openedRan || worker.opened === undefined) return;
+      openedRan = true;
+      await worker.opened({ app, store: kept, request: (name, requestPayload) => workerClient.request(name, requestPayload), serve: addHandlers });
+      return;
     }
-    const made = createStore({ models: schemas, databases, defaultAdapter: "main" });
-    configureModel({ request: storeRequest(made) });
+    const made = await openServedStore({ app, models: input.models, adapters: input.adapters, defaultAdapter: input.defaultAdapter, memoryOnly: payload["memoryOnly"] === true });
     store = made;
     if (worker.opened !== undefined) {
       try {
@@ -209,6 +247,7 @@ export const serveModels = (input: WorkerInput): { dispose(): void } => {
       return openStore().addMany(textOf(payload, "model"), rows as Row[], opts);
     },
     "store.close": () => {
+      if (kept !== null) return undefined;
       const closing = store;
       store = null;
       return closing === null ? undefined : closing.close();
