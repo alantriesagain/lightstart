@@ -26,7 +26,7 @@
   & [part~=lc-bottom-sheet-backdrop] {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--lc-bottom-sheet-backdrop, rgba(0, 0, 0, 0.5));
     z-index: 1;
     opacity: 0;
     pointer-events: none;
@@ -50,7 +50,7 @@
     pointer-events: auto;
     background: var(--lc-bottom-sheet-background, var(--color-surface-light, #1a1a1a));
     border-radius: var(--lc-bottom-sheet-border-radius, 16px) var(--lc-bottom-sheet-border-radius, 16px) 0 0;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--lc-bottom-sheet-shadow, 0 -4px 20px rgba(0, 0, 0, 0.15));
     /* Collapsed: push down so only nav peeks above viewport */
     transform: translateY(var(--lc-bottom-sheet-drag-y, calc(100% - var(--lc-bottom-sheet-nav-height, 56px) - min(var(--lc-bottom-sheet-nav-height, 56px), max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))))));
     transition: var(--lc-bottom-sheet-panel-transition, transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94));

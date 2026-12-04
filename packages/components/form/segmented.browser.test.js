@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, before, describe, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
 import View from "@lightstart/light";
 
 const { default: segmentedDef } = await import("./segmented.js");
@@ -11,14 +11,22 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday"].map((day) => ({ valu
 /** @type {Element[]} */
 const mounted = [];
 
-/** @param {{ attrs?: Record<string, string>, options?: unknown[], values?: string[] }} [init] */
-const mount = async ({ attrs = {}, options = DAYS, values } = {}) => {
+/** @param {{ attrs?: Record<string, string>, options?: unknown[], values?: string[], vars?: Record<string, string> }} [init] */
+const mount = async ({ attrs = {}, options = DAYS, values, vars = {} } = {}) => {
   const el = /** @type {HTMLElement & { options: unknown[], value: string, values: string[], _pick: (value: string) => unknown, $requestUpdate: () => Promise<unknown> }} */ (document.createElement("lc-segmented"));
   el.options = options;
   if (values) el.values = values;
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
-  document.body.append(el);
-  mounted.push(el);
+  if (Object.keys(vars).length) {
+    const wrap = document.createElement("div");
+    for (const [name, value] of Object.entries(vars)) wrap.style.setProperty(name, value);
+    wrap.append(el);
+    document.body.append(wrap);
+    mounted.push(wrap);
+  } else {
+    document.body.append(el);
+    mounted.push(el);
+  }
   await tick();
   await el.$requestUpdate();
   return el;
@@ -39,9 +47,20 @@ const listen = (el) => {
 };
 
 describe("@lightstart/light - lc-segmented", () => {
+  /** @type {HTMLLinkElement | null} */
+  let css = null;
+
   before(() => {
     if (!customElements.get("lc-segmented")) View.define("lc-segmented", segmentedDef);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = new URL("./segmented.css", import.meta.url).href;
+    document.head.append(link);
+    css = link;
+    return new Promise((resolve) => { link.onload = () => resolve(undefined); link.onerror = () => resolve(undefined); });
   });
+
+  after(() => css?.remove());
 
   afterEach(async () => {
     for (const el of mounted.splice(0)) el.remove();
@@ -110,6 +129,34 @@ describe("@lightstart/light - lc-segmented", () => {
     await el.$requestUpdate();
     assert.deepEqual(el.values, []);
     assert.deepEqual(seen, []);
+  });
+
+
+  it("leaves the options' tracking and casing alone by default", async () => {
+    const el = await mount();
+    const option = /** @type {HTMLElement} */ (buttons(el)[0]);
+    assert.equal(getComputedStyle(option).letterSpacing, "normal");
+    assert.equal(getComputedStyle(option).textTransform, "none");
+  });
+
+  it("dresses the options' tracking and casing through its variables", async () => {
+    const el = await mount({ vars: { "--lc-segmented-letter-spacing": "0.2em", "--lc-segmented-text-transform": "uppercase" } });
+    const option = /** @type {HTMLElement} */ (buttons(el)[0]);
+    const spacing = Number.parseFloat(getComputedStyle(option).letterSpacing);
+    assert.ok(spacing > 0, `tracking is no longer normal: ${getComputedStyle(option).letterSpacing}`);
+    assert.equal(getComputedStyle(option).textTransform, "uppercase");
+  });
+
+  it("scrolls the track sideways only when asked to", async () => {
+    const plain = await mount();
+    const track = /** @type {HTMLElement} */ (plain.querySelector(".segmented-track"));
+    assert.equal(getComputedStyle(track).overflowX, "visible");
+
+    const scrolling = await mount({ attrs: { scrollable: "" } });
+    const scroller = /** @type {HTMLElement} */ (scrolling.querySelector(".segmented-track"));
+    assert.equal(getComputedStyle(scroller).overflowX, "auto");
+    assert.equal(getComputedStyle(scroller).flexWrap, "nowrap");
+    assert.equal(getComputedStyle(/** @type {HTMLElement} */ (buttons(scrolling)[0])).flex, "0 0 auto");
   });
 
   it("draws an option's count after its label, and none for a zero", async () => {

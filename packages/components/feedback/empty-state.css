@@ -4,9 +4,9 @@
   & [part~=lc-empty-state-root] {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: var(--lc-empty-state-align, center);
     justify-content: center;
-    text-align: center;
+    text-align: var(--lc-empty-state-text-align, center);
     gap: var(--lc-empty-state-gap, 0.5rem);
     padding: var(--lc-empty-state-padding, 2rem 1rem);
     color: var(--lc-empty-state-color, var(--text-color));
@@ -29,9 +29,9 @@
 
   & [part~=lc-empty-state-description] {
     font-size: var(--lc-empty-state-desc-size, var(--text-sm, 0.85rem));
-    opacity: 0.65;
-    max-width: 32ch;
-    line-height: 1.5;
+    opacity: var(--lc-empty-state-desc-opacity, 0.65);
+    max-width: var(--lc-empty-state-desc-max-width, 32ch);
+    line-height: var(--lc-empty-state-desc-line-height, 1.5);
   }
 
   & [part~=lc-empty-state-actions] {

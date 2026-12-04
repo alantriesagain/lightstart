@@ -23,6 +23,20 @@
     width: 100%;
   }
 
+  &[scrollable] .segmented-track {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  &[scrollable] .segmented-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  &[scrollable] .segmented-option {
+    flex: none;
+  }
+
   /* No border and no radius per segment; the track is the only shape. */
   .segmented-option {
     flex: var(--lc-segmented-option-flex, 1 1 auto);
@@ -37,6 +51,8 @@
     font-size: var(--lc-segmented-font-size, 0.8125rem);
     font-weight: var(--lc-segmented-font-weight, var(--control-weight, var(--font-semibold, 600)));
     line-height: var(--lc-segmented-line-height, 1.25);
+    letter-spacing: var(--lc-segmented-letter-spacing, normal);
+    text-transform: var(--lc-segmented-text-transform, none);
     white-space: nowrap;
     cursor: pointer;
     transition: background 120ms ease, color 120ms ease;
