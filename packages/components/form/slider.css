@@ -3,7 +3,9 @@
   width: 100%;
 
   .slider {
+    display: block;
     width: 100%;
+    margin: 0;
     height: var(--lc-slider-height, 1.5rem);
     background: transparent;
     outline: none;
