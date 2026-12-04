@@ -31,6 +31,8 @@
     "./tui/test": "./tui/test.ts",
     "./test": "./test/index.ts",
     "./memory": "./memory.ts",
+    "./serve": "./serve.ts",
+    "./jsonl": "./jsonl.ts",
     "./*": "./*"
   },
   "dependencies": {

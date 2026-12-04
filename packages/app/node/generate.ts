@@ -650,6 +650,18 @@ export const workerPathIn = (src: string): string | null => {
   return null;
 };
 
+/** The app's optional connect module in `src`, `.ts` or `.js`: what a worker app's stores connect to; null when it has none, an error naming both when it has both. */
+export const connectPathIn = (src: string): string | null => {
+  const ts = join(src, "connect.ts");
+  const js = join(src, "connect.js");
+  const hasTs = existsSync(ts);
+  const hasJs = existsSync(js);
+  if (hasTs && hasJs) throw new Error(`The app has both src/connect.ts and src/connect.js; keep one of them`);
+  if (hasTs) return ts;
+  if (hasJs) return js;
+  return null;
+};
+
 /** The project's optional worker module, `.ts` or `.js`; null when it has none, an error naming both when it has both. */
 export const workerPathOf = (project: string): string | null => workerPathIn(join(project, "src"));
 
