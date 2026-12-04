@@ -39,5 +39,19 @@ export default {
         </lc-panel>
       `,
     },
+    {
+      title: "Inline on a narrow screen",
+      description: "inline keeps the control at the end of the line however narrow the row, as a phone's settings do.",
+      render: () => html`
+        <lc-panel padding="none" style="max-width: 320px">
+          <lc-setting-row inline label="Wi-Fi" description="Home network">
+            <lc-switch checked></lc-switch>
+          </lc-setting-row>
+          <lc-setting-row inline label="Brightness">
+            <lc-slider value="60"></lc-slider>
+          </lc-setting-row>
+        </lc-panel>
+      `,
+    },
   ],
 };
