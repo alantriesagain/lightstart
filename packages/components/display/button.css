@@ -107,6 +107,7 @@
 
   &[primary],
   &[variant="primary"] {
+    font-weight: var(--lc-button-primary-font-weight, var(--lc-button-font-weight, var(--control-weight, var(--font-bold, 700))));
     --lc-button-background: var(--lc-button-primary-background, var(--color-primary));
     --lc-button-border-color: var(--lc-button-primary-border-color, var(--color-primary));
     --lc-button-hover-border-color: var(--lc-button-primary-hover-border-color, var(--color-primary-dark));
