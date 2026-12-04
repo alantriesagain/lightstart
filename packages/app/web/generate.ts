@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { icon } from "@lightstart/light/theme/icons.js";
 import type { IconEntry } from "@lightstart/light/theme";
-import { dependencyNames, extensionPackages, isProjectApp, packageJsonOf, workerPathIn } from "../node/generate.ts";
+import { connectPathIn, dependencyNames, extensionPackages, isProjectApp, packageJsonOf, workerPathIn } from "../node/generate.ts";
 import type { AppSource, GenerationHelpers, HostGeneration, HostPrepared } from "../node/generate.ts";
 import { collectionOf, ownIcons, scanIcons } from "../node/icons.ts";
 import { sourceExtension } from "../node/source.ts";
@@ -545,7 +545,13 @@ const generation: HostGeneration = {
     }
     if (helpers.worker) {
       featureImports.push(`import { WorkerStores } from "@lightstart/app/web/worker${sourceExtension()}";`);
-      options.push('stores: new WorkerStores(() => new Worker(new URL("./worker.js", import.meta.url), { type: "module" })),');
+      const spawn = '() => new Worker(new URL("./worker.js", import.meta.url), { type: "module" })';
+      const connect = connectPathIn(src);
+      if (connect === null) options.push(`stores: new WorkerStores(${spawn}),`);
+      else {
+        featureImports.push(`import connect from "${helpers.specifierFor(from, connect)}";`);
+        options.push(`stores: new WorkerStores(() => connect(${spawn})),`);
+      }
     } else {
       featureImports.push(`import { LocalStores } from "@lightstart/app/web/local${sourceExtension()}";`);
       options.push("stores: new LocalStores(),");

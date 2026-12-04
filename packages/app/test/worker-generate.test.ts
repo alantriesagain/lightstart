@@ -2,10 +2,11 @@
 /**
  * @file The worker fixture's generation: `.light/worker.js` imports the app and
  * its models and serves them, `.light/main.js` starts with the worker stores
- * feature, and a project without `worker: true` gets the local stores.
+ * feature (connecting through the project's `src/connect.js` when it has one),
+ * and a project without `worker: true` gets the local stores.
  */
 
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +66,28 @@ const main = async (): Promise<void> => {
     }
   } finally {
     rmSync(bareProject, { recursive: true, force: true });
+  }
+
+  const connected = copy(fixture, "light-app-worker-connect-");
+  try {
+    writeFileSync(join(connected, "src", "connect.js"), "export default (spawn) => spawn();\n");
+    const generated = await generate(connected);
+    ok("a worker app with src/connect.js generates", generated !== null);
+    if (generated !== null) {
+      const entry = readFileSync(generated.main, "utf8");
+      ok("its entry imports the connect module", entry.includes('import connect from "../src/connect.js";'));
+      ok("and the stores connect through it, handed the default worker", entry.includes('stores: new WorkerStores(() => connect(() => new Worker(new URL("./worker.js", import.meta.url), { type: "module" }))),'));
+    }
+    writeFileSync(join(connected, "src", "connect.ts"), "export default (spawn: () => Worker) => spawn();\n");
+    let refused = "";
+    try {
+      await generate(connected);
+    } catch (error) {
+      refused = error instanceof Error ? error.message : String(error);
+    }
+    ok("both src/connect.ts and src/connect.js is an error naming both", refused.includes("src/connect.ts") && refused.includes("src/connect.js"));
+  } finally {
+    rmSync(connected, { recursive: true, force: true });
   }
 
   const plainProject = copy(plain, "light-app-worker-plain-");

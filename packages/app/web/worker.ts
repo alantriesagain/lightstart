@@ -82,7 +82,7 @@ export class WorkerConnection {
   }
 
   /** Open the channel over `source`; a request waits up to `REQUEST_TIMEOUT` (a large seed or a slow device). */
-  static connect(source: Worker | MessagePort): WorkerConnection {
+  static connect(source: Worker | MessagePort | Port): WorkerConnection {
     if (typeof Worker !== "undefined" && source instanceof Worker) {
       const port = portOf(source);
       return new WorkerConnection(port, client(port, { timeoutMs: REQUEST_TIMEOUT }), source, null);
@@ -253,10 +253,10 @@ export const worker: WorkerSide = workerBridge;
 
 /** The stores feature the generated entry passes when the app declares `worker: true`. */
 export class WorkerStores implements WebStoresFeature {
-  private readonly factory: () => Worker | MessagePort;
+  private readonly factory: () => Worker | MessagePort | Port;
 
-  /** Spawn the worker entry with `factory` when the run opens its stores. */
-  constructor(factory: () => Worker | MessagePort) {
+  /** Spawn the worker entry with `factory` when the run opens its stores; it may answer a `Worker`, a `MessagePort`, or any rpc `Port` (a backend's own channel). */
+  constructor(factory: () => Worker | MessagePort | Port) {
     this.factory = factory;
   }
 
