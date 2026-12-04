@@ -2,6 +2,11 @@ import { html } from "@lightstart/light/html";
 import T from "@lightstart/light/types";
 import { defineComponent } from "@lightstart/light";
 
+/** @import { Prop } from "../types.ts" */
+
+/** @type {string[]} */
+const FORWARDED = ["aria-label", "aria-labelledby", "aria-describedby"];
+
 export default defineComponent({
   tag: "lc-switch",
   props: {
@@ -18,8 +23,30 @@ export default defineComponent({
       defaultValue: "primary",
       enum: ["primary", "secondary", "success", "warning", "error"],
     }),
+    _ariaWatch: /** @type {Prop<MutationObserver | null>} */ (T.object({ reactive: false, attribute: false, defaultValue: null })),
   },
   style: true,
+
+  connected() {
+    const watch = new MutationObserver(() => this._forwardAria());
+    watch.observe(this, { attributes: true, attributeFilter: FORWARDED });
+    this._ariaWatch = watch;
+    this.$own(() => watch.disconnect());
+  },
+
+  updated() {
+    this._forwardAria();
+  },
+
+  _forwardAria() {
+    const input = this.querySelector("input.switch-native");
+    if (!(input instanceof HTMLElement)) return;
+    for (const name of FORWARDED) {
+      const value = this.getAttribute(name);
+      if (value === null) input.removeAttribute(name);
+      else input.setAttribute(name, value);
+    }
+  },
 
   /** @param {Event} e */
   handleChange(e) {
@@ -34,6 +61,7 @@ export default defineComponent({
       <label class="switch-wrapper">
         <input
           type="checkbox"
+          role="switch"
           class="switch-native"
           .checked=${this.checked}
           ?disabled=${this.disabled}
@@ -57,7 +85,9 @@ export default defineComponent({
  * @category form
  * @tag lc-switch
  *
- * A toggle switch for boolean on/off states.
+ * A toggle switch for boolean on/off states. Its native input is a `switch` to
+ * assistive technology, and takes the `aria-label`, `aria-labelledby` and
+ * `aria-describedby` the host is given (an `lc-setting-row` names it so).
  *
  * @example Basic Switch
  * ```html
