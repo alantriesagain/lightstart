@@ -64,6 +64,13 @@ describe("@lightstart/light - lc-segmented", () => {
     assert.deepEqual(seen, [{ value: "Thursday" }]);
   });
 
+  it("names its group with label, and leaves it unnamed without one", async () => {
+    const named = await mount({ attrs: { label: "Days" } });
+    assert.equal(named.querySelector(".segmented-track")?.getAttribute("aria-label"), "Days");
+    const plain = await mount();
+    assert.equal(plain.querySelector(".segmented-track")?.hasAttribute("aria-label"), false);
+  });
+
   it("with multiple, toggles each option on its own as pressed buttons in a group", async () => {
     const el = await mount({ attrs: { multiple: "" }, values: ["Thursday"] });
     assert.equal(el.querySelector(".segmented-track")?.getAttribute("role"), "group");
