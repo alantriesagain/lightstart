@@ -15,13 +15,10 @@
 
 import { ArgError, parseArgs } from "@lightstart/cli/argv.ts";
 import type { ArgsSchema } from "@lightstart/cli/types/command.ts";
-import { createAdapter, hasAdapter, registerStorageAdapter } from "@lightstart/light/model/adapter";
-import JsonlAdapter from "@lightstart/light/model/jsonl";
 import { Terminal, View, runApp } from "@lightstart/light/native/tui";
 import type { Renderer } from "@lightstart/light/native/tui";
 import { BakedClasses } from "@lightstart/light/theme/baked";
 import type { BakedEntry } from "@lightstart/light/theme/baked";
-import type { ModelSchema, StorageAdapter } from "@lightstart/light/model/types.ts";
 import { createMemoryAdapter } from "@lightstart/router/adapters/memory";
 import type { RouterAdapter } from "@lightstart/router/contracts.ts";
 import type { App } from "../index.ts";
@@ -31,7 +28,9 @@ import type { RunStore } from "../run.ts";
 import "./container.ts";
 import { openStores as openLocalStores } from "../engine.ts";
 import { MemoryAdapterType, AdapterType } from "../stores.ts";
-import { fileIO } from "./file.ts";
+import { JsonlAdapterType } from "../jsonl.ts";
+
+export { JsonlAdapterType };
 import { callMounted, handlerOf } from "./root.ts";
 
 export { currentParams, currentProfile, currentRoute, currentView, href, navigate, runningExtensions, url } from "../run.ts";
@@ -63,22 +62,6 @@ export const hostArgs: ArgsSchema = {
   scheme: { choices: ["dark", "light"], default: "dark", description: "The theme's side" },
   route: { default: "/", description: "The path the routes start at" },
 };
-
-const openJsonl = async (store: string, dir: string): Promise<StorageAdapter> => {
-  if (!hasAdapter("jsonl")) registerStorageAdapter("jsonl", JsonlAdapter);
-  const db = createAdapter("jsonl", { name: store, dir, io: fileIO(dir) });
-  await db.init();
-  return db;
-};
-
-/** JSON Lines files: a file per model in the store's folder (`at`, else `--data`). */
-export class JsonlAdapterType extends AdapterType {
-  readonly name = "jsonl";
-
-  open(app: App, store: string, at: string, _models: Record<string, ModelSchema>, _main: boolean): Promise<StorageAdapter> {
-    return openJsonl(store, at.length > 0 ? at : app.args.string("data") ?? ".data");
-  }
-}
 
 const isClass = (value: unknown): value is new () => View => typeof value === "function";
 
