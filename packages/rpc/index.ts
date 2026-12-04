@@ -108,15 +108,21 @@ interface Pending {
 const errorValue = (caught: unknown): RequestErrorValue => {
   if (!(caught instanceof Error)) return { name: "Error", message: String(caught) };
   const value: RequestErrorValue = { name: caught.name, message: caught.message };
-  for (const [key, field] of Object.entries(caught)) value[key] = field;
+  // The error's own enumerable fields (a validation `errors` map, a `status`), as JSON keeps them.
+  const erased: unknown = caught;
+  const own: unknown = JSON.parse(JSON.stringify(erased) ?? "{}");
+  if (typeof own === "object" && own !== null && !Array.isArray(own)) {
+    const fields = own as Record<string, unknown>;
+    for (const key of Object.keys(fields)) value[key] = fields[key];
+  }
   return value;
 };
 
 const errorFrom = (value: RequestErrorValue): Error => {
   const error = new Error(value.message);
   error.name = value.name;
-  for (const [key, field] of Object.entries(value))
-    if (key !== "name" && key !== "message") Reflect.set(error, key, field);
+  for (const key of Object.keys(value))
+    if (key !== "name" && key !== "message") Reflect.set(error, key, value[key]);
   return error;
 };
 
@@ -254,7 +260,9 @@ export const relay = (port: Port, events: Record<string, Emitter<unknown>>): Rel
   const local = new Map<string, Emitter<unknown>>();
   let inbound = false;
   let ignored = 0;
-  for (const [name, emitter] of Object.entries(events)) {
+  for (const name of Object.keys(events)) {
+    const emitter = events[name];
+    if (emitter === undefined) continue;
     local.set(name, emitter);
     stops.push(emitter.on((value: unknown) => {
       if (inbound) return;
