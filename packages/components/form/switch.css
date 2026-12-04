@@ -51,7 +51,7 @@
     box-shadow: var(--lc-switch-thumb-shadow, 0 1px 2px rgba(0, 0, 0, 0.25));
     border-radius: var(--lc-switch-thumb-border-radius, var(--radius-full, 9999px));
     transition: transform 0.1s ease, background-color 0.1s ease;
-    top: var(--lc-switch-padding, 0.125rem);
+    top: calc((var(--lc-switch-height, 1.5rem) - var(--lc-switch-thumb-size, 1.25rem)) / 2);
     left: var(--lc-switch-padding, 0.125rem);
   }
 
