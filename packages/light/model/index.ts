@@ -91,8 +91,13 @@ export const modelApi = (name: string, schemaOf: () => ModelSchema | undefined):
  * request `configureModel` set.
  *
  *     export default defineModel("todos", { title: T.string({ required: true }) });
+ *
+ * A schema written as `ModelSchema` (as scriptc needs a model it compiles)
+ * names its row instead: `defineModel<Todo>("todos", schema)`, with
+ * `type Todo = Row & { title: string }`; the type argument is types only.
  */
 export function defineModel<S extends ModelSchema>(name: string, schema: S): ModelApi<RowOf<S>, ModelSchema>;
+export function defineModel<R extends Row>(name: string, schema: ModelSchema): ModelApi<R, ModelSchema>;
 export function defineModel(name: string, schema: ModelSchema): unknown {
   return modelApi(name, () => schema);
 }
