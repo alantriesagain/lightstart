@@ -109,4 +109,19 @@ describe("IndexedDB adapter", () => {
     adapter = open(name, { version: "auto" });
     await adapter.init();
   });
+
+  it("an app store's database holds the models whose $store names it, main those that name none", async () => {
+    const appModels = { note: { title: T.string() }, task: { $store: "device", title: T.string({ index: true }) } };
+    const names = [`${name}-main`, `${name}-device`];
+    const main = open(names[0], { models: appModels, appStore: "main" });
+    const device = open(names[1], { models: appModels, appStore: "device", isDefaultAdapter: false });
+    const [mainDb, deviceDb] = [await main.init(), await device.init()];
+    assert.deepEqual([...mainDb.objectStoreNames], ["note"]);
+    assert.deepEqual([...deviceDb.objectStoreNames], ["task"]);
+    await device.insert("task", { id: "t1", title: "a" });
+    assert.deepEqual((await device.query("task", { where: { title: "a" } })).rows, [{ id: "t1", title: "a" }]);
+    await main.close();
+    await device.close();
+    for (const each of names) await new Promise((resolve) => { const req = indexedDB.deleteDatabase(each); req.onsuccess = req.onerror = () => resolve(undefined); });
+  });
 });

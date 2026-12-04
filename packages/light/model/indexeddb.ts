@@ -23,6 +23,8 @@ type IdbAdapter = StorageAdapter & {
   name: string,
   version: number | "auto",
   storePrefix?: string,
+  /** The app store this database keeps (a Light app's `stores`): a model is its own when its `$store` names it, or names none and this is `main`. */
+  appStore?: string,
   isDefaultAdapter?: boolean,
   _storeName(model: string): string,
   _modelBelongs(modelName: string, schema: ModelSchema | undefined): boolean,
@@ -180,6 +182,7 @@ const IndexedDBAdapter: StorageAdapter = {
     if (this.storePrefix) return modelName.startsWith(this.storePrefix);
     if (schema.$extension) return false;
     if (schema.$shadow === this.type) return true;
+    if (this.appStore !== undefined) return (storePreference ?? "main") === this.appStore;
     if (this.isDefaultAdapter) return !(storePreference && storePreference !== "indexeddb");
     return storePreference === "indexeddb";
   },
