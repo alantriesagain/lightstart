@@ -18,6 +18,25 @@ const defineModelName = (expression) => {
   return first && ts.isStringLiteral(first) ? first.text : null;
 };
 
+/**
+ * The base name of the module a default export imports its value from, when it does
+ * (`import note from "@app/models/note.ts"; export default note;`): a model shared by a package,
+ * whose own module defines it under the same name.
+ * @param {import("typescript").SourceFile} sf
+ * @param {import("typescript").Expression} exported
+ */
+const importedFrom = (sf, exported) => {
+  if (!ts.isIdentifier(exported)) return null;
+  for (const statement of sf.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const clause = statement.importClause;
+    if (!clause || clause.isTypeOnly || clause.name?.text !== exported.text) continue;
+    const base = path.posix.basename(statement.moduleSpecifier.text).replace(/\.(js|ts)$/, "");
+    return base;
+  }
+  return null;
+};
+
 export default defineRule({
   severity: "error",
   description: "a model module default-exports defineModel(...) under the module's own name",
@@ -34,6 +53,7 @@ export default defineRule({
         ctx.report({ file, offset: 0, message: `${file} has no default export; it default-exports \`defineModel("${expected}", ...)\`` });
         continue;
       }
+      if (importedFrom(sf, exported) === expected) continue;
       const resolved = resolveLocal(exported);
       const name = resolved ? defineModelName(resolved) : null;
       if (resolved === null || name === null) {
