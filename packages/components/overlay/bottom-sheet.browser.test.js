@@ -376,4 +376,38 @@ describe("@lightstart/light - lc-bottom-sheet grabber and lift", () => {
     assert.equal(sheet.style.getPropertyValue("--lc-bottom-sheet-lift"), "");
     assert.equal(sheet.expanded, false);
   });
+
+  it("dresses its backdrop and panel shadow through its variables, defaulting to the old values", async () => {
+    /** @param {Record<string, string>} vars */
+    const mountStyled = async (vars) => {
+      const wrap = document.createElement("div");
+      for (const [name, value] of Object.entries(vars)) wrap.style.setProperty(name, value);
+      const sheet = /** @type {HTMLElement & { $requestUpdate: () => Promise<unknown> }} */ (document.createElement("lc-bottom-sheet"));
+      sheet.setAttribute("open", "");
+      wrap.append(sheet);
+      document.body.append(wrap);
+      mounted.push(wrap);
+      await tick();
+      await sheet.$requestUpdate();
+      await frame();
+      const backdrop = /** @type {HTMLElement} */ (sheet.querySelector("[part~=lc-bottom-sheet-backdrop]"));
+      const panel = /** @type {HTMLElement} */ (sheet.querySelector("[part~=lc-bottom-sheet-panel]"));
+      return { backdrop, panel };
+    };
+
+    const plain = await mountStyled({});
+    const plainBackdrop = getComputedStyle(plain.backdrop);
+    const plainPanel = getComputedStyle(plain.panel);
+    assert.equal(plainBackdrop.backgroundColor, "rgba(0, 0, 0, 0.5)");
+    assert.ok(plainPanel.boxShadow.includes("rgba(0, 0, 0, 0.15)"), plainPanel.boxShadow);
+    assert.ok(plainPanel.boxShadow.includes("0px -4px 20px"), plainPanel.boxShadow);
+
+    const custom = await mountStyled({
+      "--lc-bottom-sheet-backdrop": "rgb(1, 2, 3)",
+      "--lc-bottom-sheet-shadow": "1px 2px 3px rgb(4, 5, 6)",
+    });
+    assert.equal(getComputedStyle(custom.backdrop).backgroundColor, "rgb(1, 2, 3)");
+    assert.ok(getComputedStyle(custom.panel).boxShadow.includes("rgb(4, 5, 6)"), getComputedStyle(custom.panel).boxShadow);
+    assert.ok(getComputedStyle(custom.panel).boxShadow.includes("1px 2px 3px"), getComputedStyle(custom.panel).boxShadow);
+  });
 });

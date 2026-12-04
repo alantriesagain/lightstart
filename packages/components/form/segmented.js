@@ -14,6 +14,7 @@ export default defineComponent({
     disabled: false,
     size: T.string({ defaultValue: "md", enum: ["sm", "md", "lg"] }),
     block: false,
+    scrollable: false,
     name: "",
     label: "",
   },
@@ -90,7 +91,8 @@ export default defineComponent({
  * `multiple` turns the segments into toggles: `values` holds every option that
  * is on, in the order of the options, and `change` carries the option just
  * toggled as `value` beside the new `values`. `label` names the group to
- * assistive technology.
+ * assistive technology. `scrollable` keeps every option on one line and scrolls
+ * the track sideways when they do not fit, with no scrollbar showing.
  *
  * @example
  * // Units
