@@ -11,7 +11,7 @@ const mounted = [];
 
 /** @param {Record<string, string>} [attrs] */
 const mount = async (attrs = {}) => {
-  const el = /** @type {HTMLElement & { value: string, $requestUpdate: () => Promise<unknown> }} */ (document.createElement("lc-input"));
+  const el = /** @type {HTMLElement & { value: string, ariaLabel: string, $requestUpdate: () => Promise<unknown> }} */ (document.createElement("lc-input"));
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
   document.body.append(el);
   mounted.push(el);
@@ -132,5 +132,35 @@ describe("@lightstart/light - lc-input autofill attributes", () => {
     const el = await mount({ label: "Username" });
     assert.equal(field(el).hasAttribute("autocomplete"), false);
     assert.equal(field(el).hasAttribute("autocapitalize"), false);
+  });
+});
+
+describe("@lightstart/light - lc-input aria label", () => {
+  before(() => {
+    if (!customElements.get("lc-input")) View.define("lc-input", inputDef);
+  });
+
+  it("names the field from the host's aria-label attribute", async () => {
+    const el = await mount({ "aria-label": "Title" });
+    assert.equal(field(el).getAttribute("aria-label"), "Title");
+  });
+
+  it("names the field from the ariaLabel property", async () => {
+    const el = await mount();
+    el.ariaLabel = "Title";
+    await el.$requestUpdate();
+    assert.equal(field(el).getAttribute("aria-label"), "Title");
+  });
+
+  it("leaves the field unnamed without one", async () => {
+    const el = await mount();
+    assert.equal(field(el).hasAttribute("aria-label"), false);
+  });
+
+  it("carries a property set after the field was drawn", async () => {
+    const el = await mount();
+    el.ariaLabel = "Title";
+    await el.$requestUpdate();
+    assert.equal(field(el).getAttribute("aria-label"), "Title");
   });
 });

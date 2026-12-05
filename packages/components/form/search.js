@@ -17,6 +17,7 @@ export default defineComponent({
   style: true,
   props: {
     placeholder: "",
+    ariaLabel: T.string(),
     query: "",
     open: false,
     active: -1,
@@ -239,6 +240,7 @@ export default defineComponent({
         <input
           type="search"
           class="search-input"
+          aria-label=${this.ariaLabel || nothing}
           .value=${this.query}
           placeholder=${this.placeholder || lcText("lc-search", "placeholder")}
           autocomplete="off"

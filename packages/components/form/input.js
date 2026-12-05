@@ -18,6 +18,7 @@ export default defineComponent({
     max: /** @type {Prop<string | number | null>} */ (T.any({ defaultValue: null })),
     step: /** @type {Prop<string | number | null>} */ (T.any({ defaultValue: null })),
     prefix: "",
+    ariaLabel: T.string(),
   },
   style: true,
 
@@ -42,6 +43,7 @@ export default defineComponent({
         name=${this.name || this.id || nothing}
         class="input"
         type=${this.type}
+        aria-label=${this.label ? nothing : this.ariaLabel || nothing}
         inputmode=${this.inputmode || nothing}
         autocomplete=${this.autocomplete || nothing}
         autocapitalize=${this.autocapitalize || nothing}
