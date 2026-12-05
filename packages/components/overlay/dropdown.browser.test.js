@@ -119,6 +119,25 @@ describe("@lightstart/light - lc-dropdown", () => {
     assert.equal(menu.querySelector("[data-a]").classList.contains("lc-dropdown-item"), false);
   });
 
+  it("leaves a wrapper a callback draws alone, its buttons clickable", async () => {
+    let picked = "";
+    const trigger = document.createElement("button");
+    const menu = /** @type {any} */ (document.createElement("lc-dropdown"));
+    menu.content = () => html`<div class="wrap"><button role="menuitem" @click=${() => { picked = "a"; }}>A</button></div>`;
+    document.body.append(trigger, menu);
+    mounted.push(trigger, menu);
+    await tick();
+    menu.toggle(trigger);
+    await menu.$requestUpdate();
+
+    const wrap = /** @type {HTMLElement} */ (menu.querySelector(".wrap"));
+    const button = /** @type {HTMLElement} */ (menu.querySelector("[role=menuitem]"));
+    assert.equal(getComputedStyle(wrap).cursor, "auto", "the wrapper is not dressed as a row");
+    assert.notEqual(getComputedStyle(button).pointerEvents, "none", "the wrapper's buttons keep their clicks");
+    button.click();
+    assert.equal(picked, "a");
+  });
+
   it("takes a render callback for a body that changes while it is open", async () => {
     let step = "menu";
     const trigger = document.createElement("button");

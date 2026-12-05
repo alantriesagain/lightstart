@@ -50,7 +50,9 @@
     );
   }
 
-  > * {
+  /* A row is a link or a button laid in the menu; anything else a menu draws (a wrapper holding a
+     grid, a header, a divider) keeps its own look and its children their clicks. */
+  > :is(a, button) {
     padding: var(--spacing-sm, 0.5rem) var(--spacing-md, 0.75rem);
     color: inherit;
     text-decoration: none;
