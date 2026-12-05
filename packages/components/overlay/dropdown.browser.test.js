@@ -102,6 +102,23 @@ describe("@lightstart/light - lc-dropdown", () => {
     assert.equal(document.activeElement, rows()[2], "and back again");
   });
 
+  it("lets the rows a callback draws join the arrow keys by role, without the item styles", async () => {
+    const trigger = document.createElement("button");
+    const menu = /** @type {any} */ (document.createElement("lc-dropdown"));
+    menu.content = () => html`<div class="grid"><button role="menuitem" data-a>A</button><button role="menuitem" disabled>B</button><button role="menuitem" data-c>C</button></div>`;
+    document.body.append(trigger, menu);
+    mounted.push(trigger, menu);
+    await tick();
+    menu.toggle(trigger);
+    await menu.$requestUpdate();
+
+    press("ArrowDown");
+    assert.equal(document.activeElement, menu.querySelector("[data-a]"), "the first menuitem takes the first ArrowDown");
+    press("ArrowDown");
+    assert.equal(document.activeElement, menu.querySelector("[data-c]"), "a disabled menuitem is skipped");
+    assert.equal(menu.querySelector("[data-a]").classList.contains("lc-dropdown-item"), false);
+  });
+
   it("takes a render callback for a body that changes while it is open", async () => {
     let step = "menu";
     const trigger = document.createElement("button");

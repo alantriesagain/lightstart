@@ -38,7 +38,7 @@ export default defineComponent({
   },
 
   _rows() {
-    return /** @type {HTMLElement[]} */ ([...this.querySelectorAll("button.lc-dropdown-item:not([disabled])")]);
+    return /** @type {HTMLElement[]} */ ([...this.querySelectorAll("button.lc-dropdown-item:not([disabled]), [role=menuitem]:not([disabled])")]);
   },
 
   /** @param {KeyboardEvent} e */
@@ -109,6 +109,10 @@ export default defineComponent({
  * positioning, open state, and outside-click handling.
  *
  * @slot - Raw menu content (used only when `items` and `content` are not set)
+ *
+ * Raw or `content` rows join the arrow keys with `role="menuitem"` (or as
+ * `button.lc-dropdown-item`, which also takes the rows' look), so a menu that
+ * draws its own items keeps the keyboard without the item styles.
  *
  * `content` is a render callback for a menu whose body changes while it is
  * open, which the slot cannot carry: slotted children are snapshotted once at
