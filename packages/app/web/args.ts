@@ -9,6 +9,13 @@
 import { parseArgs } from "@lightstart/cli/argv.ts";
 import type { App } from "../index.ts";
 
+/** Where a URL argument the app cannot take is reported; the page replaces it in a test. */
+export const argWarnings = {
+  write(message: string): void {
+    console.warn(message);
+  },
+};
+
 /**
  * The URL query as argv tokens for the app's own arguments: `?name=value` and a bare `?flag`; a
  * parameter the app does not declare is left out, and so is a value outside its declared choices
@@ -26,7 +33,7 @@ export const queryArgv = (app: App, search: string = globalThis.location?.search
     }
     const choices = "choices" in spec ? (spec.choices as readonly string[] | undefined) : undefined;
     if (choices !== undefined && !choices.includes(value)) {
-      console.warn(`?${key}=${value} is not one of ${choices.join(", ")}; left out`);
+      argWarnings.write(`?${key}=${value} is not one of ${choices.join(", ")}; left out`);
       continue;
     }
     out.push("--" + key, value);

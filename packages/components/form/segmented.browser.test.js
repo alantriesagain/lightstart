@@ -131,7 +131,6 @@ describe("@lightstart/light - lc-segmented", () => {
     assert.deepEqual(seen, []);
   });
 
-
   it("leaves the options' tracking and casing alone by default", async () => {
     const el = await mount();
     const option = /** @type {HTMLElement} */ (buttons(el)[0]);

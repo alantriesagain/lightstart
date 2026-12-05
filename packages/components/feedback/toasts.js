@@ -11,7 +11,7 @@
 
 import { signal } from "@lightstart/light/signals";
 
-/** @import { ToastItem, ToastQueue } from "../types.ts" */
+/** @import { ToastItem, ToastOptions, ToastQueue } from "../types.ts" */
 
 const DEFAULT_DURATION = 3000;
 const ERROR_DURATION = 5000;
@@ -24,7 +24,9 @@ let lastId = 0;
 export const toasts = {
   items: signal(/** @type {ToastItem[]} */ ([])),
 
-  show({ title = "", message = "", variant = "default", icon = "", duration, closable = true, onTap } = {}) {
+  /** @param {ToastOptions} [options] */
+  show(options = {}) {
+    const { title = "", message = "", variant = "default", icon = "", duration, closable = true, onTap } = options;
     const id = `t${(lastId += 1)}`;
     const ms = duration ?? (variant === "error" ? ERROR_DURATION : DEFAULT_DURATION);
     toasts.items.value = [...toasts.items.value, { id, title, message, variant, icon, duration: ms, closable, ...(onTap ? { onTap } : {}) }];
