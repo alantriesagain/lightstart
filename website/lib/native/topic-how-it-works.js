@@ -57,7 +57,7 @@ export default {
       blocks: [
         {
           kind: "text",
-          text: "Light compiles with the scriptc release its `package.json` pins, currently 0.4.12. While releases lacked fixes light's TypeScript core needed, the native tools ran a fork of scriptc, the latest release plus one branch per fix. Since 0.4.12 every fix light needed has landed upstream, and light builds with the stock release. `native/scriptc.js` decides which scriptc the tools run: the one named by the `SCRIPTC` environment variable, then the one in light's `node_modules`, then the one on `PATH`.",
+          text: "Light compiles with the scriptc release its `package.json` pins. While releases lacked fixes light's TypeScript core needed, the native tools ran a fork of scriptc, the latest release plus one branch per fix. Since 0.4.12 every fix light needed has landed upstream, and light builds with the stock release. `native/scriptc.js` decides which scriptc the tools run: the one named by the `SCRIPTC` environment variable, then the one in light's `node_modules`, then the one on `PATH`.",
         },
       ],
     },

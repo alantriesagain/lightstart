@@ -2,6 +2,7 @@
  * @file The `tui` kind of `light new`.
  */
 import type { Kind } from "../kinds.ts";
+import { SCRIPTC_VERSION } from "../versions.ts";
 
 /** The `tui` kind. */
 export const tui: Kind = {
@@ -27,7 +28,7 @@ export const tui: Kind = {
     eslint: "^9.17.0",
     "eslint-plugin-lit": "^2.3.1",
     globals: "^15.14.0",
-    scriptc: "0.4.16",
+    scriptc: SCRIPTC_VERSION,
     typescript: "^6.0.3",
   },
   manifest: {
