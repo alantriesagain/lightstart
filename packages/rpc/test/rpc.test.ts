@@ -230,6 +230,22 @@ const main = async (): Promise<void> => {
   }
 
   {
+    const listeners: { a: Array<(event: { data: unknown }) => void>, b: Array<(event: { data: unknown }) => void> } = { a: [], b: [] };
+    const side = (own: "a" | "b", other: "a" | "b"): Port => ({
+      postMessage: (data: unknown) => { for (const fn of [...listeners[other]]) fn({ data }); },
+      addEventListener: (_type: string, fn: (event: { data: unknown }) => void) => { listeners[own].push(fn); },
+      removeEventListener: (_type: string, fn: (event: { data: unknown }) => void) => { listeners[own] = listeners[own].filter((entry) => entry !== fn); },
+    });
+    const owner = signal(7);
+    const follower = signal(0);
+    const onOwner = mirror(side("a", "b"), "count", owner, { owner: true });
+    const onFollower = mirror(side("b", "a"), "count", follower, { owner: false });
+    eqn("a follower hears an owner that answers its hello at once", follower.peek(), 7);
+    onOwner.dispose();
+    onFollower.dispose();
+  }
+
+  {
     const { a, b, stop } = pair();
     const store = createStore({
       models: { note: { $store: "memory", title: T.string({ required: true }) } },

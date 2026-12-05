@@ -306,7 +306,8 @@ export interface MirrorSignal<T> {
  * Keep `signal` on the other side in step with this side's. The owner posts
  * its value on every change and once when the follower says hello; the
  * follower sets its signal from the owner's frames and never posts a write
- * back. One way by design: only the owner writes.
+ * back. One way by design: only the owner writes. The follower listens before
+ * it says hello, so an owner that answers at once is still heard.
  */
 export const mirror = (port: Port, name: string, signal: MirrorSignal<unknown>, options: { owner: boolean }): Mirrored => {
   const owner = options.owner;
@@ -320,8 +321,6 @@ export const mirror = (port: Port, name: string, signal: MirrorSignal<unknown>, 
       }
       port.postMessage({ kind: "mirror", signal: name, value } satisfies MirrorFrame);
     }));
-  } else {
-    port.postMessage({ kind: "hello", signal: name } satisfies HelloFrame);
   }
   const stop = listen(port, "message", (event) => {
     const frame = dataOf(event);
@@ -335,5 +334,6 @@ export const mirror = (port: Port, name: string, signal: MirrorSignal<unknown>, 
     if (!owner && carried.kind === "mirror") signal.value = carried.value;
   });
   stops.push(stop);
+  if (!owner) port.postMessage({ kind: "hello", signal: name } satisfies HelloFrame);
   return { dispose: () => { for (const off of stops) off(); } };
 };
