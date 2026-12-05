@@ -187,13 +187,14 @@ export default {
 
 ## Composing your own components
 
-Eight mixins carry behaviour that more than one component needs. List them under `mixins: []`:
+Nine mixins carry behaviour that more than one component needs. List them under `mixins: []`:
 
 | Mixin | What the host gets |
 |---|---|
 | `withFormControl` | label, name, value, disabled, required, size and variant props, and an id for the inner native control |
 | `withClickOutside()` | `onClickOutside(e)` whenever a click lands outside the host |
 | `withEscapeKey` | `onEscape()` while mounted |
+| `withKeyTap()` | `onKeyTap(event)` when one modifier key is pressed and released alone |
 | `withOverlay()` | a place on the overlay stack while open: scroll lock, focus restore, and Escape delivered only to the topmost layer |
 | `withPopover` | a layer anchored to whatever opened it, with `toggle(trigger)`, `_open(trigger)` and `_close()` |
 | `withPointerDrag()` | a drag the host follows: `onDragStart`, `onDragMove` once per frame, `onDragEnd` |

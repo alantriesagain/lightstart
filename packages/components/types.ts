@@ -480,6 +480,11 @@ export interface EscapeKeyHost {
   onEscape?(e: KeyboardEvent): void;
 }
 
+/** mixins/key-tap.js: the hook a host answers, handed the tap's keyup. */
+export interface KeyTapHost {
+  onKeyTap?(e: KeyboardEvent): void;
+}
+
 /** mixins/pull-to-refresh.js: the hook a host refreshes in; the indicator holds until it settles. */
 export interface PullToRefreshHost {
   onRefresh?(): unknown;
