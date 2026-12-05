@@ -27,12 +27,14 @@ import { defineMixin } from "@lightstart/light";
  * `axisProp`, the name of a host property that holds the axis, for a host
  * whose direction is a setting; `threshold` in px (default 60), `ratio` (how
  * far the chosen axis must beat the other, default 1), `enabled` (a property
- * name read at `pointerdown`), and `pointerTypes` (which input kinds count,
- * default all: pass `["touch"]` for a gesture only a finger should make).
+ * name read at `pointerdown`), `pointerTypes` (which input kinds count,
+ * default all: pass `["touch"]` for a gesture only a finger should make), and
+ * `ignore` (a selector: a press whose target is inside a match starts no
+ * swipe, so a text field or a `.no-swipe` area keeps its own gesture).
  *
- * @param {{ axis?: "x" | "y", axisProp?: string, threshold?: number, ratio?: number, enabled?: string, pointerTypes?: string[] }} [options]
+ * @param {{ axis?: "x" | "y", axisProp?: string, threshold?: number, ratio?: number, enabled?: string, pointerTypes?: string[], ignore?: string }} [options]
  */
-export const withSwipeThreshold = ({ axis = "x", axisProp, threshold = 60, ratio = 1, enabled, pointerTypes } = {}) =>
+export const withSwipeThreshold = ({ axis = "x", axisProp, threshold = 60, ratio = 1, enabled, pointerTypes, ignore } = {}) =>
   defineMixin({
     props: {
       _swipe: /** @type {Prop<SwipeStart | null>} */ (T.object({ reactive: false, defaultValue: null })),
@@ -44,6 +46,7 @@ export const withSwipeThreshold = ({ axis = "x", axisProp, threshold = 60, ratio
         const point = /** @type {PointerEvent} */ (e);
         if (enabled && !this[enabled]) return;
         if (pointerTypes && !pointerTypes.includes(point.pointerType)) return;
+        if (ignore && point.target instanceof Element && point.target.closest(ignore)) return;
         this._swipe = { pointerId: point.pointerId, x: point.clientX, y: point.clientY };
       });
 

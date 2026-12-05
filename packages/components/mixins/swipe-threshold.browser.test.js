@@ -140,6 +140,18 @@ describe("@lightstart/light - withSwipeThreshold", () => {
     assert.deepEqual(host.log, [1]);
   });
 
+  it("starts no swipe from inside an ignored element", async () => {
+    const host = await mount(defineHost({ axis: "x", ignore: "input, textarea, .no-swipe" }));
+    host.innerHTML = `<input><span class="no-swipe"><b>inner</b></span><em>outside</em>`;
+
+    swipe(/** @type {any} */ (host.querySelector("input")), { from: [0, 0], to: [200, 0] });
+    swipe(/** @type {any} */ (host.querySelector(".no-swipe b")), { from: [0, 0], to: [200, 0] });
+    assert.deepEqual(host.log, [], "a press inside the ignored element travels nowhere");
+
+    swipe(/** @type {any} */ (host.querySelector("em")), { from: [0, 0], to: [200, 0] });
+    assert.deepEqual(host.log, [1], "the same press outside it still swipes");
+  });
+
   it("lets only the pointer that started a gesture end it", async () => {
     const host = await mount(defineHost({ axis: "x" }));
 

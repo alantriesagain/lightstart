@@ -1,6 +1,6 @@
 # @lightstart/components
 
-129 components, eight mixins, twelve libs, two stores, in the `@lightstart/components` package. Consumer docs are
+129 components, nine mixins, twelve libs, two stores, in the `@lightstart/components` package. Consumer docs are
 in [README.md](./README.md); this file is what to know before editing them.
 
 ## Adding a component
@@ -77,6 +77,7 @@ comments saying so.
 | `withFormControl` | every form control |
 | `withClickOutside()` | select, dropdown, search, popover |
 | `withEscapeKey` | overlays, and the IDE's task selection |
+| `withKeyTap()` | a desktop shell's Start menu on a lone Super/Meta key |
 | `withOverlay()` | modal, drawer, sheet, dropdown, stories |
 | `withPopover` | dropdown, popover, icon-picker |
 | `withPointerDrag()` | divider, split-pane, float-panel (capture); drag-panel, bottom-sheet (`capture: false, touchFallback: true`); `withPullToRefresh` (also `mouse: false`, and `dragYields` handing every move but a pull back to the page's scroll) |
