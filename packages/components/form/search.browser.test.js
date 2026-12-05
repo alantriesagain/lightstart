@@ -360,3 +360,38 @@ describe("@lightstart/light - lc-search", () => {
     assert.ok(icon.left > box.left + box.width / 2, "the icon sits in the right half");
   });
 });
+
+describe("@lightstart/light - lc-search aria label", () => {
+  before(() => {
+    if (!customElements.get("lc-search")) View.define("lc-search", searchDef);
+  });
+
+  it("names the field from the host's aria-label attribute", async () => {
+    const el = /** @type {any} */ (document.createElement("lc-search"));
+    el.setAttribute("aria-label", "Title");
+    el.docs = DOCS;
+    document.body.append(el);
+    mounted.push(el);
+    await tick();
+    await el.$requestUpdate();
+
+    assert.equal(el.querySelector("input").getAttribute("aria-label"), "Title");
+  });
+
+  it("names the field from the ariaLabel property", async () => {
+    const el = await mount({ ariaLabel: "Title" });
+    assert.equal(el.querySelector("input").getAttribute("aria-label"), "Title");
+  });
+
+  it("leaves the field unnamed without one", async () => {
+    const el = await mount();
+    assert.equal(el.querySelector("input").hasAttribute("aria-label"), false);
+  });
+
+  it("carries a property set after the field was drawn", async () => {
+    const el = await mount();
+    el.ariaLabel = "Title";
+    await el.$requestUpdate();
+    assert.equal(el.querySelector("input").getAttribute("aria-label"), "Title");
+  });
+});
