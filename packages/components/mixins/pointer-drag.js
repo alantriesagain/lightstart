@@ -11,15 +11,24 @@ import { defineMixin } from "@lightstart/light";
  * into one animation frame, and releases everything on teardown. The host
  * declares what the deltas mean.
  *
- * Three hooks, all optional: `onDragStart({ x, y, event })` to snapshot
- * whatever the move needs, `onDragMove({ dx, dy, x, y })` once per frame, and
- * `onDragEnd({ dx, dy, x, y, cancelled })`. A pending frame is flushed before
+ * Three hooks, all optional: `onDragStart({ x, y, event, pointerId, time })`
+ * to snapshot whatever the move needs, `onDragMove({ dx, dy, x, y, pointerId,
+ * time })` once per frame, and `onDragEnd({ dx, dy, x, y, cancelled,
+ * pointerId, time })`. `time` is the event's `timeStamp` (for `onDragMove`,
+ * the latest coalesced move's), so a host can measure a fling from the events.
+ * `onDragEnd` reports the `pointerup` (or `pointercancel`) event's own `x`,
+ * `y`, `dx` and `dy`, not the last move's. A pending frame is flushed before
  * `onDragEnd`, so the host never ends a drag one frame behind the finger.
  * While a drag runs the host carries a `dragging` attribute, which is where
  * `user-select: none` and a held cursor belong. A host that shares its area
  * with a scroller may also answer `dragYields({ dx, dy })`: true hands that
  * move back to the page, which ends the drag as cancelled and leaves the
  * browser to scroll, rather than holding the page still under the finger.
+ * With `multiple: true` every pointer that goes down starts its own drag:
+ * each pays its own `pointerId`, its moves are batched per frame per pointer,
+ * and its end is reported on its own. That is what an on-screen keyboard needs
+ * when typing overlaps presses; without it a second pointer is ignored while
+ * a drag runs.
  *
  *   import { defineComponent } from "@lightstart/light";
  *   import { withPointerDrag } from "@lightstart/components/mixins/pointer-drag.js";
@@ -40,12 +49,14 @@ import { defineMixin } from "@lightstart/light";
  * false puts move, up and cancel on `document` for the duration instead, for
  * a drag that has to coexist with a scroller inside it), and `touchFallback`
  * (also drive the gesture from raw touch events, and let the pointer path
- * ignore `pointerType === "touch"`), and `mouse` (default true: false leaves a
- * mouse alone, so a touch gesture never costs a desktop its text selection).
+ * ignore `pointerType === "touch"`), `mouse` (default true: false leaves a
+ * mouse alone, so a touch gesture never costs a desktop its text selection),
+ * and `multiple` (default false: true lets every pointer start its own drag
+ * at once, each with its own `pointerId`, so overlapping presses stay apart).
  *
- * @param {{ handle?: string, enabled?: string, capture?: boolean, touchFallback?: boolean, mouse?: boolean }} [options]
+ * @param {{ handle?: string, enabled?: string, capture?: boolean, touchFallback?: boolean, mouse?: boolean, multiple?: boolean }} [options]
  */
-export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback = false, mouse = true } = {}) =>
+export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback = false, mouse = true, multiple = false } = {}) =>
   defineMixin({
     props: {
       _drag: /** @type {Prop<DragState | null>} */ (T.object({ reactive: false, defaultValue: null })),
@@ -64,10 +75,36 @@ export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback
         return false;
       };
 
+      /** @type {Map<number, import("../types.ts").DragState & { time: number }>} */
+      const drags = new Map();
+      /** @type {Set<number>} */
+      const pending = new Set();
+
+      const syncDrag = () => {
+        const first = drags.values().next();
+        this._drag = first.done ? null : first.value;
+        if (first.done) this.removeAttribute("dragging");
+        else this.setAttribute("dragging", "");
+      };
+
+      /** @param {number} pointerId */
+      const flushOne = (pointerId) => {
+        if (!pending.delete(pointerId)) return;
+        const d = drags.get(pointerId);
+        if (!d) return;
+        const payload = { dx: d.dx, dy: d.dy, x: d.x, y: d.y, pointerId, time: d.time };
+        host.onDragMove?.(payload);
+      };
+
       const flush = () => {
         this._dragRaf = 0;
-        const d = this._drag;
-        if (d) host.onDragMove?.({ dx: d.dx, dy: d.dy, x: d.x, y: d.y });
+        for (const pointerId of pending) {
+          const d = drags.get(pointerId);
+          if (!d) continue;
+          const payload = { dx: d.dx, dy: d.dy, x: d.x, y: d.y, pointerId, time: d.time };
+          host.onDragMove?.(payload);
+        }
+        pending.clear();
       };
 
       /**
@@ -77,37 +114,62 @@ export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback
        * @param {Event} event
        */
       const begin = (pointerId, x, y, event) => {
-        this._drag = { pointerId, startX: x, startY: y, x, y, dx: 0, dy: 0 };
-        this.setAttribute("dragging", "");
-        host.onDragStart?.({ x, y, event });
+        const d = { pointerId, startX: x, startY: y, x, y, dx: 0, dy: 0, time: event.timeStamp };
+        drags.set(pointerId, d);
+        syncDrag();
+        const payload = { x, y, event, pointerId, time: event.timeStamp };
+        host.onDragStart?.(payload);
       };
 
       /**
+       * @param {number} pointerId
        * @param {number} x
        * @param {number} y
+       * @param {number} time
        */
-      const move = (x, y) => {
-        const d = this._drag;
+      const move = (pointerId, x, y, time) => {
+        const d = drags.get(pointerId);
         if (!d) return;
         d.x = x;
         d.y = y;
         d.dx = x - d.startX;
         d.dy = y - d.startY;
+        d.time = time;
+        pending.add(pointerId);
         if (this._dragRaf) return;
         this._dragRaf = requestAnimationFrame(flush);
       };
 
-      /** @param {boolean} cancelled */
-      const end = (cancelled) => {
-        const d = this._drag;
+      /**
+       * @param {number} pointerId
+       * @param {boolean} cancelled
+       * @param {number} [x]
+       * @param {number} [y]
+       * @param {number} [time]
+       */
+      const end = (pointerId, cancelled, x, y, time) => {
+        const d = drags.get(pointerId);
         if (!d) return;
-        if (this._dragRaf) {
+        flushOne(pointerId);
+        drags.delete(pointerId);
+        if (pending.size === 0 && this._dragRaf) {
           cancelAnimationFrame(this._dragRaf);
-          flush();
+          this._dragRaf = 0;
         }
-        this._drag = null;
-        this.removeAttribute("dragging");
-        host.onDragEnd?.({ dx: d.dx, dy: d.dy, x: d.x, y: d.y, cancelled });
+        const endX = x ?? d.x;
+        const endY = y ?? d.y;
+        const endTime = time ?? d.time;
+        syncDrag();
+        const payload = {
+          dx: endX - d.startX,
+          dy: endY - d.startY,
+          x: endX,
+          y: endY,
+          cancelled,
+          pointerId,
+          time: endTime,
+        };
+        host.onDragEnd?.(payload);
       };
 
       /** @type {(() => void) | null} */
@@ -119,44 +181,46 @@ export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback
       };
 
       /**
+       * @param {number} pointerId
        * @param {number} x
        * @param {number} y
        * @returns {boolean}
        */
-      const yields = (x, y) => {
-        const d = this._drag;
+      const yields = (pointerId, x, y) => {
+        const d = drags.get(pointerId);
         return Boolean(d && host.dragYields?.({ dx: x - d.startX, dy: y - d.startY }));
       };
 
       const onPointerMove = /** @type {EventListener} */ ((e) => {
         const point = /** @type {PointerEvent} */ (e);
-        if (point.pointerId !== this._drag?.pointerId) return;
-        if (yields(point.clientX, point.clientY)) {
-          release();
-          end(true);
+        if (!drags.has(point.pointerId)) return;
+        if (yields(point.pointerId, point.clientX, point.clientY)) {
+          end(point.pointerId, true);
+          if (drags.size === 0) release();
           return;
         }
-        move(point.clientX, point.clientY);
+        move(point.pointerId, point.clientX, point.clientY, point.timeStamp);
       });
 
       const onPointerEnd = /** @type {EventListener} */ ((e) => {
         const point = /** @type {PointerEvent} */ (e);
-        if (point.pointerId !== this._drag?.pointerId) return;
+        if (!drags.has(point.pointerId)) return;
         if (capture && this.hasPointerCapture(point.pointerId)) this.releasePointerCapture(point.pointerId);
-        release();
-        end(e.type === "pointercancel");
+        end(point.pointerId, e.type === "pointercancel", point.clientX, point.clientY, point.timeStamp);
+        if (drags.size === 0) release();
       });
 
       const onPointerDown = /** @type {EventListener} */ ((e) => {
         const point = /** @type {PointerEvent} */ (e);
-        if (this._drag) return;
+        if (!multiple && drags.size > 0) return;
+        if (drags.has(point.pointerId)) return;
         if (enabled && !this[enabled]) return;
         if (touchFallback && point.pointerType === "touch") return;
         if (point.pointerType === "mouse" && (!mouse || point.button !== 0)) return;
         if (!onHandle(e)) return;
         e.preventDefault();
         if (capture) this.setPointerCapture(point.pointerId);
-        else {
+        else if (!detachWindow) {
           document.addEventListener("pointermove", onPointerMove);
           document.addEventListener("pointerup", onPointerEnd);
           document.addEventListener("pointercancel", onPointerEnd);
@@ -187,28 +251,28 @@ export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback
         const TOUCH_ID = -1;
         const onTouchStart = /** @type {EventListener} */ ((e) => {
           const touch = /** @type {TouchEvent} */ (e);
-          if (this._drag || touch.touches.length !== 1) return;
+          if (drags.size || touch.touches.length !== 1) return;
           if (enabled && !this[enabled]) return;
           if (!onHandle(e)) return;
           begin(TOUCH_ID, touch.touches[0].clientX, touch.touches[0].clientY, e);
         });
         const onTouchMove = /** @type {EventListener} */ ((e) => {
           const touch = /** @type {TouchEvent} */ (e);
-          if (this._drag?.pointerId !== TOUCH_ID) return;
+          if (!drags.has(TOUCH_ID)) return;
           const { clientX, clientY } = touch.touches[0];
-          if (yields(clientX, clientY)) {
-            end(true);
+          if (yields(TOUCH_ID, clientX, clientY)) {
+            end(TOUCH_ID, true);
             return;
           }
           touch.preventDefault();
-          move(clientX, clientY);
+          move(TOUCH_ID, clientX, clientY, e.timeStamp);
         });
         const onTouchEnd = /** @type {EventListener} */ ((e) => {
           const touch = /** @type {TouchEvent} */ (e);
-          if (this._drag?.pointerId !== TOUCH_ID) return;
+          if (!drags.has(TOUCH_ID)) return;
           const last = touch.changedTouches[0];
-          if (last) move(last.clientX, last.clientY);
-          end(e.type === "touchcancel");
+          if (last) move(TOUCH_ID, last.clientX, last.clientY, e.timeStamp);
+          end(TOUCH_ID, e.type === "touchcancel");
         });
         this.addEventListener("touchstart", onTouchStart, { passive: true });
         this.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -226,6 +290,8 @@ export const withPointerDrag = ({ handle, enabled, capture = true, touchFallback
         release();
         if (this._dragRaf) cancelAnimationFrame(this._dragRaf);
         this._dragRaf = 0;
+        drags.clear();
+        pending.clear();
         this._drag = null;
       });
     },

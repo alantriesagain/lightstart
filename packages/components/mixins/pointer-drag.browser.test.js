@@ -53,6 +53,44 @@ const defineHost = (options) => {
   return tag;
 };
 
+/**
+ * A host that keeps every payload whole, so a case can read `pointerId`,
+ * `time` and the release point that the short log above leaves out.
+ * @param {Parameters<typeof withPointerDrag>[0]} options
+ * @returns {string}
+ */
+const defineDetailedHost = (options) => {
+  const tag = `drag-detail-${++seq}`;
+  View.define(tag, defineComponent({
+    mixins: [withPointerDrag(options)],
+    tag,
+    props: {
+      events: /** @type {import("../types.ts").Prop<Record<string, unknown>[]>} */ (
+        T.object({ reactive: false, defaultValue: null })
+      ),
+    },
+    connected() {
+      this.events = [];
+    },
+    /** @param {import("../types.ts").DragStart} d */
+    onDragStart(d) {
+      this.events.push({ type: "start", ...d });
+    },
+    /** @param {import("../types.ts").DragMove} d */
+    onDragMove(d) {
+      this.events.push({ type: "move", ...d });
+    },
+    /** @param {import("../types.ts").DragEnd} d */
+    onDragEnd(d) {
+      this.events.push({ type: "end", ...d });
+    },
+    render() {
+      return html`<i part="grip"></i>`;
+    },
+  }));
+  return tag;
+};
+
 /** @type {Element[]} */
 const mounted = [];
 
@@ -73,9 +111,10 @@ const mount = async (tag) => {
  * @param {EventTarget} target
  * @param {string} type
  * @param {{ x?: number, y?: number, id?: number, button?: number, pointerType?: string }} [init]
+ * @returns {PointerEvent}
  */
-const point = (target, type, { x = 0, y = 0, id = 1, button = 0, pointerType = "mouse" } = {}) =>
-  target.dispatchEvent(new PointerEvent(type, {
+const point = (target, type, { x = 0, y = 0, id = 1, button = 0, pointerType = "mouse" } = {}) => {
+  const event = new PointerEvent(type, {
     pointerId: id,
     clientX: x,
     clientY: y,
@@ -84,7 +123,10 @@ const point = (target, type, { x = 0, y = 0, id = 1, button = 0, pointerType = "
     bubbles: true,
     composed: true,
     cancelable: true,
-  }));
+  });
+  target.dispatchEvent(event);
+  return event;
+};
 
 /** @param {any} host */
 const grip = (host) => /** @type {Element} */ (host.querySelector("[part=grip]"));
@@ -202,13 +244,86 @@ describe("@lightstart/light - withPointerDrag", () => {
   it("ignores a second pointer while one drag runs", async () => {
     const host = await mount(defineHost({}));
 
-    point(host, "pointerdown", { x: 0, y: 0, id: 1 });
-    point(host, "pointerdown", { x: 300, y: 300, id: 2 });
+    const first = point(host, "pointerdown", { x: 0, y: 0, id: 1 });
+    const second = point(host, "pointerdown", { x: 300, y: 300, id: 2 });
     point(host, "pointermove", { x: 300, y: 300, id: 2 });
     point(host, "pointermove", { x: 10, y: 0, id: 1 });
     await frame();
 
     assert.deepEqual(host.log, ["start 0,0", "move 10,0"], "the second finger never joins the first one's drag");
+    assert.equal(first.defaultPrevented, true, "the first pointer's press is taken");
+    assert.equal(second.defaultPrevented, false, "the ignored second pointer's press is left alone");
+  });
+
+  it("runs two pointers at once when `multiple`, each on its own id", async () => {
+    const host = await mount(defineDetailedHost({ multiple: true }));
+
+    const first = point(host, "pointerdown", { x: 0, y: 0, id: 1 });
+    const second = point(host, "pointerdown", { x: 100, y: 100, id: 2 });
+    assert.equal(first.defaultPrevented, true, "the first press is taken");
+    assert.equal(second.defaultPrevented, true, "and so is the second, so a focused field keeps focus");
+
+    point(host, "pointermove", { x: 10, y: 0, id: 1 });
+    point(host, "pointermove", { x: 90, y: 80, id: 2 });
+    await frame();
+
+    const moves = host.events.filter((/** @type {any} */ e) => e.type === "move");
+    assert.deepEqual(
+      moves.map((/** @type {any} */ e) => [e.pointerId, e.dx, e.dy]),
+      [[1, 10, 0], [2, -10, -20]],
+      "each pointer moves on its own start point",
+    );
+
+    point(host, "pointerup", { x: 15, y: 5, id: 1 });
+    point(host, "pointerup", { x: 80, y: 70, id: 2 });
+    await frame();
+
+    const starts = host.events.filter((/** @type {any} */ e) => e.type === "start");
+    const ends = host.events.filter((/** @type {any} */ e) => e.type === "end");
+    assert.deepEqual(starts.map((/** @type {any} */ e) => e.pointerId), [1, 2], "each pointer starts its own drag");
+    assert.deepEqual(
+      ends.map((/** @type {any} */ e) => [e.pointerId, e.dx, e.dy]),
+      [[1, 15, 5], [2, -20, -30]],
+      "and ends on its own release point, while the other is still down",
+    );
+  });
+
+  it("carries the event time, increasing across a drag's moves", async () => {
+    const host = await mount(defineDetailedHost({}));
+
+    point(host, "pointerdown", { x: 0, y: 0 });
+    point(host, "pointermove", { x: 1, y: 0 });
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    point(host, "pointermove", { x: 2, y: 0 });
+    await frame();
+    point(host, "pointerup", { x: 2, y: 0 });
+
+    const start = host.events.find((/** @type {any} */ e) => e.type === "start");
+    const moves = host.events.filter((/** @type {any} */ e) => e.type === "move");
+    const end = host.events.find((/** @type {any} */ e) => e.type === "end");
+    assert.equal(typeof start.time, "number", "start carries the press time");
+    assert.equal(typeof moves[0].time, "number", "each move carries its event time");
+    assert.ok(moves[1].time > moves[0].time, "a later move carries a later time");
+    assert.equal(typeof end.time, "number", "the end carries the release time");
+  });
+
+  it("reports the release point, not the last move's, to `onDragEnd`", async () => {
+    const host = await mount(defineDetailedHost({}));
+
+    point(host, "pointerdown", { x: 0, y: 0 });
+    point(host, "pointermove", { x: 40, y: 12 });
+    point(host, "pointerup", { x: 50, y: 20 });
+    await frame();
+
+    const move = host.events.find((/** @type {any} */ e) => e.type === "move");
+    const end = host.events.find((/** @type {any} */ e) => e.type === "end");
+    assert.deepEqual([move.x, move.y], [40, 12], "the pending move still reaches `onDragMove` first");
+    assert.deepEqual(
+      [end.x, end.y, end.dx, end.dy],
+      [50, 20, 50, 20],
+      "the end is where the pointer went up, travelled from the start",
+    );
   });
 
   it("releases the pending frame when the host goes away mid-drag", async () => {
