@@ -42,3 +42,6 @@ packages:
   - 'packages/anim'
   - 'packages/admin'
   - 'benchmarks'
+
+onlyBuiltDependencies:
+  - scriptc

@@ -64,11 +64,6 @@
       "noAny": {}
     }
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "scriptc"
-    ]
-  },
   "engines": {
     "node": ">=22.13.0"
   }
