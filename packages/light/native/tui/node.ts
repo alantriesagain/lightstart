@@ -20,6 +20,11 @@ import { applyClasses, classStyler, markExplicit } from "./classes.ts";
 import type { ViewCore } from "../../view/core.ts";
 import type { EventBinding } from "../../html/parts.ts";
 import type { MeasureCache, ScrollState, TextLayout } from "./layout.ts";
+import type { Clip } from "./paint.ts";
+import type { Screen } from "./screen.ts";
+
+/** A node's own painting into the screen, after its background and border. */
+export type PaintSelf = (screen: Screen, clip: Clip, x: number, y: number, w: number, h: number, style: Style) => void;
 
 export type PropValue = string | number | boolean | null;
 
@@ -191,6 +196,7 @@ export class TElement extends TNode {
   explicitProps: number;
   classProps: number;
   states: number;
+  paintSelf: PaintSelf | null;
 
   /**
    * @param kind box, text, span, input or fragment
@@ -212,6 +218,7 @@ export class TElement extends TNode {
     this.handlers = [];
     this.owner = null;
     this.attached = false;
+    this.paintSelf = null;
   }
 
   insertBefore(node: TNode, ref: TNode | null) {

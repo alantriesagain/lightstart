@@ -1,5 +1,6 @@
-import { Screen } from "./screen.ts";
-import { PixelCanvas, areaChart, drawText, mix, rgb } from "./pixels.ts";
+import { Caret, Clip, DEFAULT_STYLE, Screen, TRoot, frames, html, layout, paint, render } from "./index.ts";
+import { PixelCanvas, areaChart, barText, drawText, glow, heatmap, mix, rgb, stackedArea, strip } from "./pixels.ts";
+import "./dashboard.ts";
 import { done, eq, eqn, ok } from "../assert.ts";
 
 const BLACK = rgb(0, 0, 0);
@@ -75,6 +76,86 @@ eqn("the width is the columns", canvas.width, 4);
   const mid = red(c.get(3, 1));
   const bottom = red(c.get(3, 2));
   ok("colors get brighter toward the top", top > mid && mid > bottom);
+}
+
+{
+  const c = new PixelCanvas(1, 4);
+  c.clear(BLACK);
+  stackedArea(c, 0, 0, 1, 4, [[2], [4]], 4, [[RED, RED], [BLUE, BLUE]]);
+  ok("the lower layer fills from the bottom", red(c.get(0, 3)) > 200 && (c.get(0, 3) & 255) < 60);
+  ok("the next layer starts at the first layer's value", red(c.get(0, 2)) > 200);
+  ok("the upper layer fills to its own value", (c.get(0, 1) & 255) > 200 && red(c.get(0, 1)) < 60);
+  ok("the upper layer's top is brighter", (c.get(0, 0) & 255) >= (c.get(0, 1) & 255));
+}
+
+{
+  const c = new PixelCanvas(19, 2);
+  const bg = rgb(1, 2, 3);
+  const dark = rgb(10, 10, 10);
+  const bright = rgb(250, 250, 250);
+  c.clear(bg);
+  heatmap(c, 0, 0, 19, 2, [0, 0.25, 0.5, 0.75, 1], 5, 1, 1, dark, bright, 1);
+  eqn("the first cell is dark", red(c.get(0, 0)), 10);
+  eqn("the second cell is a step brighter", red(c.get(4, 0)), 70);
+  eqn("the middle cell is the third of five steps", red(c.get(8, 0)), 130);
+  eqn("the fourth cell is a step brighter", red(c.get(12, 0)), 190);
+  eqn("the last cell is bright", red(c.get(16, 0)), 250);
+  eqn("the gap keeps the background", c.get(3, 0), bg);
+}
+
+{
+  const c = new PixelCanvas(12, 12);
+  c.clear(BLACK);
+  glow(c, 6, 6, 4, WHITE);
+  ok("the glow is brightest at the center", red(c.get(6, 6)) > red(c.get(3, 6)));
+  ok("the glow fades with distance", red(c.get(3, 6)) > red(c.get(2, 6)));
+}
+
+{
+  const c = new PixelCanvas(8, 1);
+  c.clear(BLACK);
+  strip(c, 0, 0, 8, 1, [[0, 0, 0, 0], [4, 0, 0, 10]]);
+  ok("a young mark is bright", red(c.get(0, 0)) > red(c.get(4, 0)));
+  ok("a mark runs for more than one pixel", red(c.get(0, 0)) >= red(c.get(1, 0)));
+}
+
+{
+  eq("a zero bar is empty", barText(0, 4), "");
+  eq("half of one cell is a half block", barText(0.5, 1), "▌");
+  eq("two and a quarter cells", barText(2.25, 4), "██▎");
+  eq("a full bar", barText(4, 4), "████");
+}
+
+{
+  const root = new TRoot();
+  let changed = false;
+  let calls = 0;
+  let cols = 0;
+  let rows = 0;
+  /** @param {PixelCanvas} c */
+  const draw = (c) => {
+    calls++;
+    cols = c.cols;
+    rows = c.rows;
+    c.clear(BLACK);
+    c.set(0, 0, changed ? GREEN : RED);
+  };
+  render(html`<pixel-canvas width=4 height=2 .draw=${draw}></pixel-canvas>`, root);
+  frames.flush();
+  layout(root, 10, 5, DEFAULT_STYLE);
+  const first = new Screen(10, 5);
+  paint(root, first, new Clip(0, 0, 10, 5), DEFAULT_STYLE, new Caret(), null);
+  eqn("the element called its draw callback", calls, 1);
+  eqn("the canvas is the box's columns", cols, 4);
+  eqn("the canvas has two pixels per row", rows, 2);
+  eq("the top pixel becomes the cell's fg", String(first.styleAt(0).fg), String(RED));
+  changed = true;
+  const second = new Screen(10, 5);
+  paint(root, second, new Clip(0, 0, 10, 5), DEFAULT_STYLE, new Caret(), null);
+  eq("a second paint calls the callback again", String(second.styleAt(0).fg), String(GREEN));
+  let differences = 0;
+  for (let i = 0; i < first.w * first.h; i++) if (first.glyph[i] !== second.glyph[i] || first.fg[i] !== second.fg[i] || first.bg[i] !== second.bg[i]) differences++;
+  eqn("one changed pixel changes one cell", differences, 1);
 }
 
 done();

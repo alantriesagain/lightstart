@@ -306,6 +306,7 @@ export const paint = (node: TNode, screen: Screen, clip: Clip, inherited: Style,
     }
     if (node.border && node.borderStyle === "cell") drawCellBorder(screen, clip, node, style, inherited);
     else if (node.border) drawBorder(screen, clip, node, style);
+    if (node.paintSelf !== null) node.paintSelf(screen, clip, node.x, node.y, node.w, node.h, style);
     const pad = node.padding + (node.border ? 1 : 0);
     const tabRow = tabRowOf(node);
     const inner = clip.intersect(node.x + pad, node.y + pad + tabRow, node.w - pad * 2, node.h - pad * 2 - tabRow);

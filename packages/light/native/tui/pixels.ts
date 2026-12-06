@@ -133,8 +133,8 @@ export class PixelCanvas {
   }
 }
 
-/** Draw `text` in the 5x7 pixel font at `x`, `y` (pixels), `scale` 1 or 2. */
-export const drawText = (canvas: PixelCanvas, x: number, y: number, text: string, rgb: number, scale: number): void => {
+/** Draw `text` in the 5x7 pixel font at `x`, `y` (pixels), `scale` 1 or 2, scale 1 when not given. */
+export const drawText = (canvas: PixelCanvas, x: number, y: number, text: string, rgb: number, scale: number = 1): void => {
   const s = scale < 1 ? 1 : Math.round(scale);
   const advance = (FONT_WIDTH + 1) * s;
   for (let i = 0; i < text.length; i++) {
@@ -172,4 +172,128 @@ export const areaChart = (canvas: PixelCanvas, x: number, y: number, w: number, 
       canvas.blend(x + col, py, color, alpha);
     }
   }
+};
+
+/**
+ * A stacked area chart: `series` are cumulative boundaries from the bottom up,
+ * so column `i` of series `j` fills from the value series `j - 1` for that
+ * column to its own, with the `[top, bottom]` gradient of `colors[j]`.
+ */
+export const stackedArea = (canvas: PixelCanvas, x: number, y: number, w: number, h: number, series: number[][], top: number, colors: number[][]): void => {
+  if (w <= 0 || h <= 0 || top <= 0 || series.length === 0 || colors.length === 0) return;
+  const count = series[0].length;
+  const fade = Math.floor(w / 4);
+  for (let col = 0; col < w; col++) {
+    const at = count - w + col;
+    if (at < 0 || at >= count) continue;
+    const alpha = col < fade && fade > 0 ? (col + 1) / fade : 1;
+    let base = 0;
+    for (let layer = 0; layer < series.length; layer++) {
+      const values = series[layer];
+      if (at >= values.length) continue;
+      let value = values[at];
+      if (value < 0) value = 0;
+      if (value > top) value = top;
+      const height = Math.round((value / top) * h);
+      if (height <= base) continue;
+      const pair = colors[layer < colors.length ? layer : colors.length - 1];
+      const span = height - base;
+      for (let row = base; row < height; row++) {
+        const py = y + h - 1 - row;
+        const t = span <= 1 ? 1 : (row - base) / (span - 1);
+        let color = mix(pair[1], pair[0], t);
+        if (row === height - 1) color = brighten(color, 0.35);
+        canvas.blend(x + col, py, color, alpha);
+      }
+      base = height;
+    }
+  }
+};
+
+/** The 5-step color of `heatColor` at `t` (0..1) between `dark` and `bright`. */
+export const heatColor = (t: number, dark: number, bright: number): number => {
+  const f = t < 0 ? 0 : t > 1 ? 1 : t;
+  let step = Math.floor(f * 5);
+  if (step > 4) step = 4;
+  return mix(dark, bright, step / 4);
+};
+
+/** A `cols` by `rows` heatmap in the `w` by `h` pixel box at `x`, `y`, each cell a filled block with `gap` pixels between cells, colored in 5 steps by its value over `max`. */
+export const heatmap = (canvas: PixelCanvas, x: number, y: number, w: number, h: number, values: number[], cols: number, rows: number, max: number, dark: number, bright: number, gap: number = 1): void => {
+  if (w <= 0 || h <= 0 || cols <= 0 || rows <= 0) return;
+  const cw = Math.floor((w - gap * (cols - 1)) / cols);
+  const ch = Math.floor((h - gap * (rows - 1)) / rows);
+  if (cw <= 0 || ch <= 0) return;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const at = row * cols + col;
+      const value = at < values.length ? values[at] : 0;
+      const color = heatColor(max > 0 ? value / max : 0, dark, bright);
+      canvas.fillRect(x + col * (cw + gap), y + row * (ch + gap), cw, ch, color);
+    }
+  }
+};
+
+/** The heatmap's legend: the 5 steps from `dark` to `bright` across `w`, each `h` pixels tall, `gap` apart. */
+export const heatLegend = (canvas: PixelCanvas, x: number, y: number, w: number, h: number, dark: number, bright: number, gap: number = 1): void => {
+  if (w <= 0 || h <= 0) return;
+  const steps = 5;
+  const cw = Math.floor((w - gap * (steps - 1)) / steps);
+  if (cw <= 0) return;
+  for (let step = 0; step < steps; step++) canvas.fillRect(x + step * (cw + gap), y, cw, h, heatColor(step / (steps - 1), dark, bright));
+};
+
+/** A soft halo of `color` around the pixel at `x`, `y`, fading with distance to `radius`, with a bright one-pixel dot at the center. */
+export const glow = (canvas: PixelCanvas, x: number, y: number, radius: number, color: number): void => {
+  if (radius < 0) return;
+  const r = Math.ceil(radius);
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance > radius) continue;
+      if (distance < 0.5) {
+        canvas.set(x, y, brighten(color, 0.45));
+        continue;
+      }
+      const falloff = 1 - distance / radius;
+      canvas.blend(x + dx, y + dy, color, falloff * falloff * 0.8);
+    }
+  }
+};
+
+/** The default colors a strip's `colorIndex` chooses from. */
+export const STRIP_COLORS: number[] = [rgb(96, 165, 250), rgb(45, 212, 191), rgb(251, 191, 36), rgb(248, 113, 113), rgb(167, 139, 250)];
+
+/** A live strip of short marks in the `w` by `h` pixel box at `x`, `y`: each mark's `[column, row, colorIndex, age]` draws a two-pixel run that fades as its age grows. */
+export const strip = (canvas: PixelCanvas, x: number, y: number, w: number, h: number, marks: number[][]): void => {
+  for (let i = 0; i < marks.length; i++) {
+    const mark = marks[i];
+    const col = Math.round(mark[0]);
+    const row = Math.round(mark[1]);
+    if (col < 0 || col >= w || row < 0 || row >= h) continue;
+    const index = ((Math.round(mark[2]) % STRIP_COLORS.length) + STRIP_COLORS.length) % STRIP_COLORS.length;
+    const color = STRIP_COLORS[index];
+    const age = mark[3] > 0 ? mark[3] : 0;
+    const alpha = 1 / (1 + age * 0.6);
+    const run = w - col < 2 ? w - col : 2;
+    for (let part = 0; part < run; part++) canvas.blend(x + col + part, y + row, color, alpha * (1 - part * 0.25));
+  }
+};
+
+const BAR_PARTS = ["▏", "▎", "▍", "▌", "▋", "▊", "▉"];
+
+/** A bar of `fraction` cells: full blocks and, when it ends partway through a cell, one of `▏▎▍▌▋▊▉`, so `barText(2.25, 4)` is `██▎`. */
+export const barText = (fraction: number, cells: number): string => {
+  const total = fraction < 0 ? 0 : fraction;
+  let full = Math.floor(total);
+  if (full > cells) full = cells;
+  let out = "";
+  for (let i = 0; i < full; i++) out += "█";
+  if (full >= cells) return out;
+  const rest = total - full;
+  if (rest <= 0.001) return out;
+  let part = Math.round(rest * 8) - 1;
+  if (part < 0) part = 0;
+  if (part > BAR_PARTS.length - 1) part = BAR_PARTS.length - 1;
+  return out + BAR_PARTS[part];
 };
