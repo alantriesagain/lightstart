@@ -31,6 +31,9 @@
     "./kinds": "./kinds.ts",
     "./*": "./*"
   },
+  "dependencies": {
+    "@lightstart/design": "workspace:*"
+  },
   "devDependencies": {
     "@lightstart/cli": "workspace:*",
     "@lightstart/test": "workspace:*",

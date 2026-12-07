@@ -24,6 +24,7 @@ export const web: Kind = {
     "@lightstart/cli": "^0.1.0",
     "@lightstart/dev": "^0.1.0",
     "@lightstart/build": "^0.1.0",
+    "@lightstart/design": "^0.1.0",
     "@lightstart/server": "^0.1.0",
     "@types/node": "^26.6.5",
     "@stylistic/eslint-plugin": "^2.13.0",

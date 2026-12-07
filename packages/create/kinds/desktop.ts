@@ -20,6 +20,7 @@ export const desktop: Kind = {
   },
   devDependencies: {
     "@lightstart/cli": "^0.1.0",
+    "@lightstart/design": "^0.1.0",
     "@lightstart/server": "^0.1.0",
     scriptc: SCRIPTC_VERSION,
     "@types/node": "^26.6.5",

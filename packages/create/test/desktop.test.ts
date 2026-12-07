@@ -39,7 +39,7 @@ const main = async (): Promise<void> => {
       return;
     }
 
-    for (const file of ["package.json", "backend.ts", "system.ts", "contract.ts", "web/index.html", "web/main.ts", "web/app.js", "web/styles.css", "test/system.test.ts", "README.md", "AGENTS.md", ".gitignore"])
+    for (const file of ["package.json", "backend.ts", "system.ts", "contract.ts", "web/index.html", "web/main.ts", "web/app.js", "web/styles.css", "test/system.test.ts", "README.md", "AGENTS.md", "design/AGENTS.md", ".gitignore"])
       ok(`the project has ${file}`, existsSync(join(target, file)));
 
     const manifest = JSON.parse(readFileSync(join(target, "package.json"), "utf8")) as {

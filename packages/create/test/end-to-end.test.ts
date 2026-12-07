@@ -95,6 +95,7 @@ const main = async (): Promise<void> => {
           `test/smoke.e2e.${variant.ext}`,
           "README.md",
           "AGENTS.md",
+          "design/AGENTS.md",
           ".gitignore",
         ])
           ok(`${label}the project has ${file}`, existsSync(join(target, file)));
@@ -104,9 +105,11 @@ const main = async (): Promise<void> => {
           ok("js: no .ts file under src/ or test/", !sources.some((file) => file.endsWith(".ts")));
         }
 
-        const manifest = JSON.parse(readFileSync(join(target, "package.json"), "utf8")) as { dependencies: Record<string, string>; scripts: Record<string, string> };
+        const manifest = JSON.parse(readFileSync(join(target, "package.json"), "utf8")) as { dependencies: Record<string, string>; devDependencies: Record<string, string>; scripts: Record<string, string> };
         ok(`${label}the manifest links light`, manifest.dependencies["@lightstart/light"]?.startsWith("link:") === true);
         ok(`${label}the manifest links the app layer`, manifest.dependencies["@lightstart/app"]?.startsWith("link:") === true);
+        ok(`${label}the manifest links design`, manifest.devDependencies["@lightstart/design"]?.startsWith("link:") === true);
+        ok(`${label}the design guide carries light's markers`, readFileSync(join(target, "design", "AGENTS.md"), "utf8").includes("<!-- light:design start"));
         ok(`${label}test runs both languages`, manifest.scripts.test === "light test test/*.test.*");
         ok(`${label}test:e2e runs only the built app`, manifest.scripts["test:e2e"] === "node --test test/*.e2e.*");
 

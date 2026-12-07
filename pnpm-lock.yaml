@@ -401,6 +401,10 @@ importers:
         version: 26.6.5
 
   packages/create:
+    dependencies:
+      '@lightstart/design':
+        specifier: workspace:*
+        version: link:../design
     devDependencies:
       '@lightstart/cli':
         specifier: workspace:*

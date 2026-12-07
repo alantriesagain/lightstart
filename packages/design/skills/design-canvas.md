@@ -6,7 +6,7 @@ user_invocable: true
 
 # Work on a design canvas
 
-A canvas is a set of screens the owner reviews and edits, under `design/<canvas>/`. The app never serves it. Use this when adding a screen to a canvas, changing a band or its notes, rendering the boards, or publishing a canvas.
+A canvas is a set of screens the owner reviews and edits, under `design/<canvas>/`. The app never serves it. This file is how to work the canvas; `design/AGENTS.md`, which `light design` writes into the project, is how to design what goes on it. Read that first. Use this when adding a screen to a canvas, changing a band or its notes, rendering the boards, or publishing a canvas.
 
 ## The shape
 
@@ -24,6 +24,8 @@ light design <canvas> --build # build only
 light design:build [canvas]   # build one canvas or all of them
 light design:serve <canvas> [--port 5097] [--host 127.0.0.1]
 light design:render <canvas> [board...]
+light design:check <canvas> [board...]
+light design:palette --colors "#…,#…"   # or --image, --huemint, --lospec
 ```
 
 The preview is a local layout, not the canvas itself: it draws each board in an iframe with its notes and lets you zoom. It is generated from `canvas.json` after the build.
@@ -38,8 +40,9 @@ The preview is a local layout, not the canvas itself: it draws each board in an 
 2. Write the board's markup in the same style as its neighbours, using the canvas's own tokens and icons.
 3. Add a note when the screen decides something the owner must keep: a rule, a state, or a difference from the app.
 4. Run `light design <canvas> --build`, then serve it and look at the band.
-5. Render it with `light design:render <canvas>` when the change needs a PNG for review.
-6. Run `light check` when the change also touches the app.
+5. Render it with `light design:render <canvas>` and look at the PNGs.
+6. Run `light design:check <canvas>` and fix its errors.
+7. Run `light check` when the change also touches the app.
 
 A feature change updates its canvas band in the same change. A new screen is linked from its band; a removed one leaves the index.
 
