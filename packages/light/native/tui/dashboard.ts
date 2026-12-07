@@ -44,8 +44,10 @@ export class PixelCanvasElement extends View {
         if (!clip.contains(x + col, y + row)) continue;
         const upper = this.canvas.get(col, row * 2);
         const lower = this.canvas.get(col, row * 2 + 1);
-        if (upper === lower) screen.put(x + col, y + row, " ", 1, new Style(COLOR_DEFAULT, lower, 0));
-        else screen.put(x + col, y + row, "▀", 1, new Style(upper, lower, 0));
+        if (upper === lower) {
+          if (upper === this.background.value) screen.put(x + col, y + row, " ", 1, new Style(COLOR_DEFAULT, lower, 0));
+          else screen.put(x + col, y + row, "█", 1, new Style(upper, lower, 0));
+        } else screen.put(x + col, y + row, "▀", 1, new Style(upper, lower, 0));
       }
     }
   }
