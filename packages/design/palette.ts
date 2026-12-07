@@ -14,6 +14,7 @@ const BLACK: RGBA = { r: 0, g: 0, b: 0, a: 1 };
 const WHITE: RGBA = { r: 255, g: 255, b: 255, a: 1 };
 const NEUTRAL_CHROMA = 0.06;
 const CHROMATIC_CHROMA = 0.05;
+const TEXT_CONTRAST = 12;
 const DUPLICATE_DISTANCE = 0.04;
 const FETCH_TIMEOUT = 15000;
 
@@ -149,12 +150,15 @@ export const mapPalette = (colors: string[], options: { scheme: "light" | "dark"
   const canvas = canvasEntry.rgba;
 
   const readable7 = entries.filter((entry) => entry.oklch.c < NEUTRAL_CHROMA && contrastRatio(entry.rgba, canvas) >= 7);
+  const strongest = readable7.slice().sort((a, b) => contrastRatio(b.rgba, canvas) - contrastRatio(a.rgba, canvas))[0];
   let textEntry: Entry;
-  if (readable7.length > 0) {
-    textEntry = pick(readable7, scheme === "dark");
+  if (strongest && contrastRatio(strongest.rgba, canvas) >= TEXT_CONTRAST) {
+    textEntry = strongest;
   } else {
     const toward = scheme === "light" ? 0 : 1;
-    textEntry = firstLightness(canvasEntry.oklch.l, toward, canvasEntry.oklch.h, 0.03, 7, canvas);
+    const hue = strongest ? strongest.oklch.h : canvasEntry.oklch.h;
+    const chroma = strongest ? Math.min(strongest.oklch.c, 0.03) : 0.03;
+    textEntry = firstLightness(canvasEntry.oklch.l, toward, hue, chroma, TEXT_CONTRAST, canvas);
   }
   const textRole = roleOf(textEntry, canvas);
 

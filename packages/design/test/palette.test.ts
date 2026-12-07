@@ -121,4 +121,8 @@ ok("the adjusted accent reaches 3:1", (paleAccent.color.accent?.contrast ?? 0) >
 const allNeutral = mapPalette(["#f4edcd", "#e8e4d8", "#2b2b2b"], { scheme: "light" });
 ok("a palette with no strong colour says so", allNeutral.warnings.some((warning) => warning.startsWith("no strong colour")));
 
+const weakInk = mapPalette(["#fdfcf3", "#5a5744", "#33266e", "#7bc9be"], { scheme: "light" });
+ok("main text reaches 12:1 when the palette's grey only reaches 7", weakInk.text.color.contrast >= 12);
+ok("secondary text differs from the main text", weakInk.text.secondary.hex !== weakInk.text.color.hex);
+
 done();
