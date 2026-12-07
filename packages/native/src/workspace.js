@@ -117,13 +117,17 @@ export const findRoot = (from) => {
 };
 
 /**
- * The patterns of pnpm-workspace.yaml (`- 'packages/*'` lines).
+ * The patterns of pnpm-workspace.yaml (`- 'packages/*'` lines), read under its `packages:` key
+ * only, so another list (`onlyBuiltDependencies`, `catalog`) is never taken for a folder.
  * @param {string} root
  * @returns {string[]}
  */
 const patterns = (root) => {
   const out = [];
+  let inPackages = false;
   for (const line of readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").split("\n")) {
+    if (/^\S/.test(line) && !line.startsWith("#")) inPackages = /^packages\s*:/.test(line);
+    if (!inPackages) continue;
     const m = /^\s*-\s*['"]?([^'"#\s]+)['"]?\s*$/.exec(line);
     if (m !== null) out.push(m[1]);
   }
