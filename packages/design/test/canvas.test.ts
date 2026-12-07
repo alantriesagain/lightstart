@@ -50,7 +50,7 @@ try {
   buildCanvas(admin);
   const written = writePreview(admin);
   eq("the preview counts its boards", String(written.boards), "1");
-  ok("the preview points at the staged boards", readFileSync(join(admin, "preview.html"), "utf8").includes('<iframe src="canvas/project/Home.dc.html"'));
+  ok("the preview points at the staged boards", readFileSync(join(admin, "preview.html"), "utf8").includes('<iframe data-src="canvas/project/Home.dc.html"'));
 
   const empty = join(root, "design", "empty");
   mkdirSync(empty, { recursive: true });
