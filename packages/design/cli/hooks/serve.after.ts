@@ -5,11 +5,30 @@
  */
 import type { CommandContext, HookTeardown } from "@lightstart/cli";
 import type { ServeAfterPayload } from "@lightstart/dev";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { canvasDir, canvasNames, readCanvasIndex, writePreview } from "../../canvas.ts";
+import { writeDesignGuide } from "../../guide.ts";
 import { listenCanvases } from "../../serve.ts";
+
+const declaresDesign = (projectDir: string): boolean => {
+  const file = join(projectDir, "package.json");
+  if (!existsSync(file)) return false;
+  try {
+    const manifest = JSON.parse(readFileSync(file, "utf8")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+    return manifest.dependencies?.["@lightstart/design"] !== undefined || manifest.devDependencies?.["@lightstart/design"] !== undefined;
+  } catch {
+    return false;
+  }
+};
 
 export default (async (ctx: CommandContext, { projectDir, port, ephemeral, origins }: ServeAfterPayload): Promise<HookTeardown | void> => {
   if (ephemeral) return;
+  const guideFile = join(projectDir, "design", "AGENTS.md");
+  if (!existsSync(guideFile) && (existsSync(join(projectDir, "design")) || declaresDesign(projectDir))) {
+    const status = writeDesignGuide(projectDir);
+    if (status === "created") ctx.log.log(`design/AGENTS.md: ${status}`);
+  }
   const names = canvasNames(projectDir);
   if (!names.length) return;
 

@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { defineCommand } from "@lightstart/cli";
 import { buildCanvas, canvasDir, canvasInfo } from "../../canvas.ts";
+import { writeDesignGuide } from "../../guide.ts";
 import { listenCanvas, serveUntilSignal } from "../../serve.ts";
 
 const validPort = (value: string): number | null => {
@@ -22,6 +23,8 @@ export default defineCommand({
     host: { default: "127.0.0.1", description: "Host for the preview server" },
   },
   async run(ctx, { canvas, build, port, host }) {
+    const guide = writeDesignGuide(ctx.projectDir);
+    if (guide === "created" || guide === "updated") ctx.log.log(`design/AGENTS.md: ${guide}`);
     if (!canvas) {
       const all = canvasInfo(ctx.projectDir);
       if (!all.length) {

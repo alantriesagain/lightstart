@@ -18,6 +18,10 @@ Run `pnpm verify` before committing.
 
 `dev` and `build` pass `--npm-static @lightstart/light` so `scriptc` compiles light's native desktop modules as program source instead of treating the bare import as an npm package. The first build needs WebKitGTK's development package, `pkg-config`, `g++`, `cc` and `ar` (see `README.md`); once the shim archive exists, later builds reuse it.
 
+## Designing
+
+Before drawing or restyling UI (a view, a component's look, the theme, a canvas), read `design/AGENTS.md`. It holds the process, light's rules and this project's brief; `light design` refreshes its light-owned block and leaves the project's section alone.
+
 ## Layout
 
 | Path | What |

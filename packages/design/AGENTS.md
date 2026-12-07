@@ -6,8 +6,14 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 | Where | What |
 |---|---|
-| `index.ts` | The public entry: the canvas, layout, preview, render and serve exports, and the types |
+| `index.ts` | The public entry: the canvas, layout, preview, render, serve, guide, check and palette exports, and the types |
 | `canvas.ts` | `canvasNames`, `canvasDir`, `readCanvasIndex`, `writePreview`, `buildCanvas`, `canvasInfo` |
+| `guide.ts` | `designGuideTemplate`, `refreshDesignGuide`, `writeDesignGuide`, the two marker lines |
+| `guide/AGENTS.md` | The guide's text: the light-owned block between the markers, then the project's empty section |
+| `contrast.ts` | The colour maths: `parseColor`, `composite`, `relativeLuminance`, `contrastRatio`, `readable`, `toOklch`, `fromOklch`, `toHex` |
+| `check.ts` | `checkBoard` and `RULES`: the design rules over plain facts, no browser |
+| `inspect.ts` | `inspectCanvas`, `inspectPlan`: the boards opened in Chromium and the in-page collector |
+| `palette.ts` | `mapPalette`, `themeFragment`, `kmeansColors`, `colorsFromImage`, `huemintPalettes`, `lospecPalette` |
 | `layout.ts` | `layoutCanvas`: a canvas in bands, its boards, `canvas.json` and `BOARDS.md` |
 | `preview.ts` | `previewPage`: the local layout of the index, each board in an iframe, the notes, the zoom |
 | `render.ts` | `planRenders`, `renderPlan`, `renderCanvas`, `chromiumFrom`: the board selection, the Playwright PNGs |
@@ -17,8 +23,10 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `cli/commands/design/build.ts` | `light design:build [canvas]` |
 | `cli/commands/design/serve.ts` | `light design:serve [canvas] [--port] [--host]` |
 | `cli/commands/design/render.ts` | `light design:render <canvas> [board...]` |
+| `cli/commands/design/check.ts` | `light design:check <canvas> [board...] [--json] [--rules]` |
+| `cli/commands/design/palette.ts` | `light design:palette` from `--colors`, `--image`, `--huemint` or `--lospec` |
 | `cli/hooks/serve.after.ts` | `serve:after`: start every canvas beside `light serve`, write a missing preview, close at shutdown |
-| `skills/design-canvas.md` | The agent workflow: add a screen, build, preview, render, publish |
+| `skills/design-canvas.md` | The agent workflow: add a screen, build, preview, render, check, publish |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`; the disk and server tests start with `// node-only` |
 
 ## Rules the sources keep
@@ -30,6 +38,9 @@ What the package is and how to use it: [README.md](README.md). This file is what
 - `light design:render` reads `canvas.json` and screenshots every board, or the boards named, at the board's own width and height into `design/renders/<canvas>/<board>.png`. Playwright is the project's, else the one beside light, through `chromiumFrom`; a missing install fails with the install lines. The selection is `planRenders`, kept separate so a test can check it without a browser.
 - `serveCanvas` answers `/` with `preview.html` and every other path with a file under the canvas, refusing a path that leaves the folder. `serveCanvases` lists every canvas at `/` and serves each at `/<canvas>/`; the list is read per request, so a canvas added while the server runs appears. The port starts at the asked one and takes the next 19 when busy; port 0 asks the system.
 - The `serve:after` hook reads `ServeAfterPayload` from `@lightstart/dev` and uses only its fields: `projectDir`, `port`, `ephemeral` and `origins`. It skips an ephemeral server and binds `0.0.0.0` when `origins.lan` is present. It returns the server's close as its teardown.
+- `design/AGENTS.md` is the project's file. `writeDesignGuide` replaces only the text between `DESIGN_GUIDE_START` and `DESIGN_GUIDE_END`, keeps everything before and after, writes the whole template when the file is missing, and leaves a file without both markers untouched. The guide's rules name only what light has: a token, a command, a preset or a component the guide mentions exists, and a change that renames one updates the guide.
+- `light design:check` reuses `planRenders` and `chromiumFrom`. `checkBoard` stays a pure function of the collected facts, so every rule has a fixture test; an error exits 1 and a warning only reports. A rule added to the check is added to the guide's floor or refused list, and the other way round.
+- `mapPalette` and `themeFragment` are pure; the network sources take an injected `fetch` and the tests never reach the network; `design:palette` writes no file. A role that misses its contrast threshold is moved in lightness with its hue and chroma kept, and says `adjusted`; the muted text never goes under 4.5:1.
 - The package is node-only. Tests are plain scripts on `@lightstart/test/assert.ts`; a test that touches the disk, spawns a build or serves a port starts with `// node-only`.
 - Comments are a JSDoc module header and JSDoc on exported symbols, nothing else.
 - TypeScript with erasable syntax only; the package ships its sources and needs no build step.
@@ -44,7 +55,9 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `layoutCanvas(dir, { title, bands }, options?)` writing boards, `canvas.json` and `BOARDS.md`, and answering the board count | a canvas's `build.mjs` |
 | `design/renders/<canvas>/<board>.png`, named from the file without `.dc.html` | the review workflow and the render command |
 | The `serve:after` hook and its `ServeAfterPayload` fields (`projectDir`, `port`, `ephemeral`, `origins.lan`) | `light serve` and the canvas server it starts |
-| The commands `design`, `design:build`, `design:serve`, `design:render` and their flags | projects that declare `@lightstart/design` |
+| The commands `design`, `design:build`, `design:serve`, `design:render`, `design:check`, `design:palette` and their flags | projects that declare `@lightstart/design` |
+| `design/AGENTS.md` with the `light:design` start and end markers, the project's section after them | agents working in a project, `light new web`'s root `AGENTS.md` |
+| The theme fragment's keys (`canvas.background`, `text.color/secondary/muted`, `color.primary/accent/surface`, `border.color`) | the theme a project passes to `defineApp({ theme })` |
 
 ## Gates
 
@@ -57,4 +70,4 @@ npx eslint packages/design
 light test @lightstart/design     # node and native where the test allows it
 ```
 
-`light design:render` needs Playwright and Chromium; the tests plan a render and never launch the browser.
+`light design:render`, `design:check` and `design:palette --image` need Playwright and Chromium; the tests plan a render, check fixture facts and cluster fixture pixels, and never launch the browser.

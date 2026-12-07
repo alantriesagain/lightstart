@@ -28,7 +28,13 @@
   "files": [
     "index.ts",
     "canvas.ts",
+    "check.ts",
+    "contrast.ts",
+    "guide.ts",
+    "guide",
+    "inspect.ts",
     "layout.ts",
+    "palette.ts",
     "preview.ts",
     "render.ts",
     "serve.ts",

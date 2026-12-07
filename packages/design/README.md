@@ -9,9 +9,11 @@ light design mobile --build   # build only
 light design:build [canvas]   # build one canvas or all of them
 light design:serve <canvas> [--port 5097] [--host 127.0.0.1]
 light design:render <canvas> [board...]
+light design:check <canvas> [board...] [--json] [--rules a,b]
+light design:palette (--colors <list> | --image <photo> | --huemint [--seed <hex>] | --lospec <slug>) [--scheme dark] [--pick n] [--json]
 ```
 
-A project declares the package in `devDependencies`. The CLI discovers `cli/commands/design*.ts` from `node_modules`, so no registration is needed.
+A project declares the package in `devDependencies` (`light new web` does). The CLI discovers `cli/commands/design*.ts` from `node_modules`, so no registration is needed.
 
 ## A canvas
 
@@ -57,6 +59,45 @@ The gaps and note measurements are the layout's defaults; `LayoutOptions` overri
 `light design:render <canvas> [board...]` screenshots each board of the canvas's `canvas.json` at its own width and height into `design/renders/<canvas>/<board>.png`, the board named by its file without `.dc.html`. Naming boards renders only those. Playwright is resolved from the project first and from beside light second, the way the build's prerender resolves it; a missing install fails naming `playwright` and `npx playwright install chromium`.
 
 The planning step is separate from the screenshot: `planRenders(projectDir, canvas, index, only)` answers the boards and their PNG paths, and `renderPlan(plan)` opens the browser.
+
+## The design guide
+
+`light design` and `light design:build` write `design/AGENTS.md` into the project when it is missing, and refresh the part between its `light:design` markers when the package's text changed. That part is the guide an agent reads before drawing or restyling UI: the process (subject, mode, direction, theme, boards, render, check, take one thing away), light's rules (the theme is the only source of tokens, restyle through it, `lc-*` before hand-drawn controls, icons from the set), the floor every screen meets, the patterns refused by default, copy, where colour comes from, and the canvas. Everything after the end marker is the project's own section and is never touched; a file whose markers were removed is left alone. `light new web` writes it at creation and points the project's root `AGENTS.md` at it.
+
+`writeDesignGuide(projectDir)` does the writing; `refreshDesignGuide(existing, template)` is the pure step and answers `created`, `updated`, `unchanged` or `kept`.
+
+## Checking
+
+`light design:check <canvas> [board...]` opens each board in headless Chromium at its own size, the way the render does, reads the rendered elements and reports:
+
+| Rule | Severity | What it finds |
+|---|---|---|
+| `contrast` | error | text under 4.5:1 against what is behind it, or 3:1 for text 24 px and up (18.66 px bold) |
+| `gradient-text` | error | `background-clip: text` over a gradient |
+| `emoji-icon` | error | an emoji standing in for an icon in a control, a link, a list or a heading |
+| `transition-all` | error | `transition-property: all` with a duration |
+| `target-size` | error | a control under 24×24 px with another target within the 24 px circle around it; an inline link in a sentence is exempt |
+| `contrast-unknown` | warning | the count of text over an image or gradient, which the check cannot measure |
+| `eyebrow` | warning | a small, spaced, uppercase label right before a heading |
+| `nested-card` | warning | a bordered or shadowed rounded box inside another |
+| `small-text` | warning | body text under 12 px |
+| `measure` | warning | a paragraph past about 80 characters a line |
+| `input-zoom` | warning | a form field under 16 px on a board 500 px wide or less |
+
+Errors exit 1; warnings only report. `--rules` keeps the named rules, `--json` prints the findings. The collector (`inspectCanvas`, `inspectPlan`) and the rules (`checkBoard`, over plain facts) are separate, so a test checks the rules without a browser. The background is found by walking the element's ancestors, not by sampling pixels, so text over an absolutely placed layer is measured against its own ancestors.
+
+## Palettes
+
+`light design:palette` takes colours from outside the model and maps them onto the theme's colour roles:
+
+- `--colors "#…,#…"`: colours pasted from a palette site (COLOURlovers, Coolors, Color Hunt, Adobe Color).
+- `--image <photo>`: a photograph of the subject, sampled in headless Chromium and clustered in OKLab.
+- `--huemint [--seed <hex>]`: Huemint's public API, free for non-commercial use; `--seed` fixes the background colour.
+- `--lospec <slug>`: a palette from Lospec's list.
+
+`mapPalette(colors, { scheme })` works in OKLCH: the canvas is the palette's lightest near-neutral (or darkest, for `--scheme dark`) or one derived from its first hue; the text reaches 7:1, the secondary text 7:1 and the muted text 4.5:1; the primary is the strongest colour a button can carry (black or white text on it at 4.5:1, 3:1 against the canvas); the accent is the next colour at least 40° of hue away, absent when there is none. A colour that misses its threshold keeps its hue and chroma and moves in lightness, and the role says `adjusted` and from what. Warnings name a palette of one hue family, a missing accent and a palette with no strong colour. `themeFragment(mapped)` prints the `canvas`, `text`, `color` and `border` keys to put in the theme. The command writes nothing.
+
+`contrast.ts` holds the colour maths both commands use: `parseColor` (hex, `rgb()`, `color(srgb …)`, `oklch()`, `oklab()`, `lab()`, `lch()`), `composite`, `relativeLuminance`, `contrastRatio`, `readable`, `toOklch`, `fromOklch` and `toHex`.
 
 ## The serve hook
 

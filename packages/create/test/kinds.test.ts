@@ -25,6 +25,7 @@ if (web !== undefined) {
   eq("check runs light check", web.scripts.check, "light check");
   ok("web declares the cli", Object.hasOwn(web.devDependencies, "@lightstart/cli"));
   ok("web declares playwright", Object.hasOwn(web.devDependencies, "playwright"));
+  ok("web declares design", Object.hasOwn(web.devDependencies, "@lightstart/design"));
 }
 
 const tui = kindByName("tui");
@@ -38,6 +39,7 @@ if (tui !== undefined) {
   eq("check runs light check", tui.scripts.check, "light check");
   ok("tui declares native", Object.hasOwn(tui.devDependencies, "@lightstart/native"));
   ok("tui declares build", Object.hasOwn(tui.devDependencies, "@lightstart/build"));
+  ok("tui leaves design out", !Object.hasOwn(tui.devDependencies, "@lightstart/design"));
   eq("tui's native entry is the generated one", JSON.stringify(tui.manifest?.native), JSON.stringify({ entry: ".light/main.ts", binary: "__NAME__", prepare: ["light app"] }));
 }
 

@@ -47,6 +47,7 @@ for (const mode of ["link", "file", "npm"] as const) {
   ok(`${mode}: dev is a devDependency`, manifest.devDependencies["@lightstart/dev"] !== undefined);
   ok(`${mode}: build is a devDependency`, manifest.devDependencies["@lightstart/build"] !== undefined);
   ok(`${mode}: server is a devDependency`, manifest.devDependencies["@lightstart/server"] !== undefined);
+  eq(`${mode}: design is a devDependency`, manifest.devDependencies["@lightstart/design"], mode === "npm" ? "^0.1.0" : `${mode}:${relative(target, join(root, "packages", "design"))}`);
   eq(`${mode}: a ranged devDependency is kept`, manifest.devDependencies["playwright"], "^1.58.2");
 }
 

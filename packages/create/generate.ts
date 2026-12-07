@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { designGuideTemplate } from "@lightstart/design";
 import { titleOf } from "./kinds.ts";
 import type { Kind } from "./kinds.ts";
 
@@ -53,7 +54,7 @@ type PackageManifest = {
 const SCOPE = "@lightstart/";
 
 /** Light's tooling: the `light` commands and what they run. A project needs them to build and test, never at run time, so they are devDependencies even when a runtime package depends on one. */
-const TOOLING: ReadonlySet<string> = new Set(["@lightstart/cli", "@lightstart/create", "@lightstart/dev", "@lightstart/build", "@lightstart/test"]);
+const TOOLING: ReadonlySet<string> = new Set(["@lightstart/cli", "@lightstart/create", "@lightstart/dev", "@lightstart/build", "@lightstart/design", "@lightstart/test"]);
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** Whether `dir` is a light checkout: it holds `packages/light`. */
@@ -94,8 +95,8 @@ const versionOf = (root: string, name: string): string => readManifest(root, nam
 const lightDependenciesOf = (root: string, name: string): string[] =>
   Object.keys(readManifest(root, name).dependencies ?? {}).filter((dependency) => dependency.startsWith(SCOPE));
 
-/** The packages named, and every light package they depend on, each once, in discovery order. */
-export const dependencyClosure = (root: string, names: readonly string[]): string[] => {
+/** The packages named, and every light package they depend on, each once, in discovery order; a package in `leaves` is found but its own dependencies are not followed. */
+export const dependencyClosure = (root: string, names: readonly string[], leaves: ReadonlySet<string> = new Set()): string[] => {
   const found: string[] = [];
   const seen = new Set<string>();
   const queue = [...names];
@@ -104,6 +105,7 @@ export const dependencyClosure = (root: string, names: readonly string[]): strin
     if (name === undefined || seen.has(name)) continue;
     seen.add(name);
     found.push(name);
+    if (leaves.has(name)) continue;
     for (const dependency of lightDependenciesOf(root, name)) queue.push(dependency);
   }
   return found;
@@ -134,7 +136,7 @@ const mapTokens = (value: unknown, name: string, title: string): unknown => {
 export const manifestFor = (kind: Kind, name: string, root: string, mode: InstallMode, target: string): GeneratedManifest => {
   const dependencies: Record<string, string> = {};
   const devLight: string[] = [];
-  for (const pkg of dependencyClosure(root, kind.packages)) {
+  for (const pkg of dependencyClosure(root, kind.packages, TOOLING)) {
     if (TOOLING.has(pkg)) devLight.push(pkg);
     else dependencies[pkg] = installValue(root, pkg, mode, target);
   }
@@ -273,6 +275,11 @@ export const generate = async (options: GenerateOptions): Promise<GeneratedManif
   const tokens = languageTokens(language ?? "ts");
   const written = copyTemplate(templateDir, options.target, options.name, titleOf(options.name), new Set(options.kind.languages ?? []), tokens);
   if (language !== undefined) written.push(...copyTemplate(join(templateDir, language), options.target, options.name, titleOf(options.name), new Set(), tokens));
+  if (options.kind.devDependencies["@lightstart/design"] !== undefined) {
+    mkdirSync(join(options.target, "design"), { recursive: true });
+    writeFileSync(join(options.target, "design", "AGENTS.md"), designGuideTemplate());
+    written.push(join("design", "AGENTS.md"));
+  }
   writeFileSync(join(options.target, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   options.log?.(`Wrote ${String(written.length + 1)} files in ${options.target}`);
   if (options.install) {

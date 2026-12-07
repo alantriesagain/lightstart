@@ -27,6 +27,10 @@ The app layer opens the stores (a model picks one with its schema's `$store`, `m
 
 To make the app installable and work offline, add `@lightstart/pwa` and a `src/pwa.__EXT__` whose `definePwa({ ... })` sets the manifest and its `update` policy; the generated entry registers the worker, and a view writes `<pwa-update-toast>` for a Reload prompt.
 
+## Designing
+
+Before drawing or restyling UI (a view, a component's look, the theme, a canvas), read `design/AGENTS.md`. It holds the process, light's rules and this project's brief; `light design` refreshes its light-owned block and leaves the project's section alone.
+
 ## Writing a piece
 
 Write a model, a controller or a view from the app's folder, in the app's language and with the shape the scaffold uses:
