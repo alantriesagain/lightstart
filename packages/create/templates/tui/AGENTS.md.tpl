@@ -90,7 +90,7 @@ A field is `name:type`, types are `string`, `boolean`, `number`, `array` and `ob
 
 Run `pnpm verify` before committing.
 
-`dev` needs an interactive terminal; the test does not. `test` and `build` need scriptc's native compiler: `.npmrc` lets pnpm run its install script.
+`dev` needs an interactive terminal; the test does not. `test` and `build` need scriptc's native compiler: `pnpm-workspace.yaml` lets pnpm run its install script (`allowBuilds` for pnpm 11, `onlyBuiltDependencies` for pnpm 10).
 
 ## Rules that matter here
 

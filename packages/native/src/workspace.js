@@ -135,6 +135,14 @@ const patterns = (root) => {
 };
 
 /**
+ * Whether the pnpm-workspace.yaml at `root` names member folders; a file that only carries settings
+ * (`allowBuilds` for a single project) makes no workspace of its folder.
+ * @param {string} root
+ * @returns {boolean}
+ */
+export const hasMembers = (root) => patterns(root).length > 0;
+
+/**
  * @param {string} dir
  * @returns {PackageJson | null}
  */

@@ -1,1 +1,4 @@
-only-built-dependencies[]=scriptc
+allowBuilds:
+  scriptc: true
+onlyBuiltDependencies:
+  - scriptc

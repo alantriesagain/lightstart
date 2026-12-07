@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { allMembers } from "../src/workspace.js";
+import { allMembers, hasMembers } from "../src/workspace.js";
 
 test("only the packages key names members; another list in the file is no folder", () => {
   const root = mkdtempSync(join(tmpdir(), "native-workspace-"));
@@ -21,4 +21,12 @@ test("only the packages key names members; another list in the file is no folder
     allMembers(root).map((member) => member.name),
     ["@test/one", "@test/two"],
   );
+});
+
+test("a pnpm-workspace.yaml with settings only names no members", () => {
+  const root = mkdtempSync(join(tmpdir(), "native-settings-"));
+  writeFileSync(join(root, "pnpm-workspace.yaml"), ["allowBuilds:", "  scriptc: true", "onlyBuiltDependencies:", "  - scriptc", ""].join("\n"));
+  assert.equal(hasMembers(root), false);
+  writeFileSync(join(root, "pnpm-workspace.yaml"), ["packages:", "  - 'libs/*'", ""].join("\n"));
+  assert.equal(hasMembers(root), true);
 });

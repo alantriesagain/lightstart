@@ -23,7 +23,7 @@ pnpm dev
 
 Run `pnpm verify` before committing.
 
-`dev` needs an interactive terminal; the test does not. `test` and `build` need scriptc's native compiler: `.npmrc` lets pnpm run its install script. With `ignore-scripts` on, run `pnpm rebuild scriptc --config.ignore-scripts=false` once before `build`.
+`dev` needs an interactive terminal; the test does not. `test` and `build` need scriptc's native compiler: `pnpm-workspace.yaml` lets pnpm run its install script (`allowBuilds` for pnpm 11, `onlyBuiltDependencies` for pnpm 10). With `ignore-scripts` on, run `pnpm rebuild scriptc --config.ignore-scripts=false` once before `build`.
 
 ## Where things are
 

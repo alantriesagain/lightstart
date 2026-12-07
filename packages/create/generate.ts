@@ -236,12 +236,18 @@ const run = (command: string, args: readonly string[], cwd: string): Promise<Run
     child.on("close", (code) => done({ ok: code === 0, output }));
   });
 
+/**
+ * A project with its own `pnpm-workspace.yaml` is its own workspace root, and that file carries its
+ * settings (`allowBuilds` for scriptc's install script); one without it ignores a workspace above it.
+ */
+const workspaceFlags = (target: string): string[] => (existsSync(join(target, "pnpm-workspace.yaml")) ? [] : ["--ignore-workspace"]);
+
 const install = async (pm: PackageManager, target: string, log: (message: string) => void): Promise<void> => {
   if (pm === "pnpm") {
     log("Installing with pnpm");
-    const offline = await run("pnpm", ["install", "--offline", "--ignore-workspace"], target);
+    const offline = await run("pnpm", ["install", "--offline", ...workspaceFlags(target)], target);
     if (offline.ok) return;
-    const online = await run("pnpm", ["install", "--ignore-workspace"], target);
+    const online = await run("pnpm", ["install", ...workspaceFlags(target)], target);
     if (!online.ok) throw new Error(`pnpm install failed:\n${online.output || offline.output}`);
     return;
   }
@@ -252,8 +258,9 @@ const install = async (pm: PackageManager, target: string, log: (message: string
 
 /**
  * After the install, a project that compiles with scriptc needs scriptc's own install step (it puts
- * the native compiler in place). Install scripts are off by default (`ignore-scripts`), so that one
- * step runs here, for scriptc alone; a compiler that still does not answer is an error.
+ * the native compiler in place). The project's `pnpm-workspace.yaml` allows it; when install scripts
+ * are off (`ignore-scripts`), that one step runs here, for scriptc alone; a compiler that still does
+ * not answer is an error.
  */
 const finishScriptc = async (manifest: GeneratedManifest, pm: PackageManager, target: string, log: (message: string) => void): Promise<void> => {
   if (manifest.devDependencies["scriptc"] === undefined) return;
@@ -261,7 +268,7 @@ const finishScriptc = async (manifest: GeneratedManifest, pm: PackageManager, ta
   const answers = async (): Promise<boolean> => (await run(scriptc, ["--version"], target).catch(() => ({ ok: false, output: "" }))).ok;
   if (await answers()) return;
   log("Finishing scriptc's install");
-  const rebuild = pm === "pnpm" ? await run("pnpm", ["--ignore-workspace", "rebuild", "scriptc", "--config.ignore-scripts=false"], target) : await run("npm", ["rebuild", "scriptc", "--ignore-scripts=false"], target);
+  const rebuild = pm === "pnpm" ? await run("pnpm", [...workspaceFlags(target), "rebuild", "scriptc", "--config.ignore-scripts=false"], target) : await run("npm", ["rebuild", "scriptc", "--ignore-scripts=false"], target);
   if (!rebuild.ok || !(await answers())) throw new Error(`scriptc's install step failed:\n${rebuild.output}`);
 };
 

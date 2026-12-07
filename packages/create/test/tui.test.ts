@@ -43,7 +43,7 @@ const main = async (): Promise<void> => {
     for (const file of [
       "package.json",
       "tsconfig.json",
-      ".npmrc",
+      "pnpm-workspace.yaml",
       ".gitignore",
       "src/app.ts",
       "src/models/todo.ts",

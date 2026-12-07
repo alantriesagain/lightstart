@@ -8,7 +8,7 @@ import { basename, resolve } from "node:path";
 import { defineExtension } from "@lightstart/cli";
 import type {} from "@lightstart/light/cli/extensions.ts";
 import { findProject } from "../../src/project.js";
-import { findRoot, members } from "../../src/workspace.js";
+import { findRoot, hasMembers, members } from "../../src/workspace.js";
 import { checkProject, run } from "../../src/commands/check.js";
 
 /**
@@ -46,7 +46,7 @@ export default defineExtension("check", {
     const names = (args.targets ?? []).filter(memberNamed);
     const all = args.all;
     if (!all && project === null && names.length === 0) return;
-    const workspaceMode = all || (project !== null && workspaceRoot === project.dir) || names.length > 0;
+    const workspaceMode = all || (project !== null && workspaceRoot === project.dir && hasMembers(workspaceRoot)) || names.length > 0;
     api.run(async (input) => {
       // A native project's conventions, then light's own rules over it (the engine's, its dependencies' and the project's): both run, and both must pass.
       if (!workspaceMode && project !== null) {
