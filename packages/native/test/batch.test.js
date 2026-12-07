@@ -17,7 +17,10 @@ import { findProject } from "../src/project.js";
 const repo = resolve(import.meta.dirname, "..", "..", "..");
 const fixtures = resolve(import.meta.dirname, "fixtures");
 
-/** A passing test: one check, then done(). */
+/**
+ * A passing test: one check, then done().
+ * @param {string} name
+ */
 const passing = (name) => 'import { done, ok } from "@lightstart/light/native/assert.ts";\nconst main = async (): Promise<void> => {\n  await Promise.resolve();\n  ok("' + name + '", true);\n  done();\n};\nmain().catch((err: unknown) => {\n  console.log("FAIL " + String(err));\n  process.exit(1);\n});\n';
 
 /**
@@ -99,7 +102,7 @@ test("batchProgram arms, imports and waits for each file in turn, then puts the 
 });
 
 test("passedInBatch: a test passed in a failed batch when its done() came, its own output passed, and native printed the same", () => {
-  const m = (i) => MARK + String(i) + "\n";
+  const m = (/** @type {number | string} */ i) => MARK + String(i) + "\n";
   const node = m(0) + "ok a\nPASS 1/1\n" + m(1) + "FAIL b\nFAIL 0/1\n" + m(2) + "ok c\nPASS 1/1\n" + m(3) + "ok d\n";
   assert.deepEqual(passedInBatch(4, node, null, false), [true, false, true, false]);
   // Natively c printed something else, and d never reached its done() in either run.
