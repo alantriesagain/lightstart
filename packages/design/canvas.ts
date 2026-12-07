@@ -31,6 +31,21 @@ export const canvasNames = (projectDir: string): string[] => {
 };
 
 /**
+ * The project a design command works on: the nearest folder at or above `from` holding a
+ * `package.json`, so a command run inside `design/` or a canvas still finds the project's
+ * `design/`. A folder with none above it answers itself.
+ *
+ * @param from The folder the command runs in.
+ * @returns The project folder.
+ */
+export const projectRoot = (from: string): string => {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+    if (dirname(dir) === dir) return from;
+  }
+};
+
+/**
  * The folder of a canvas.
  *
  * @param projectDir The project folder.

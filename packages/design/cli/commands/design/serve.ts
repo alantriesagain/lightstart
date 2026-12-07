@@ -3,7 +3,7 @@
  */
 import { existsSync } from "node:fs";
 import { defineCommand } from "@lightstart/cli";
-import { canvasDir, canvasInfo, readCanvasIndex, writePreview } from "../../../canvas.ts";
+import { canvasDir, canvasInfo, projectRoot, readCanvasIndex, writePreview } from "../../../canvas.ts";
 import { listenCanvas, serveUntilSignal } from "../../../serve.ts";
 
 const validPort = (value: string): number | null => {
@@ -20,13 +20,14 @@ export default defineCommand({
     host: { default: "127.0.0.1", description: "Host for the preview server" },
   },
   async run(ctx, { canvas, port, host }) {
-    const all = canvasInfo(ctx.projectDir);
+    const projectDir = projectRoot(ctx.projectDir);
+    const all = canvasInfo(projectDir);
     const name = canvas || (all.length === 1 ? all[0].name : "");
     if (!name) {
       ctx.log.error(all.length ? `name a canvas: ${all.map((item) => item.name).join(", ")}` : "no canvases under design/");
       return 1;
     }
-    const dir = canvasDir(ctx.projectDir, name);
+    const dir = canvasDir(projectDir, name);
     if (!existsSync(dir)) {
       ctx.log.error(`no canvas design/${name}`);
       return 1;

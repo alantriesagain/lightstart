@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { done, eq, ok, throws } from "@lightstart/test/assert.ts";
-import { buildCanvas, canvasInfo, canvasNames, readCanvasIndex, writePreview } from "../canvas.ts";
+import { buildCanvas, canvasInfo, canvasNames, projectRoot, readCanvasIndex, writePreview } from "../canvas.ts";
 import type { CanvasIndex } from "../types.ts";
 
 const INDEX: CanvasIndex = {
@@ -58,5 +58,15 @@ try {
   throws("a canvas with no index is refused", () => writePreview(empty), "no canvas.json");
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+const project = temp();
+try {
+  writeFileSync(join(project, "package.json"), "{}");
+  mkdirSync(join(project, "design", "landing"), { recursive: true });
+  eq("the project is its own root", projectRoot(project), project);
+  eq("inside design/ the project is the folder above", projectRoot(join(project, "design")), project);
+  eq("inside a canvas the project is two folders up", projectRoot(join(project, "design", "landing")), project);
+} finally {
+  rmSync(project, { recursive: true, force: true });
 }
 done();

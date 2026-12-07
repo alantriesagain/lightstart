@@ -3,7 +3,7 @@
  * laid out in bands, rendered to PNG and checked by `light design`; the `design/AGENTS.md` guide it
  * writes; and the palette mapping and contrast maths behind `design:palette` and `design:check`.
  */
-export { buildCanvas, canvasDir, canvasInfo, canvasNames, readCanvasIndex, writePreview } from "./canvas.ts";
+export { buildCanvas, canvasDir, canvasInfo, canvasNames, projectRoot, readCanvasIndex, writePreview } from "./canvas.ts";
 export { checkBoard, RULES } from "./check.ts";
 export { composite, contrastRatio, fromOklch, parseColor, readable, relativeLuminance, toHex, toOklch } from "./contrast.ts";
 export { DESIGN_GUIDE_END, DESIGN_GUIDE_START, designGuideTemplate, refreshDesignGuide, writeDesignGuide } from "./guide.ts";

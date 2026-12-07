@@ -2,7 +2,7 @@
  * @file `light design:check <canvas> [board...]`: inspect each board in headless Chromium and report
  * the design problems it shows. Errors fail the command; warnings only report.
  */
-import { canvasDir, readCanvasIndex } from "../../../canvas.ts";
+import { canvasDir, projectRoot, readCanvasIndex } from "../../../canvas.ts";
 import { checkBoard, RULES } from "../../../check.ts";
 import { inspectCanvas } from "../../../inspect.ts";
 import type { Finding, Rule } from "../../../check.ts";
@@ -20,11 +20,12 @@ export default defineCommand({
     rules: { description: "Only run these rules, comma separated" },
   },
   async run(ctx, { canvas, boards, json, rules }) {
+    const projectDir = projectRoot(ctx.projectDir);
     if (!canvas) {
       ctx.log.error("name a canvas: light design:check <canvas> [board...]");
       return 1;
     }
-    if (!readCanvasIndex(canvasDir(ctx.projectDir, canvas))) {
+    if (!readCanvasIndex(canvasDir(projectDir, canvas))) {
       ctx.log.error(`design/${canvas} has no canvas.json; run light design:build ${canvas}`);
       return 1;
     }
@@ -43,7 +44,7 @@ export default defineCommand({
 
     const only = Array.isArray(boards) ? boards.filter((board) => typeof board === "string") : [];
     try {
-      const rendered = await inspectCanvas(ctx.projectDir, canvas, only);
+      const rendered = await inspectCanvas(projectDir, canvas, only);
       if (rendered.length === 0) {
         ctx.log.error(only.length ? `no board in design/${canvas} matches ${only.join(", ")}` : `design/${canvas} has no boards`);
         return 1;

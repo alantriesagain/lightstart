@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import { defineCommand } from "@lightstart/cli";
-import { buildCanvas, canvasDir, canvasInfo } from "../../canvas.ts";
+import { buildCanvas, canvasDir, canvasInfo, projectRoot } from "../../canvas.ts";
 import { writeDesignGuide } from "../../guide.ts";
 import { listenCanvas, serveUntilSignal } from "../../serve.ts";
 
@@ -23,10 +23,11 @@ export default defineCommand({
     host: { default: "127.0.0.1", description: "Host for the preview server" },
   },
   async run(ctx, { canvas, build, port, host }) {
-    const guide = writeDesignGuide(ctx.projectDir);
+    const projectDir = projectRoot(ctx.projectDir);
+    const guide = writeDesignGuide(projectDir);
     if (guide === "created" || guide === "updated") ctx.log.log(`design/AGENTS.md: ${guide}`);
     if (!canvas) {
-      const all = canvasInfo(ctx.projectDir);
+      const all = canvasInfo(projectDir);
       if (!all.length) {
         ctx.log.log("no canvases under design/ (a canvas is a folder with a build.mjs)");
         return 0;
@@ -35,7 +36,7 @@ export default defineCommand({
       return 0;
     }
 
-    const dir = canvasDir(ctx.projectDir, canvas);
+    const dir = canvasDir(projectDir, canvas);
     if (!existsSync(dir)) {
       ctx.log.error(`no canvas design/${canvas}`);
       return 1;

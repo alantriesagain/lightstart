@@ -5,6 +5,7 @@
  */
 import { resolve } from "node:path";
 import { defineCommand } from "@lightstart/cli";
+import { projectRoot } from "../../../canvas.ts";
 import { parseColor, toHex } from "../../../contrast.ts";
 import { colorsFromImage, huemintPalettes, lospecPalette, mapPalette, themeFragment } from "../../../palette.ts";
 import type { MappedPalette, PaletteCandidate, Role } from "../../../palette.ts";
@@ -42,6 +43,7 @@ export default defineCommand({
     json: { flag: true, description: "Print the mapped candidates as JSON" },
   },
   async run(ctx, { colors, image, huemint, seed, lospec, scheme, pick, json }) {
+    const projectDir = projectRoot(ctx.projectDir);
     const chosenSources = [Boolean(colors), Boolean(image), Boolean(huemint), Boolean(lospec)].filter(Boolean).length;
     if (chosenSources !== 1) {
       ctx.log.error("name exactly one source: --colors <list>, --image <path>, --huemint [--seed <hex>] or --lospec <slug>");
@@ -67,7 +69,7 @@ export default defineCommand({
         });
         candidates = [{ name: "colors", colors: normalized }];
       } else if (image) {
-        candidates = [{ name: image, colors: await colorsFromImage(ctx.projectDir, resolve(ctx.cwd, image)) }];
+        candidates = [{ name: image, colors: await colorsFromImage(projectDir, resolve(ctx.cwd, image)) }];
       } else if (lospec) {
         candidates = [await lospecPalette(lospec)];
       } else {
