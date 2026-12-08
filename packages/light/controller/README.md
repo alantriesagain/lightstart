@@ -10,7 +10,7 @@ Each piece is its own entry, and an entry loads only its own code. Nothing else 
 |---|---|
 | `@lightstart/light/controller` | `defineController`, `defineMixin`, `isControllerHandle`, `nameControllers`, `registerAdapter`, `registerSyncType`, `registerSyncBinder`, `getAdapter`, `pendingAdapterNames`, `configureControllers` |
 | `@lightstart/light/controller/resource` | `resource`, `keyedResource` |
-| `@lightstart/light/controller/storage` | `localStorage`, `sessionStorage`, `memoryStorage`, `createStorageAdapter` |
+| `@lightstart/light/controller/storage` | `localStorage`, `sessionStorage`, `resumeStorage`, `setResumeKey`, `clearResume`, `pruneResume`, `memoryStorage`, `createStorageAdapter` |
 | `@lightstart/light/controller/document` | `createDocumentAdapter` |
 | `@lightstart/light/controller/url` | `hash` |
 | `@lightstart/light/controller/view` | `syncPlugin` |
@@ -106,6 +106,7 @@ Adapters are named by the page: `registerAdapter("local", localStorage)`. Import
 ## Adapters
 
 - **Storage** (`/controller/storage`): `localStorage` and `sessionStorage` over the browser's stores (resolved on use, so they import anywhere), `memoryStorage`, and `createStorageAdapter(storage, name)` for another. Strings are stored raw, everything else as JSON.
+- **Resume** (`/controller/storage`): `resumeStorage` is `localStorage` under one namespace per window, for an app carlOS may remove and restart (a draft, a selection, an open sheet, the scroll, a search typed). Keys are stored as `resume:<namespace>:<key>`; the default namespace is `""`. Set the namespace with `setResumeKey(namespace)` before controllers bind (it throws after the adapter is first read, since changing it then is unsupported), remove one window's keys with `clearResume(namespace)` when it closes, and `pruneResume(keep)` the rest.
 - **Document** (`/controller/document`): `createDocumentAdapter(name)` keeps props in one JSON document. `await adapter.attach({ read, write, flush })` takes a backing once the document's home is known: `read()` resolves the stored object, `write(doc)` receives the whole document on every change, `flush()` (optional) settles pending writes. Attaching announces every stored key, so bound stores take the persisted value; `detach()` flushes and stops writing.
 - **Hash** (`/controller/url`): `hash` reads and writes `#key=value`. It listens to `popstate` from its first subscriber.
 
