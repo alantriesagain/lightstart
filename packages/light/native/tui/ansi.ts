@@ -16,6 +16,11 @@ export const MOUSE_ON = CSI + "?1000h" + CSI + "?1002h" + CSI + "?1003h" + CSI +
 export const MOUSE_OFF = CSI + "?1006l" + CSI + "?1003l" + CSI + "?1002l" + CSI + "?1000l";
 export const FOCUS_ON = CSI + "?1004h";
 export const FOCUS_OFF = CSI + "?1004l";
+/** The kitty keyboard protocol's disambiguate flag (1), pushed on start and popped on leave. */
+export const KITTY_KEYS_ON = CSI + ">1u";
+export const KITTY_KEYS_OFF = CSI + "<u";
+/** Ask the terminal for its background colour (OSC 11); the reply comes back through the input decoder. */
+export const BACKGROUND_QUERY = ESC + "]11;?" + ESC + "\\";
 export const SYNC_START = CSI + "?2026h";
 export const SYNC_END = CSI + "?2026l";
 export const CLEAR = CSI + "2J";
@@ -38,6 +43,10 @@ export const cup = (x: number, y: number) => CSI + String(y + 1) + ";" + String(
 export const sgrTransition = (prev: Style | null, next: Style) => {
   if (prev !== null && prev.equals(next)) return "";
   const params: string[] = [];
+  const pushColor = (c: number, fg: boolean) => {
+    const sgr = colorSgr(c, fg);
+    if (sgr.length > 0) params.push(sgr);
+  };
   let full = prev === null;
   if (prev !== null && (prev.attrs & ~next.attrs) !== 0) full = true;
   if (full) {
@@ -48,8 +57,8 @@ export const sgrTransition = (prev: Style | null, next: Style) => {
     if (next.has(ATTR_UNDERLINE)) params.push("4");
     if (next.has(ATTR_INVERSE)) params.push("7");
     if (next.has(ATTR_STRIKE)) params.push("9");
-    if (next.fg !== -1) params.push(colorSgr(next.fg, true));
-    if (next.bg !== -1) params.push(colorSgr(next.bg, false));
+    if (next.fg !== -1) pushColor(next.fg, true);
+    if (next.bg !== -1) pushColor(next.bg, false);
   } else {
     const p = prev as Style;
     const added = next.attrs & ~p.attrs;
@@ -59,8 +68,8 @@ export const sgrTransition = (prev: Style | null, next: Style) => {
     if ((added & ATTR_UNDERLINE) !== 0) params.push("4");
     if ((added & ATTR_INVERSE) !== 0) params.push("7");
     if ((added & ATTR_STRIKE) !== 0) params.push("9");
-    if (next.fg !== p.fg) params.push(colorSgr(next.fg, true));
-    if (next.bg !== p.bg) params.push(colorSgr(next.bg, false));
+    if (next.fg !== p.fg) pushColor(next.fg, true);
+    if (next.bg !== p.bg) pushColor(next.bg, false);
   }
   return params.length === 0 ? "" : CSI + params.join(";") + "m";
 };

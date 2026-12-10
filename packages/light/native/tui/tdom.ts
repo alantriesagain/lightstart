@@ -2,7 +2,7 @@
  * @lightstart/light/native/tui: the terminal host of the renderer, as one import.
  */
 export { ATTR_BOLD, ATTR_DIM, ATTR_INVERSE, ATTR_ITALIC, ATTR_STRIKE, ATTR_UNDERLINE, COLOR_DEFAULT, DEFAULT_STYLE, Style, TRUECOLOR_FLAG, colorName } from "./style.ts";
-export { colorDepth, colorDepthOf, colorSgr, parseColor, setColorDepth, to256 } from "./color.ts";
+export { colorDepth, colorDepthOf, colorSgr, colorsOff, parseColor, setColorDepth, setNoColor, to16, to256 } from "./color.ts";
 export type { ColorDepth } from "./color.ts";
 export { ChangeEvent, CustomEvent, FocusEvent, KeyEvent, MouseEvent, SubmitEvent, UIEvent, WheelEvent } from "./events.ts";
 export { focusables, hitTest, hitTestLayers, isFocusable, nextFocusable, scrollBoxOf } from "./focus.ts";
@@ -16,7 +16,7 @@ export { ScrollState, Size, TextLayout, arrange, forgetLayout, inlineRuns, input
 export { Caret, Clip, inputCaretCell, inputVisualRows, paint, paintLayers } from "./paint.ts";
 export { Screen, diffScreens } from "./screen.ts";
 export { VtScreen } from "./vt.ts";
-export { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CSI, CURSOR_HIDE, CURSOR_SHOW, ESC, FOCUS_OFF, FOCUS_ON, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, SYNC_END, SYNC_START, cup, sgrTransition } from "./ansi.ts";
+export { ALT_SCREEN_OFF, ALT_SCREEN_ON, BACKGROUND_QUERY, CLEAR, CSI, CURSOR_HIDE, CURSOR_SHOW, ESC, FOCUS_OFF, FOCUS_ON, HOME, KITTY_KEYS_OFF, KITTY_KEYS_ON, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, SYNC_END, SYNC_START, cup, sgrTransition } from "./ansi.ts";
 export { InputDecoder } from "./input.ts";
 export { backspace, clearInput, del, deleteWord, editorHandleKey, insertText, killToEnd, killToStart, lineEnd, lineStart, moveLeft, moveRight, moveRow, newline, setValue, submit, wordLeft, wordRight } from "./editor.ts";
 export { Terminal } from "./terminal.ts";

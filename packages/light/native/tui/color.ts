@@ -54,10 +54,11 @@ export const parseColor = (input: string) => {
   throw new Error("[tdom] invalid color: " + input);
 };
 
-/** What a `#rrggbb` color is emitted as: 24-bit SGR, or the nearest index of the 256-color palette. */
-export type ColorDepth = "truecolor" | "256";
+/** What a `#rrggbb` color is emitted as: 24-bit SGR, the nearest index of the 256-color palette, or one of the 16 ANSI colors. */
+export type ColorDepth = "truecolor" | "256" | "16";
 
 let depth: ColorDepth = "truecolor";
+let noColors = false;
 
 /** Set what `colorSgr` emits for a `#rrggbb`; `Terminal.enter()` sets it from the environment. */
 export const setColorDepth = (d: ColorDepth): void => {
@@ -66,18 +67,28 @@ export const setColorDepth = (d: ColorDepth): void => {
 
 export const colorDepth = (): ColorDepth => depth;
 
+/** Turn every color off (NO_COLOR) while keeping the attributes; `Terminal.enter()` sets it from the environment. */
+export const setNoColor = (off: boolean): void => {
+  noColors = off;
+};
+
+export const colorsOff = (): boolean => noColors;
+
 const TRUECOLOR_PROGRAMS = ["iTerm.app", "WezTerm", "ghostty", "vscode", "Hyper"];
 
 /**
- * The depth a terminal announces. `forced` (`LIGHT_COLORS`) decides when it says "truecolor" or
- * "256"; else COLORTERM `truecolor` or `24bit`, a TERM naming `truecolor`, `direct` or `kitty`, or
- * a TERM_PROGRAM known to paint 24-bit color mean truecolor, and anything else the 256-color palette.
+ * The depth a terminal announces. `forced` (`LIGHT_COLORS`) decides when it says "truecolor",
+ * "256" or "16"; else COLORTERM `truecolor` or `24bit`, a TERM naming `truecolor`, `direct` or
+ * `kitty`, or a TERM_PROGRAM known to paint 24-bit color mean truecolor; a linux console, or a
+ * plain `xterm` or `vt100` with no COLORTERM, means 16; anything else the 256-color palette.
  */
 export const colorDepthOf = (colorterm: string, term: string, termProgram: string, forced: string): ColorDepth => {
-  if (forced === "truecolor" || forced === "256") return forced;
+  if (forced === "truecolor" || forced === "256" || forced === "16") return forced;
   if (colorterm === "truecolor" || colorterm === "24bit") return "truecolor";
   if (term.includes("truecolor") || term.includes("direct") || term.includes("kitty")) return "truecolor";
   if (TRUECOLOR_PROGRAMS.includes(termProgram)) return "truecolor";
+  if (term === "linux") return "16";
+  if ((term === "xterm" || term === "vt100") && colorterm === "") return "16";
   return "256";
 };
 
@@ -90,6 +101,46 @@ const cubeIndex = (v: number): number => {
 };
 
 const square = (d: number): number => d * d;
+
+/** The 16 ANSI colors as the classic palette, black to bright white. */
+const ANSI16 = [0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xc0c0c0, 0x808080, 0xff0000, 0x00ff00, 0xffff00, 0x0000ff, 0xff00ff, 0x00ffff, 0xffffff];
+
+/** The RGB of an indexed color: the ANSI 16, the 6x6x6 cube, or the gray ramp. */
+const indexRgb = (index: number): number => {
+  if (index < 16) return ANSI16[index];
+  if (index < 232) {
+    const i = index - 16;
+    const r = Math.floor(i / 36);
+    const g = Math.floor((i % 36) / 6);
+    const b = i % 6;
+    return (CUBE[r] << 16) | (CUBE[g] << 8) | CUBE[b];
+  }
+  const gray = 8 + 10 * (index - 232);
+  return (gray << 16) | (gray << 8) | gray;
+};
+
+/** The index of the 16 ANSI colors nearest to `rgb`. */
+export const to16 = (rgb: number): number => {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  let best = 0;
+  let bestDistance = 0x7fffffff;
+  for (let i = 0; i < ANSI16.length; i++) {
+    const c = ANSI16[i];
+    const distance = square(r - ((c >> 16) & 255)) + square(g - ((c >> 8) & 255)) + square(b - (c & 255));
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = i;
+    }
+  }
+  return best;
+};
+
+const ansiSgr = (c: number, fg: boolean): string => {
+  if (c < 8) return String((fg ? 30 : 40) + c);
+  return String((fg ? 90 : 100) + (c - 8));
+};
 
 /** The index of the 256-color palette nearest to `rgb`: a cell of the 6x6x6 cube or a step of the gray ramp, whichever is closer. */
 export const to256 = (rgb: number): number => {
@@ -110,13 +161,15 @@ export const to256 = (rgb: number): number => {
  * The SGR parameters selecting color `c` as the foreground (`fg` true) or background.
  */
 export const colorSgr = (c: number, fg: boolean) => {
+  if (noColors) return "";
   if (c === COLOR_DEFAULT) return fg ? "39" : "49";
   if ((c & TRUECOLOR_FLAG) !== 0) {
     const rgb = c & 0xffffff;
+    if (depth === "16") return ansiSgr(to16(rgb), fg);
     if (depth === "256") return (fg ? "38;5;" : "48;5;") + String(to256(rgb));
     return (fg ? "38;2;" : "48;2;") + String((rgb >> 16) & 255) + ";" + String((rgb >> 8) & 255) + ";" + String(rgb & 255);
   }
-  if (c < 8) return String((fg ? 30 : 40) + c);
-  if (c < 16) return String((fg ? 90 : 100) + (c - 8));
+  if (c < 16) return ansiSgr(c, fg);
+  if (depth === "16") return ansiSgr(to16(indexRgb(c)), fg);
   return (fg ? "38;5;" : "48;5;") + String(c);
 };

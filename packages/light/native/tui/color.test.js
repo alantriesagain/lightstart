@@ -1,5 +1,6 @@
-import { COLOR_DEFAULT, TRUECOLOR_FLAG } from "./style.ts";
-import { colorDepth, colorDepthOf, colorSgr, parseColor, setColorDepth, to256 } from "./color.ts";
+import { ATTR_BOLD, COLOR_DEFAULT, Style, TRUECOLOR_FLAG } from "./style.ts";
+import { colorDepth, colorDepthOf, colorSgr, parseColor, setColorDepth, setNoColor, to16, to256 } from "./color.ts";
+import { sgrTransition } from "./ansi.ts";
 import { done, eq, eqn } from "../assert.ts";
 
 {
@@ -42,6 +43,40 @@ import { done, eq, eqn } from "../assert.ts";
   eq("LIGHT_COLORS=256 wins over COLORTERM", colorDepthOf("truecolor", "xterm", "", "256"), "256");
   eq("LIGHT_COLORS=truecolor wins over an old TERM", colorDepthOf("", "screen", "", "truecolor"), "truecolor");
   eq("an unknown LIGHT_COLORS is ignored", colorDepthOf("", "screen", "", "millions"), "256");
+  eq("a linux console gets 16", colorDepthOf("", "linux", "", ""), "16");
+  eq("a plain xterm with no COLORTERM gets 16", colorDepthOf("", "xterm", "", ""), "16");
+  eq("a vt100 gets 16", colorDepthOf("", "vt100", "", ""), "16");
+  eq("an xterm-256color still gets 256", colorDepthOf("", "xterm-256color", "", ""), "256");
+  eq("an xterm with COLORTERM set gets 256", colorDepthOf("millions", "xterm", "", ""), "256");
+  eq("LIGHT_COLORS=16 wins over COLORTERM", colorDepthOf("truecolor", "xterm", "", "16"), "16");
+}
+
+{
+  eqn("pure red is bright red", to16(0xff0000), 9);
+  eqn("black", to16(0x000000), 0);
+  eqn("white", to16(0xffffff), 15);
+  eqn("the palette's own blue", to16(0x000080), 4);
+  eqn("mid gray is bright black", to16(0x808080), 8);
+}
+
+{
+  setColorDepth("16");
+  eq("at 16 a truecolor red is bright red fg", colorSgr(TRUECOLOR_FLAG | 0xff0000, true), "91");
+  eq("at 16 a truecolor green as bg", colorSgr(TRUECOLOR_FLAG | 0x00ff00, false), "102");
+  eq("at 16 a 256 red is bright red", colorSgr(196, true), "91");
+  eq("at 16 the palette's blue is blue", colorSgr(4, true), "34");
+  eq("at 16 a 256 dark is the nearest ANSI black", colorSgr(16, true), "30");
+  eq("at 16 a 256 gray is bright black", colorSgr(244, true), "90");
+  setColorDepth("truecolor");
+}
+
+{
+  setNoColor(true);
+  eq("NO_COLOR drops a basic color", colorSgr(1, true), "");
+  eq("NO_COLOR drops truecolor", colorSgr(TRUECOLOR_FLAG | 0xff0000, false), "");
+  eq("NO_COLOR keeps attributes", sgrTransition(null, new Style(TRUECOLOR_FLAG | 0xff0000, TRUECOLOR_FLAG | 0x0000ff, ATTR_BOLD)), "\x1b[0;1m");
+  setNoColor(false);
+  eq("colors come back", colorSgr(1, true), "31");
 }
 
 {

@@ -43,7 +43,103 @@ const LETTER_KEYS: Map<string, string> = new Map([
   ["S", "f4"],
 ]);
 
+/** The kitty protocol's private-use function keys that have an existing name: f13 to f35 and the keypad's arrows and editing keys. */
+const FUNCTIONAL_KEYS: Map<number, string> = new Map([
+  [57376, "f13"],
+  [57377, "f14"],
+  [57378, "f15"],
+  [57379, "f16"],
+  [57380, "f17"],
+  [57381, "f18"],
+  [57382, "f19"],
+  [57383, "f20"],
+  [57384, "f21"],
+  [57385, "f22"],
+  [57386, "f23"],
+  [57387, "f24"],
+  [57388, "f25"],
+  [57389, "f26"],
+  [57390, "f27"],
+  [57391, "f28"],
+  [57392, "f29"],
+  [57393, "f30"],
+  [57394, "f31"],
+  [57395, "f32"],
+  [57396, "f33"],
+  [57397, "f34"],
+  [57398, "f35"],
+  [57414, "enter"],
+  [57417, "left"],
+  [57418, "right"],
+  [57419, "up"],
+  [57420, "down"],
+  [57421, "pageup"],
+  [57422, "pagedown"],
+  [57423, "home"],
+  [57424, "end"],
+  [57425, "insert"],
+  [57426, "delete"],
+]);
+
+/** The kitty protocol's keypad keys that type a character. */
+const KEYPAD_TEXT: Map<number, string> = new Map([
+  [57399, "0"],
+  [57400, "1"],
+  [57401, "2"],
+  [57402, "3"],
+  [57403, "4"],
+  [57404, "5"],
+  [57405, "6"],
+  [57406, "7"],
+  [57407, "8"],
+  [57408, "9"],
+  [57409, "."],
+  [57410, "/"],
+  [57411, "*"],
+  [57412, "-"],
+  [57413, "+"],
+  [57415, "="],
+  [57416, ","],
+]);
+
 const PASTE_END = "\x1b[201~";
+
+/** The modifier value of a kitty field (`mods[:event]`), 1 when absent or malformed. */
+const modifierOf = (part: string): number => {
+  const colon = part.indexOf(":");
+  const n = Number(colon >= 0 ? part.slice(0, colon) : part);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+/** The event type of a kitty field (`mods[:event]`), 1 (a press) when absent. */
+const eventOf = (part: string): number => {
+  const colon = part.indexOf(":");
+  if (colon < 0) return 1;
+  const n = Number(part.slice(colon + 1));
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+const hexDigit = (ch: string): number => {
+  const c = ch.charCodeAt(0);
+  if (c >= 48 && c <= 57) return c - 48;
+  if (c >= 97 && c <= 102) return c - 87;
+  if (c >= 65 && c <= 70) return c - 55;
+  return -1;
+};
+
+/** One OSC 11 colour channel, 1 to 4 hex digits, scaled to 0..255; -1 when it is not one. */
+const channelByte = (part: string): number => {
+  const s = part.trim();
+  if (s.length < 1 || s.length > 4) return -1;
+  let v = 0;
+  for (let i = 0; i < s.length; i++) {
+    const d = hexDigit(s[i]);
+    if (d < 0) return -1;
+    v = v * 16 + d;
+  }
+  const max = Math.pow(16, s.length) - 1;
+  return Math.round((v * 255) / max);
+};
 
 /** An incremental UTF-8 decoder: a multi-byte sequence split across chunks completes with the next one. */
 export class Utf8Decoder {
@@ -110,6 +206,8 @@ export class InputDecoder {
   onWheel: ((e: WheelEvent) => void) | null;
   /** The terminal's focus reports (mode 1004): `CSI I` as it gains the focus, `CSI O` as it loses it. */
   onFocusReport: ((focused: boolean) => void) | null;
+  /** The terminal's answer to the background query (OSC 11), as `#rrggbb`; a terminal that does not answer sends none. */
+  onBackground: ((hex: string) => void) | null;
   dec: Utf8Decoder;
   buf: string;
   pasting: boolean;
@@ -123,6 +221,7 @@ export class InputDecoder {
     this.onMouse = null;
     this.onWheel = null;
     this.onFocusReport = null;
+    this.onBackground = null;
     this.dec = new Utf8Decoder();
     this.buf = "";
     this.pasting = false;
@@ -232,6 +331,8 @@ export class InputDecoder {
     const b = this.buf;
     if (b.length < 2) return 0;
     const n = b[1];
+    if (n === "]") return this.decodeOsc(b);
+    if (n === "P" || n === "_" || n === "^" || n === "X") return this.decodeString(b);
     if (n === "[") {
       let i = 2;
       while (i < b.length) {
@@ -281,13 +382,22 @@ export class InputDecoder {
       return;
     }
     const parts = params.length > 0 ? params.split(";") : [];
-    const p0 = parts.length > 0 && parts[0].length > 0 ? Number(parts[0]) : 1;
-    const mod = parts.length > 1 && parts[1].length > 0 ? Number(parts[1]) : 1;
+    const first = parts.length > 0 ? parts[0] : "";
+    const modPart = parts.length > 1 ? parts[1] : "";
+    const mod = modifierOf(modPart);
     const bits = mod > 1 ? mod - 1 : 0;
     const shift = (bits & 1) !== 0;
     const alt = (bits & 2) !== 0;
     const ctrl = (bits & 4) !== 0;
+    const event = eventOf(modPart);
+    if (event === 3) return;
     if (final === "~") {
+      const p0 = first.length > 0 ? Number(first) : 1;
+      if (p0 === 27) {
+        const cp = parts.length > 2 ? Number(parts[2]) : NaN;
+        this.emitKeyCode(cp, ctrl, alt, shift);
+        return;
+      }
       const key = TILDE_KEYS.get(p0);
       if (key !== undefined) this.deliver(new KeyEvent(key, "", ctrl, alt, shift));
       return;
@@ -296,17 +406,67 @@ export class InputDecoder {
       this.deliver(new KeyEvent("tab", "", false, false, true));
       return;
     }
-    if (final === "u" && parts.length > 0) {
-      const cp = Number(parts[0]);
-      if (cp === 27) this.deliver(new KeyEvent("escape", "", ctrl, alt, shift));
-      else if (cp === 13) this.deliver(new KeyEvent("enter", "", ctrl, alt, shift));
-      else if (cp === 9) this.deliver(new KeyEvent("tab", "", ctrl, alt, shift));
-      else if (cp === 127) this.deliver(new KeyEvent("backspace", "", ctrl, alt, shift));
-      else if (Number.isFinite(cp) && cp > 0) this.deliver(new KeyEvent("char", String.fromCodePoint(cp), ctrl, alt, shift));
+    if (final === "u") {
+      const cp = first.length > 0 ? Number(first.split(":")[0]) : NaN;
+      this.emitKeyCode(cp, ctrl, alt, shift);
       return;
     }
     const key = LETTER_KEYS.get(final);
     if (key !== undefined) this.deliver(new KeyEvent(key, "", ctrl, alt, shift));
+  }
+
+  /** A kitty protocol key code, or an xterm modifyOtherKeys one, as the event the legacy decoder gave for it. */
+  emitKeyCode(cp: number, ctrl: boolean, alt: boolean, shift: boolean) {
+    if (!Number.isFinite(cp) || cp <= 0) return;
+    if (cp === 27) this.deliver(new KeyEvent("escape", "", ctrl, alt, shift));
+    else if (cp === 13) this.deliver(new KeyEvent("enter", "", ctrl, alt, shift));
+    else if (cp === 9) this.deliver(new KeyEvent("tab", "", ctrl, alt, shift));
+    else if (cp === 127 || cp === 8) this.deliver(new KeyEvent("backspace", "", ctrl || cp === 8, alt, shift));
+    else {
+      const key = FUNCTIONAL_KEYS.get(cp);
+      if (key !== undefined) this.deliver(new KeyEvent(key, "", ctrl, alt, shift));
+      else {
+        const text = KEYPAD_TEXT.get(cp);
+        if (text !== undefined) this.deliver(new KeyEvent("char", text, ctrl, alt, shift));
+        else this.deliver(new KeyEvent("char", String.fromCodePoint(cp), ctrl, alt, shift));
+      }
+    }
+  }
+
+  /** An OSC starts with `ESC ]` and ends with BEL or ST; a background reply (OSC 11) is kept, any other is swallowed. */
+  decodeOsc(b: string): number {
+    for (let i = 2; i < b.length; i++) {
+      const c = b.charCodeAt(i);
+      if (c === 0x07) {
+        this.handleOsc(b.slice(2, i));
+        return i + 1;
+      }
+      if (c === 0x1b && i + 1 < b.length && b[i + 1] === "\\") {
+        this.handleOsc(b.slice(2, i));
+        return i + 2;
+      }
+    }
+    return 0;
+  }
+
+  /** A DCS, APC, PM or SOS string, ended by ST; swallowed whole. */
+  decodeString(b: string): number {
+    for (let i = 2; i + 1 < b.length; i++)
+      if (b.charCodeAt(i) === 0x1b && b[i + 1] === "\\") return i + 2;
+    return 0;
+  }
+
+  handleOsc(payload: string) {
+    if (!payload.startsWith("11;rgb:")) return;
+    const channels = payload.slice(7).split("/");
+    if (channels.length < 3) return;
+    let hex = "#";
+    for (let i = 0; i < 3; i++) {
+      const v = channelByte(channels[i]);
+      if (v < 0) return;
+      hex += (v < 16 ? "0" : "") + v.toString(16);
+    }
+    if (this.onBackground !== null) this.onBackground(hex);
   }
 
   /**

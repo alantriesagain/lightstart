@@ -30,6 +30,8 @@ export class Palette {
   /** Code in prose, a command, and a code block's band. */
   code = "#d19a66";
   codeBg = "#1b1d26";
+  /** A raised background for dropdowns and popups, `codeBg` until the terminal's own background is known. */
+  surface = "#1b1d26";
   /** The user's message and its band. */
   promptFg = "#8fc8ff";
   promptBg = "#1a2433";
@@ -66,6 +68,21 @@ export class Palette {
   /** The panes' accents by id (their cell borders and active tabs), and the one for a pane not named. */
   accents = "chat=#5fd7af code=#7aa2f7 side=#e0af68 tools=#f7768e";
   accent = "#bb9af7";
+
+  /**
+   * Fit `surface` to the terminal's background (`#rrggbb`): a tint of it toward white when it is dark,
+   * toward black when it is light. Says whether the background is light; "" leaves the surface as it is.
+   */
+  setBackground(background: string): boolean {
+    if (background.length !== 7 || background[0] !== "#") return false;
+    const r = parseInt(background.slice(1, 3), 16);
+    const g = parseInt(background.slice(3, 5), 16);
+    const b = parseInt(background.slice(5, 7), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+    const light = 0.299 * r + 0.587 * g + 0.114 * b > 128;
+    this.surface = light ? mixHex("#000000", background, 0.1) : mixHex("#ffffff", background, 0.12);
+    return light;
+  }
 
   /** Pane `id`'s accent. */
   accentOf(id: string): string {
