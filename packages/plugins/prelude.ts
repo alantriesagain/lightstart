@@ -220,7 +220,61 @@ const __THEME = ` +
     return (m >= 10 || Math.abs(m - Math.round(m)) < 0.05 ? String(Math.round(m)) : m.toFixed(1)) + "M";
   };
   const graphemes = (s) => clusters(String(s)).map((c) => c[0]);
+  const METER_PARTS = "\\u258f\\u258e\\u258d\\u258c\\u258b\\u258a\\u2589";
+  const meter = (fraction, cells, fg, trackBg) => {
+    const runs = [];
+    const n = Math.floor(cells);
+    if (!(n > 0)) return runs;
+    const track = typeof trackBg === "string" ? trackBg : typeof __THEME.track === "string" ? __THEME.track : "";
+    const f = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+    const total = f * n;
+    let full = Math.floor(total);
+    const rest = total - full;
+    let part = "";
+    if (full < n && rest > 0.001) {
+      let at = Math.round(rest * 8) - 1;
+      if (at < 0) at = 0;
+      if (at > METER_PARTS.length - 1) at = METER_PARTS.length - 1;
+      part = METER_PARTS.charAt(at);
+    }
+    if (full > n) full = n;
+    const empty = n - full - (part.length > 0 ? 1 : 0);
+    if (full > 0) runs.push({ text: "\\u2588".repeat(full), fg, bg: track });
+    if (part.length > 0) runs.push({ text: part, fg, bg: track });
+    if (empty > 0) runs.push({ text: " ".repeat(empty), fg: "", bg: track });
+    return runs;
+  };
+  const themeColor = (name) => (typeof __THEME[name] === "string" ? __THEME[name] : "");
+  const segmented = (labels, active, opts) => {
+    const o = opts ?? {};
+    const onFg = typeof o.fg === "string" ? o.fg : themeColor("link");
+    const onBg = typeof o.bg === "string" ? o.bg : themeColor("selected");
+    const runs = [];
+    for (let i = 0; i < labels.length; i++) {
+      if (i > 0) runs.push({ text: "\\u2502", fg: themeColor("dim") });
+      const on = i === active;
+      const run = { text: " " + String(labels[i]) + " ", fg: on ? onFg : themeColor("dim") };
+      if (on) {
+        run.bold = true;
+        run.bg = onBg;
+      }
+      runs.push(run);
+    }
+    return runs;
+  };
+  const segmentAt = (labels, x) => {
+    let at = 0;
+    for (let i = 0; i < labels.length; i++) {
+      const w = width(" " + String(labels[i]) + " ");
+      if (x >= at && x < at + w) return i;
+      at += w + 1;
+    }
+    return -1;
+  };
   const util = Object.freeze({
+    meter,
+    segmented,
+    segmentAt,
     width,
     runsWidth,
     clip,

@@ -35,6 +35,10 @@ eq("util.throttle runs once in its window", engine.eval('const f = app.util.thro
 eq("util.str and util.num", engine.eval('app.util.str(1) + "|" + app.util.str("x") + "|" + app.util.num("x", 2)', "narrow.js").text, "|x|2");
 eq("util.list, util.obj and util.parse", engine.eval('String(app.util.list(1).length) + "|" + String(app.util.obj([])) + "|" + String(app.util.parse("{nope"))', "json.js").text, "0|null|null");
 eq("util.quote", engine.eval('app.util.quote("a" + String.fromCharCode(39) + "b")', "quote.js").text, "'a'\\''b'");
+eq("util.meter draws eighths on the track", engine.eval('JSON.stringify(app.util.meter(0.3, 4, "red", "blue").map((r) => r.text + "/" + r.fg + "/" + r.bg))', "meter.js").text, '["█/red/blue","▎/red/blue","  //blue"]');
+eq("util.meter clamps and needs a cell", engine.eval('app.util.meter(2, 3, "red", "").map((r) => r.text).join("") + "|" + String(app.util.meter(0.5, 0, "red").length)', "meter2.js").text, "███|0");
+eq("util.segmented marks the active segment", engine.eval('app.util.segmented(["All", "Changed"], 1).map((r) => r.text + (r.bold === true ? "*" : "")).join("")', "segmented.js").text, " All │ Changed *");
+eq("util.segmentAt finds the segment under a cell, a separator none", engine.eval('[0, 4, 5, 6, 14, 15].map((x) => app.util.segmentAt(["All", "Changed"], x)).join(" ")', "segment-at.js").text, "0 0 -1 1 1 -1");
 engine.eval("__file(\"one.js\"); app.plugin({ id: \"one\", requires: [\"two\"], activate(api) { globalThis.got = api.greet(\"x\"); } });", "one.js");
 ok("the registration reached the core with the id, the requirements and the file", core.seen.some((s) => s.startsWith("plugin [\"one\",[\"two\"],true,")) && core.seen[0].includes("\"one.js\""));
 eqn("the activate function got an id", core.activate >= 0 ? 1 : 0, 1);
