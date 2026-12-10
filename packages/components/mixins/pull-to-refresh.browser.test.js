@@ -200,21 +200,138 @@ describe("@lightstart/light - withPullToRefresh", () => {
     assert.equal(root.calls, 0, "scrolled down under a data-scroll-root, so not armed");
   });
 
-  it("follows the finger at the resistance it was given, and stops at max", async () => {
-    const host = await mount(defineHost({ resistance: 0.5, max: 60 }));
+  it("moves the content with a transform, and never with a height", async () => {
+    const host = await mount(defineHost({ threshold: 40 }));
+
+    point(host, "pointerdown", { y: 0 });
+    point(host, "pointermove", { y: 60 });
+    await frame();
+    assert.match(host.style.transform, /translate3d\(0(?:px)?, [\d.]+px, 0(?:px)?\)/);
+    assert.equal(host.style.height, "", "nothing lays out per frame");
+
+    point(host, "pointerup", { y: 60 });
+    await tick();
+    host._release?.();
+  });
+
+  it("follows the finger as a rubber band, monotonic and capped at max", async () => {
+    const host = await mount(defineHost({ resistance: 1, max: 60, threshold: 40 }));
+
+    point(host, "pointerdown", { y: 0 });
+    let previous = 0;
+    for (const y of [10, 20, 40, 80, 160, 400]) {
+      point(host, "pointermove", { y });
+      await frame();
+      assert.ok(host.pullY >= previous, `${y}px is not less than the pull before it`);
+      assert.ok(host.pullY <= 60, `${y}px never passes max`);
+      previous = host.pullY;
+    }
+    assert.ok(host.pullY > 50, "a long pull settles near max");
+
+    point(host, "pointerup", { y: 400 });
+    await tick();
+    host._release?.();
+  });
+
+  it("says ready once when the threshold is crossed", async () => {
+    const host = await mount(defineHost({ threshold: 40 }));
+    let ready = 0;
+    host.addEventListener("ready", () => { ready++; });
 
     point(host, "pointerdown", { y: 0 });
     point(host, "pointermove", { y: 40 });
     await frame();
-    assert.equal(host.pullY, 20, "half of 40");
+    assert.equal(ready, 1);
 
-    point(host, "pointermove", { y: 400 });
+    point(host, "pointermove", { y: 80 });
     await frame();
-    assert.equal(host.pullY, 60, "and never past max");
+    assert.equal(ready, 1, "still ready is not a second crossing");
 
-    point(host, "pointerup", { y: 400 });
+    point(host, "pointerup", { y: 80 });
     await tick();
-    assert.equal(host.pullY, 0, "released, the hint goes back");
+    host._release?.();
+    assert.equal(host.calls, 1);
+  });
+
+  it("finds the nearest scroller under a nested target, and arms only at its top", async () => {
+    const host = await mount(defineHost({ threshold: 40, scroller: "[data-none]" }));
+    const nested = document.createElement("div");
+    nested.style.cssText = "height:40px;overflow:auto";
+    const inner = document.createElement("div");
+    inner.style.height = "200px";
+    nested.append(inner);
+    host.append(nested);
+    await tick();
+
+    await pullByTouch(inner, 300);
+    assert.equal(host.calls, 1, "the nested scroller at its top arms the pull");
+    host._release?.();
+    await tick();
+
+    const scrolled = await mount(defineHost({ threshold: 40, scroller: "[data-none]" }));
+    const scrolledNested = document.createElement("div");
+    scrolledNested.style.cssText = "height:40px;overflow:auto";
+    const scrolledInner = document.createElement("div");
+    scrolledInner.style.height = "200px";
+    scrolledNested.append(scrolledInner);
+    scrolled.append(scrolledNested);
+    await tick();
+    scrolledNested.scrollTop = 20;
+
+    await pullByTouch(scrolledInner, 300);
+    assert.equal(scrolled.calls, 0, "the nested scroller scrolled down hands the move back");
+  });
+
+  it("holds the scroller's overscroll while armed, then restores it", async () => {
+    const host = await mount(defineHost({ threshold: 40 }));
+    const scroller = /** @type {HTMLElement} */ (host.parentElement);
+    scroller.style.overscrollBehaviorY = "auto";
+
+    touch(host, "touchstart", 0);
+    assert.equal(scroller.style.overscrollBehaviorY, "contain", "the browser's own pull is held off");
+
+    touch(host, "touchend", 0);
+    await tick();
+    assert.equal(scroller.style.overscrollBehaviorY, "auto", "and the previous value comes back");
+    assert.equal(host.calls, 0);
+  });
+
+  it("runs refresh() once, holds the indicator, and settles when it is done", async () => {
+    const host = await mount(defineHost({ threshold: 40 }));
+
+    const first = host.refresh();
+    await tick();
+    assert.equal(host.calls, 1);
+    assert.equal(host.refreshing, true);
+    assert.equal(host.pullY, 48, "the content rests at the refreshing offset");
+
+    host.refresh();
+    await tick();
+    assert.equal(host.calls, 1, "a second refresh while one runs asks nothing");
+
+    host._release();
+    await first;
+    await tick();
+    assert.equal(host.refreshing, false);
+    assert.equal(host.pullY, 0);
+  });
+
+  it("takes the short reduced-motion ease instead of a spring", async () => {
+    const real = globalThis.matchMedia;
+    globalThis.matchMedia = /** @type {typeof globalThis.matchMedia} */ (() => /** @type {MediaQueryList} */ ({
+      matches: true, media: "(prefers-reduced-motion: reduce)", onchange: null,
+      addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; },
+    }));
+    try {
+      const host = await mount(defineHost({ threshold: 40 }));
+      point(host, "pointerdown", { y: 0 });
+      point(host, "pointermove", { y: 30 });
+      await frame();
+      point(host, "pointerup", { y: 30 });
+      assert.equal(host.style.transition, "transform 150ms", "a short ease, not a spring");
+    } finally {
+      globalThis.matchMedia = real;
+    }
   });
 
   it("takes one pull at a time", async () => {

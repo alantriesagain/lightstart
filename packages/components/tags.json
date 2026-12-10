@@ -1918,7 +1918,7 @@
     ],
     "loads": [],
     "doc": {
-      "description": "The hint a pull to refresh draws above the list: a band as tall as the pull\nso far, with an arrow that turns once a release would refresh, and a\nspinner while the refresh runs. It holds no gesture; a host with\n`withPullToRefresh` hands it `pullY` and `refreshing`.\n\n<lc-pull-indicator .pull=${this.pullY} ?refreshing=${this.refreshing}></lc-pull-indicator>",
+      "description": "The hint a pull to refresh draws above the list. It holds no gesture; a\nhost with `withPullToRefresh` hands it `pull` and `refreshing`, and moves\nitself with a transform. Nothing here changes height per frame: the default\nlook reveals a spinner knob with a transform, and `variant=\"line\"` grows a\nthin line from the centre with `scaleX`, in the text colour, turning the\naccent once a release would refresh. While refreshing the line becomes five\ntravelling dots. `prefers-reduced-motion` keeps the line at full width and\ngives it a quiet pulse instead.\n\n<lc-pull-indicator variant=\"line\" .pull=${this.pullY} ?refreshing=${this.refreshing}></lc-pull-indicator>\n\nThe look reads `--lc-pull-color`, `--lc-pull-ready-color`,\n`--lc-pull-thickness` and `--lc-pull-dot-size`.",
       "parts": [],
       "slots": []
     }
