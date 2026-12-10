@@ -18,9 +18,9 @@ native/tui/pty.sh          # builds the demo natively and drives it in a pty: cl
 | `classes.ts` | The `class` attribute: `ClassStyler`, `configureClasses`, the element states a prop may need (`STATE_FOCUS`, `STATE_FOCUS_WITHIN`) and the books that keep a template's own props above its classes |
 | `layout.ts` | Measure and arrange: one flex axis per box, fixed sizes, scroll boxes that stick to the bottom, wrapped text cached by width, version and the style it inherits |
 | `paint.ts` | A laid-out tree into a `Screen` with clipping, borders, titles, rules, the editor's caret |
-| `screen.ts` | The cell grid double buffer and the diff that writes only what changed, in a synchronized update |
+| `screen.ts` | The cell grid double buffer and the diff that writes only what changed, in a synchronized update; a row with no change is skipped after one comparison, and inside a changed row an unchanged run shorter than four cells is rewritten when that takes fewer bytes than a cursor move |
 | `vt.ts` | `VtScreen`: another program's terminal output parsed into a `Screen`, with its cursor, title, modes and the sequences a pane forwards to the user's terminal |
-| `wrap.ts`, `width.ts` | Word and character wrapping over styled runs; grapheme clusters and cell widths |
+| `wrap.ts`, `width.ts`, `width-data.ts` | Word and character wrapping over styled runs; grapheme clusters (`Intl.Segmenter`) and their cell widths from the Unicode tables in `width-data.ts`: East Asian Wide and Fullwidth two cells, Ambiguous one (two after `setAmbiguousWidth(true)`), marks, format characters and joiners none, emoji presentation, a text emoji with U+FE0F, a ZWJ sequence, a flag and a keycap two, U+FE0E one; `packages/light/scripts/width.js` writes `width-data.ts` from the Unicode Character Database |
 | `style.ts`, `color.ts`, `ansi.ts` | Styles as numbers and bits, color names and the color depth, SGR transitions, the escape sequences |
 | `events.ts`, `input.ts`, `editor.ts` | Key, mouse, wheel, focus, submit and change events; bytes to key and mouse events (CSI, SS3, kitty, bracketed paste, SGR mouse reports, focus reports, Alt); the editor's keys |
 | `focus.ts` | The hit test under a cell, the focus order, the nearest scrolling box, the `focus` and `focus-within` states a focus move gives and takes |
