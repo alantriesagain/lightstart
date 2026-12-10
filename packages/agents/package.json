@@ -1,0 +1,55 @@
+{
+  "name": "@lightstart/agents",
+  "version": "0.1.0",
+  "description": "Drive coding agents on a person's own subscription (Claude Code as `claude -p`, opencode over ACP) and give each session only a program's own tools, served over a local MCP server.",
+  "type": "module",
+  "types": "./types.ts",
+  "license": "MIT",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/agents"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "agent",
+    "claude-code",
+    "opencode",
+    "acp",
+    "mcp",
+    "light"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.ts",
+    "types.ts",
+    "mcp.ts",
+    "events.ts",
+    "claude.ts",
+    "acp.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./mcp": "./mcp.ts",
+    "./claude": "./claude.ts",
+    "./acp": "./acp.ts",
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@lightstart/lib": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

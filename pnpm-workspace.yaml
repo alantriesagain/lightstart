@@ -1,5 +1,6 @@
 packages:
   - 'packages/light'
+  - 'packages/agents'
   - 'packages/components'
   - 'packages/native'
   - 'packages/lib'
