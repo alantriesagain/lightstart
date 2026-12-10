@@ -74,6 +74,7 @@ export class Screen {
         this.fg[i + 1] = style.fg;
         this.bg[i + 1] = style.bg;
         this.attrs[i + 1] = style.attrs;
+        if (x + 2 < this.w && this.glyph[i + 2] === CONT) this.glyph[i + 2] = SPACE;
       } else this.glyph[i] = SPACE;
      else if (x + 1 < this.w && this.glyph[i + 1] === CONT) this.glyph[i + 1] = SPACE;
   }
@@ -153,10 +154,37 @@ export class Screen {
   }
 }
 
+const GAP = 4;
+
+/**
+ * The bytes writing the unchanged cells from `from` up to `to` of `row`
+ * would take, styles included. A continuation cell rides on the wide glyph
+ * before it and is not written on its own.
+ */
+const gapWriteCost = (back: Screen, row: number, from: number, to: number, style: Style | null, a: Style, b: Style) => {
+  let cost = 0;
+  let cur = style;
+  for (let j = from; j < to; j++) {
+    const k = row + j;
+    const g = back.glyph[k];
+    if (g === CONT) continue;
+    const next = cur === a ? b : a;
+    next.fg = back.fg[k];
+    next.bg = back.bg[k];
+    next.attrs = back.attrs[k];
+    cost += sgrTransition(cur, next).length + glyphString(g).length;
+    cur = next;
+    if (j + 1 < back.w && back.glyph[k + 1] === CONT) j++;
+  }
+  return cost;
+};
+
 /**
  * The escape stream that updates a terminal showing `front` to show
  * `back`, wrapped in synchronized-output markers; empty when nothing
- * changed. `front` is updated to match.
+ * changed. `front` is updated to match. A row with no change is skipped
+ * after one comparison pass; inside a changed row an unchanged run shorter
+ * than `GAP` cells is rewritten when that is fewer bytes than a cursor move.
  */
 export const diffScreens = (front: Screen, back: Screen) => {
   let out = "";
@@ -164,23 +192,59 @@ export const diffScreens = (front: Screen, back: Screen) => {
   let curY = -1;
   const spare = new Style(0, 0, 0);
   const held = new Style(0, 0, 0);
+  const gapA = new Style(0, 0, 0);
+  const gapB = new Style(0, 0, 0);
   let style: Style | null = null;
   const w = back.w;
   for (let y = 0; y < back.h; y++) {
     const row = y * w;
+    let first = -1;
     for (let x = 0; x < w; x++) {
       const i = row + x;
+      if (back.glyph[i] !== front.glyph[i] || back.fg[i] !== front.fg[i] || back.bg[i] !== front.bg[i] || back.attrs[i] !== front.attrs[i]) {
+        first = x;
+        break;
+      }
+    }
+    if (first < 0) continue;
+    for (let x = first; x < w; x++) {
+      const i = row + x;
       const g = back.glyph[i];
-      if (g === front.glyph[i] && back.fg[i] === front.fg[i] && back.bg[i] === front.bg[i] && back.attrs[i] === front.attrs[i]) continue;
+      const same = g === front.glyph[i] && back.fg[i] === front.fg[i] && back.bg[i] === front.bg[i] && back.attrs[i] === front.attrs[i];
+      if (same) continue;
       front.glyph[i] = g;
       front.fg[i] = back.fg[i];
       front.bg[i] = back.bg[i];
       front.attrs[i] = back.attrs[i];
       if (g === CONT) continue;
       if (curX !== x || curY !== y) {
-        out += cup(x, y);
-        curX = x;
-        curY = y;
+        let written = false;
+        if (curY === y && curX >= 0 && curX < x && back.glyph[row + curX] !== CONT) {
+          const gap = x - curX;
+          if (gap < GAP && gapWriteCost(back, row, curX, x, style, gapA, gapB) < cup(x, y).length) {
+            for (let j = curX; j < x; j++) {
+              const k = row + j;
+              const gapGlyph = back.glyph[k];
+              if (gapGlyph === CONT) continue;
+              const next: Style = style === spare ? held : spare;
+              next.fg = back.fg[k];
+              next.bg = back.bg[k];
+              next.attrs = back.attrs[k];
+              out += sgrTransition(style, next);
+              style = next;
+              out += glyphString(gapGlyph);
+              const wide = j + 1 < w && back.glyph[k + 1] === CONT;
+              curX += wide ? 2 : 1;
+              if (wide) j++;
+            }
+            written = true;
+          }
+        }
+        if (!written) {
+          out += cup(x, y);
+          curX = x;
+          curY = y;
+        }
       }
       const next: Style = style === spare ? held : spare;
       next.fg = back.fg[i];

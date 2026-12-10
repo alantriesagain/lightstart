@@ -1,4 +1,5 @@
-import { DEFAULT_STYLE, InlineRun, graphemeWidth, graphemes, lineText, stringWidth, wrapRuns } from "./index.ts";
+import { DEFAULT_STYLE, InlineRun, codePointWidth, graphemeWidth, graphemes, lineText, stringWidth, wrapRuns } from "./index.ts";
+import { setAmbiguousWidth } from "./width.ts";
 import { done, eq, eqn } from "../assert.ts";
 
 eq("ascii graphemes", graphemes("ab c").join("|"), "a|b| |c");
@@ -45,3 +46,21 @@ eqn("line width", wrapRuns([new InlineRun("a日", s)], 20, "word")[0].width, 3);
 eq("width 0 wraps at 1", lines("abc", 0, "char"), "a|b|c");
 
 done();
+
+eqn("soft hyphen is one cell", graphemeWidth("\u00ad"), 1);
+eqn("a combining mark is zero cells", codePointWidth(0x0301), 0);
+eqn("a format character is zero cells", codePointWidth(0x200b), 0);
+eqn("a variation selector is zero cells", codePointWidth(0xfe0f), 0);
+eqn("a box drawing char is ambiguous and narrow", graphemeWidth("\u2500"), 1);
+setAmbiguousWidth(true);
+eqn("an ambiguous char takes two when asked", graphemeWidth("\u2500"), 2);
+eqn("an ambiguous string takes two when asked", stringWidth("\u2500\u2502"), 4);
+setAmbiguousWidth(false);
+eqn("a copyright sign is text by default", graphemeWidth("\u00a9"), 1);
+eqn("a copyright sign with VS16 is wide", graphemeWidth("\u00a9\ufe0f"), 2);
+eqn("VS15 keeps a heart narrow", graphemeWidth("\u2764\ufe0e"), 1);
+eqn("a keycap is wide", graphemeWidth("1\ufe0f\u20e3"), 2);
+eqn("a regional indicator on its own is wide", graphemeWidth("\ud83c\udde7"), 2);
+eqn("a hangul jamo cluster is one grapheme", graphemes("\u1100\u1161\u11a8").length, 1);
+eqn("a hangul jamo cluster is wide", graphemeWidth("\u1100\u1161\u11a8"), 2);
+eqn("skin tone adds no cells", graphemeWidth("\ud83d\udc4d\ud83c\udffd"), 2);
