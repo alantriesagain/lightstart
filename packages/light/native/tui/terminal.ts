@@ -2,8 +2,18 @@
  * @lightstart/light/native/tui/terminal: raw-mode setup and teardown. Everything
  * is idempotent so every exit path restores the terminal exactly once.
  */
-import { ALT_SCREEN_OFF, ALT_SCREEN_ON, CLEAR, CURSOR_HIDE, CURSOR_SHOW, FOCUS_OFF, FOCUS_ON, HOME, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, TITLE_POP, TITLE_PUSH, windowTitle } from "./ansi.ts";
-import { colorDepthOf, setColorDepth } from "./color.ts";
+import { ALT_SCREEN_OFF, ALT_SCREEN_ON, BACKGROUND_QUERY, CLEAR, CURSOR_HIDE, CURSOR_SHOW, FOCUS_OFF, FOCUS_ON, HOME, KITTY_KEYS_OFF, KITTY_KEYS_ON, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, TITLE_POP, TITLE_PUSH, windowTitle } from "./ansi.ts";
+import { colorDepthOf, setColorDepth, setNoColor } from "./color.ts";
+import { signal } from "../../signals/index.ts";
+import type { Signal } from "../../signals/index.ts";
+
+/** What `Terminal.enter` writes: the modes on, the kitty keyboard pushed when enabled, and the background query. */
+export const enterSequence = (kitty: boolean): string =>
+  TITLE_PUSH + ALT_SCREEN_ON + CURSOR_HIDE + PASTE_ON + MOUSE_ON + FOCUS_ON + (kitty ? KITTY_KEYS_ON : "") + CLEAR + HOME + BACKGROUND_QUERY;
+
+/** What `Terminal.leave` writes: the modes off, the kitty keyboard popped when it was pushed. */
+export const leaveSequence = (kitty: boolean): string =>
+  RESET + FOCUS_OFF + MOUSE_OFF + PASTE_OFF + CURSOR_SHOW + (kitty ? KITTY_KEYS_OFF : "") + ALT_SCREEN_OFF + TITLE_POP;
 
 export class Terminal {
   cols: number;
@@ -14,8 +24,14 @@ export class Terminal {
   /** Whether the terminal has the focus, as its focus reports say: 1, 0, or -1 before the first report (a terminal that sends none). */
   focused: number;
   focusListeners: ((focused: boolean) => void)[];
+  /** The terminal's background colour from its OSC 11 answer, `#rrggbb`, "" until it answers (or when it never does). */
+  background: Signal<string>;
+  /** Whether this terminal may turn the kitty keyboard protocol on; `LIGHT_KITTY_KEYS=0` also turns it off. */
+  kittyKeys: boolean;
+  /** Whether the protocol was pushed on enter, so leave pops it. */
+  kittyOn: boolean;
 
-  constructor() {
+  constructor(kittyKeys: boolean = true) {
     this.cols = 80;
     this.rows = 24;
     this.entered = false;
@@ -23,6 +39,14 @@ export class Terminal {
     this.resizeListeners = [];
     this.focused = -1;
     this.focusListeners = [];
+    this.background = signal("");
+    this.kittyKeys = kittyKeys;
+    this.kittyOn = false;
+  }
+
+  /** Keep the terminal's OSC 11 answer, `#rrggbb`. */
+  setBackground(hex: string) {
+    this.background.value = hex;
   }
 
   get isTTY() {
@@ -75,7 +99,9 @@ export class Terminal {
     this.entered = true;
     this.readSize();
     setColorDepth(colorDepthOf(process.env["COLORTERM"] ?? "", process.env["TERM"] ?? "", process.env["TERM_PROGRAM"] ?? "", process.env["LIGHT_COLORS"] ?? ""));
-    this.write(TITLE_PUSH + ALT_SCREEN_ON + CURSOR_HIDE + PASTE_ON + MOUSE_ON + FOCUS_ON + CLEAR + HOME);
+    setNoColor((process.env["NO_COLOR"] ?? "").length > 0);
+    this.kittyOn = this.kittyKeys && (process.env["LIGHT_KITTY_KEYS"] ?? "") !== "0";
+    this.write(enterSequence(this.kittyOn));
     if (process.stdin.isTTY === true) process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("data", (chunk: Uint8Array) => {
@@ -101,7 +127,8 @@ export class Terminal {
   leave() {
     if (!this.entered) return;
     this.entered = false;
-    this.write(RESET + FOCUS_OFF + MOUSE_OFF + PASTE_OFF + CURSOR_SHOW + ALT_SCREEN_OFF + TITLE_POP);
+    this.write(leaveSequence(this.kittyOn));
+    this.kittyOn = false;
     if (process.stdin.isTTY === true) process.stdin.setRawMode(false);
     process.stdin.pause();
   }

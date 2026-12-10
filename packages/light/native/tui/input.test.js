@@ -26,6 +26,21 @@ eq("shift tab", feed("\x1b[Z"), "shift+tab");
 eq("alt+char", feed("\x1bx"), "alt+x");
 eq("alt+enter", feed("\x1b\r"), "alt+enter");
 eq("kitty u", feed("\x1b[13;2u\x1b[97;5u"), "shift+enter ctrl+a");
+eq("kitty escape", feed("\x1b[27u"), "escape");
+eq("kitty ctrl+i is a char, not tab", feed("\x1b[105;5u"), "ctrl+i");
+eq("kitty ctrl+m is a char, not enter", feed("\x1b[109;5u"), "ctrl+m");
+eq("kitty ctrl+[ is a char, not escape", feed("\x1b[91;5u"), "ctrl+[");
+eq("kitty alt+enter", feed("\x1b[13;3u"), "alt+enter");
+eq("kitty ctrl+shift+a", feed("\x1b[97;6u"), "ctrl+shift+a");
+eq("kitty super is ignored", feed("\x1b[97;9u"), "a");
+eq("kitty shift is taken from the modifier, not the code", feed("\x1b[97:65;2u"), "shift+a");
+eq("kitty release is ignored", feed("\x1b[97;1:3u"), "");
+eq("kitty repeat is a press", feed("\x1b[97;1:2u"), "a");
+eq("kitty f13 from the private use area", feed("\x1b[57376u"), "f13");
+eq("kitty keypad digits and symbols", feed("\x1b[57399u\x1b[57413u\x1b[57414u"), "0 + enter");
+eq("kitty keypad arrows", feed("\x1b[57417;5u\x1b[57421u"), "ctrl+left pageup");
+eq("kitty keypad delete", feed("\x1b[57426u"), "delete");
+eq("xterm modifyOtherKeys", feed("\x1b[27;5;97~\x1b[27;2;13~"), "ctrl+a shift+enter");
 eq("paste", feed("\x1b[200~hello\r\nworld\x1b[201~"), "paste(11)");
 got.length = 0;
 dec.pushText("\x1b[");
@@ -80,6 +95,25 @@ eq("split mouse report then text", mouse.join(" ") + " " + got.join(" "), "mouse
 got.length = 0;
 dec.pushText("\x1b[I\x1b[Oq");
 eq("focus reports with no listener type nothing", got.join(" "), "q");
+const backgrounds = [];
+dec.onBackground = (hex) => {
+  backgrounds.push(hex);
+};
+dec.pushText("\x1b]11;rgb:ffff/ffff/ffff\x1b\\");
+eq("OSC 11 with ST and 4-digit channels", backgrounds.join(" "), "#ffffff");
+dec.pushText("\x1b]11;rgb:ff/80/00\x07");
+eq("OSC 11 with BEL and 2-digit channels", backgrounds.join(" "), "#ffffff #ff8000");
+dec.pushText("\x1b]11;rgb:f/abc/7\x1b\\");
+eq("OSC 11 with 1- and 3-digit channels", backgrounds.join(" "), "#ffffff #ff8000 #ffab77");
+backgrounds.length = 0;
+dec.pushText("\x1b]11;rgb:1a2b/3c4d/");
+dec.pushText("5e6f\x1b\\");
+eq("OSC 11 split across reads", backgrounds.join(" "), "#1a3c5e");
+eq("an unhandled OSC is swallowed", feed("\x1b]52;c;Zm9v\x07x"), "x");
+eq("a DCS is swallowed", feed("\x1bP1$r0m\x1b\\y"), "y");
+eq("an APC is swallowed", feed("\x1b_foo\x1b\\z"), "z");
+eq("an OSC 11 reply is never text", feed("\x1b]11;rgb:0000/0000/0000\x07q"), "q");
+
 const term = new Terminal();
 const heard = [];
 term.onFocusChange((focused) => {
