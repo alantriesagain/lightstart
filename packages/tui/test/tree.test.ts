@@ -141,6 +141,35 @@ source.setChildren("src", []);
 keep.refresh();
 eq("with nothing above, it moves to the tree's first row", keep.cursor.value, "src");
 
+const revealed = build();
+const revealedHead = new Headless(revealed.tree, 30, 8);
+revealedHead.paint();
+revealed.tree.expanded.value = [];
+eq("reveal opens the path first and moves the cursor", String(revealed.tree.reveal("b", ["src"])) + " " + revealed.tree.cursor.value + " " + revealed.tree.expandedIds().join(","), "true b src");
+eq("revealing an id that is not there answers false", String(revealed.tree.reveal("nope")), "false");
+revealed.tree.setExpanded([]);
+eq("setExpanded replaces the open folders", String(revealed.tree.expandedIds().length) + " " + String(revealed.tree.visibleCount()), "0 2");
+
+const pressed = build();
+const pressedHead = new Headless(pressed.tree, 30, 8);
+pressedHead.paint();
+const pressedActivated: string[] = [];
+pressed.tree.onActivate = (id: string) => pressedActivated.push(id);
+pressed.tree.activateOnPress = true;
+pressed.tree.pressAt(1, 5);
+eq("a press away from the marker activates with activateOnPress", pressedActivated.join(",") + " " + pressed.tree.cursor.value, "a a");
+pressed.tree.pressAt(0, 0);
+eq("a press on the marker still toggles", pressed.tree.expandedIds().join(","), "");
+
+const styled = new Tree();
+const boldNode = new TreeNode("n", "name");
+boldNode.fg = "red";
+boldNode.bold = true;
+boldNode.dim = true;
+styled.setSource(new StaticTreeSource([boldNode], new Map<string, TreeNode[]>()));
+const styledLine = styled.visibleLine(0);
+eq("a node's fg, bold and dim reach its label", styledLine.runs[2].fg + " " + String(styledLine.runs[2].bold) + " " + String(styledLine.runs[2].dim), "red true true");
+
 const guided = new Tree();
 const gsrc = new TreeNode("src", "src");
 gsrc.folder = true;
@@ -228,6 +257,8 @@ ok("and its last row draws", wide.visibleLine(20000).runs.length > 0);
 
 head.unmount();
 refreshedHead.unmount();
+revealedHead.unmount();
+pressedHead.unmount();
 guideHead.unmount();
 mouseHead.unmount();
 asciiHead.unmount();

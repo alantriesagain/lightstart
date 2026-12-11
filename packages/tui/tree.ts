@@ -12,13 +12,16 @@ import { Line, LinePress, LineSource, LineView } from "./line-view.ts";
 import { Typeahead, firstEnabled, stepIndex } from "./navigation.ts";
 import { palette } from "./palette.ts";
 
-/** A node of a tree: its id, its label and detail, a mark and its color, and whether it may have children. */
+/** A node of a tree: its id, its label and detail, a mark and its color, its label's color and weight, and whether it may have children. */
 export class TreeNode {
   id: string;
   label: string;
   detail: string;
   mark: string;
   markFg: string;
+  fg: string;
+  bold: boolean;
+  dim: boolean;
   folder: boolean;
   enabled: boolean;
 
@@ -28,6 +31,9 @@ export class TreeNode {
     this.detail = detail;
     this.mark = "";
     this.markFg = "";
+    this.fg = "";
+    this.bold = false;
+    this.dim = false;
     this.folder = false;
     this.enabled = true;
   }
@@ -125,6 +131,8 @@ export class Tree extends View {
 
   /** Read by type-ahead; a test sets it so the clock is explicit. */
   clock: (() => number) | null;
+  /** A press away from a folder's marker also activates the row (a panel's rows: Enter follows a press). */
+  activateOnPress: boolean;
   onToggle: ((id: string, open: boolean) => void) | null;
   onHighlight: ((id: string) => void) | null;
   onActivate: ((id: string) => void) | null;
@@ -146,6 +154,7 @@ export class Tree extends View {
     this.cursor = this.prop<string>("cursor", "");
     this.guides = this.prop<boolean>("guides", false);
     this.clock = null;
+    this.activateOnPress = false;
     this.onToggle = null;
     this.onHighlight = null;
     this.onActivate = null;
@@ -195,6 +204,46 @@ export class Tree extends View {
   setSource(source: TreeSource): void {
     this.source = source;
     this.refresh();
+  }
+
+  /** The line view its rows draw through. */
+  listView(): LineView {
+    return this.list;
+  }
+
+  /** Scroll the rows a page up (-1) or down (1). */
+  page(direction: number): void {
+    this.list.page(direction);
+  }
+
+  /** The open folders. */
+  expandedIds(): string[] {
+    return this.expanded.value.slice();
+  }
+
+  /** Set the open folders, read again now. */
+  setExpanded(ids: string[]): void {
+    this.expanded.value = ids.slice();
+    this.refresh();
+  }
+
+  /** Move the cursor to `id`, opening the folders in `path` first; false when it is not a visible row. */
+  reveal(id: string, path: string[] = []): boolean {
+    if (path.length > 0) {
+      const ids = this.expanded.value.slice();
+      let added = false;
+      for (const p of path)
+        if (!ids.includes(p)) {
+          ids.push(p);
+          added = true;
+        }
+      if (added) this.expanded.value = ids;
+    }
+    this.ensureFlat();
+    const at = this.indexOfId(id);
+    if (at < 0) return false;
+    this.moveTo(at);
+    return true;
   }
 
   /** The flattened row count, reading the source if it changed. */
@@ -405,8 +454,9 @@ export class Tree extends View {
     line.add(this.prefixOf(row), palette.dim);
     const marker = node.folder ? (this.isExpanded(node.id) ? glyphs.expanded : glyphs.collapsed) : " ";
     line.add(marker + " ", palette.dim);
-    const label = line.add(node.label, node.enabled ? palette.paneText : palette.dim);
-    label.bold = node.folder;
+    const label = line.add(node.label, node.fg.length > 0 ? node.fg : node.enabled ? palette.paneText : palette.dim);
+    label.bold = node.folder || node.bold;
+    label.dim = node.dim;
     if (node.detail.length > 0) {
       line.add("  ", "");
       line.add(node.detail, palette.dim);
@@ -420,19 +470,29 @@ export class Tree extends View {
     return line;
   }
 
+  /** A press on row `index` at `column`: a folder's marker toggles it, elsewhere moves (and with `activateOnPress`, activates). */
+  pressAt(index: number, column: number): boolean {
+    this.ensureFlat();
+    if (index < 0 || index >= this.flat.length) return false;
+    const row = this.flat[index];
+    const marker = 2 * row.depth;
+    if (row.node.folder && column >= marker && column < marker + 1) {
+      this.setOpen(row.node.id, !this.isExpanded(row.node.id));
+      return true;
+    }
+    this.moveTo(index);
+    if (this.activateOnPress) {
+      const id = row.node.id;
+      this.$emit("activate", id);
+      if (this.onActivate !== null) this.onActivate(id);
+    }
+    return true;
+  }
+
   private press(e: CustomEvent): void {
     const detail = e.detail;
     if (!(detail instanceof LinePress)) return;
-    this.ensureFlat();
-    if (detail.index < 0 || detail.index >= this.flat.length) return;
-    const row = this.flat[detail.index];
-    e.consume();
-    const marker = 2 * row.depth;
-    if (row.node.folder && detail.column >= marker && detail.column < marker + 1) {
-      this.setOpen(row.node.id, !this.isExpanded(row.node.id));
-      return;
-    }
-    this.moveTo(detail.index);
+    if (this.pressAt(detail.index, detail.column)) e.consume();
   }
 
   override render(): unknown {
