@@ -221,27 +221,40 @@ const __THEME = ` +
   };
   const graphemes = (s) => clusters(String(s)).map((c) => c[0]);
   const METER_PARTS = "\\u258f\\u258e\\u258d\\u258c\\u258b\\u258a\\u2589";
-  const meter = (fraction, cells, fg, trackBg) => {
+  const METER_ON = "\\u25b0";
+  const METER_OFF = "\\u25b1";
+  const meter = (fraction, cells, fg, opts) => {
+    const o = opts ?? {};
     const runs = [];
     const n = Math.floor(cells);
     if (!(n > 0)) return runs;
-    const track = typeof trackBg === "string" ? trackBg : typeof __THEME.track === "string" ? __THEME.track : "";
     const f = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
-    const total = f * n;
-    let full = Math.floor(total);
-    const rest = total - full;
-    let part = "";
-    if (full < n && rest > 0.001) {
-      let at = Math.round(rest * 8) - 1;
-      if (at < 0) at = 0;
-      if (at > METER_PARTS.length - 1) at = METER_PARTS.length - 1;
-      part = METER_PARTS.charAt(at);
+    if (o.style === "smooth") {
+      const track = typeof o.track === "string" ? o.track : typeof __THEME.track === "string" ? __THEME.track : "";
+      const total = f * n;
+      let full = Math.floor(total);
+      const rest = total - full;
+      let part = "";
+      if (full < n && rest > 0.001) {
+        let at = Math.round(rest * 8) - 1;
+        if (at < 0) at = 0;
+        if (at > METER_PARTS.length - 1) at = METER_PARTS.length - 1;
+        part = METER_PARTS.charAt(at);
+      }
+      if (full > n) full = n;
+      const empty = n - full - (part.length > 0 ? 1 : 0);
+      if (full > 0) runs.push({ text: "\\u2588".repeat(full), fg, bg: track });
+      if (part.length > 0) runs.push({ text: part, fg, bg: track });
+      if (empty > 0) runs.push({ text: " ".repeat(empty), fg: "", bg: track });
+      return runs;
     }
+    const emptyFg = typeof o.empty === "string" ? o.empty : themeColor("dim");
+    let full = Math.round(f * n);
+    if (full < 0) full = 0;
     if (full > n) full = n;
-    const empty = n - full - (part.length > 0 ? 1 : 0);
-    if (full > 0) runs.push({ text: "\\u2588".repeat(full), fg, bg: track });
-    if (part.length > 0) runs.push({ text: part, fg, bg: track });
-    if (empty > 0) runs.push({ text: " ".repeat(empty), fg: "", bg: track });
+    if (full > 0) runs.push({ text: METER_ON.repeat(full), fg });
+    const empty = n - full;
+    if (empty > 0) runs.push({ text: METER_OFF.repeat(empty), fg: emptyFg });
     return runs;
   };
   const themeColor = (name) => (typeof __THEME[name] === "string" ? __THEME[name] : "");

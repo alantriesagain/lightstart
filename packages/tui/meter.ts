@@ -1,8 +1,10 @@
 /**
- * @file A meter: a horizontal bar for a fraction, a context window's use or a progress. `meterCells`
- * and `meterRuns` draw the bar with eighth-cell precision for code that draws rows of styled runs:
- * full cells, one partial cell, the rest empty, all on a track background so a partial cell reads
- * right. `levelColor` picks the color by how full it is. The view adds an optional label and percent.
+ * @file A meter: a horizontal bar for a fraction, a context window's use or a progress. Two forms: a
+ * segmented bar of `▰` and `▱` (`segmentCells`, `segmentRuns`, no background), and a smooth bar with
+ * eighth-cell precision (`meterCells`, `meterRuns`, full cells, one partial cell, the rest empty, all
+ * on a track background so a partial cell reads right). `levelColor` picks the color by how full it
+ * is. The view draws the segmented form by default, the smooth one with `variant="smooth"`, and adds
+ * an optional label and percent.
  */
 import { Line, Run, View, define, html, lineTemplate, signal, stringWidth } from "@lightstart/light/native/tui";
 import { FLUSH_AFTER, frames } from "@lightstart/light/native/tui";
@@ -74,6 +76,28 @@ export const meterRuns = (fraction: number, cells: number, fg: string, trackBg: 
   return runs;
 };
 
+/** The segmented bar as text: `Math.round(fraction * cells)` filled cells, the rest empty, `cells` long. */
+export const segmentCells = (fraction: number, cells: number): string => {
+  const n = cells <= 0 ? 0 : Math.floor(cells);
+  let filled = Math.round(clampFraction(fraction) * n);
+  if (filled < 0) filled = 0;
+  if (filled > n) filled = n;
+  return glyphs.meterOn.repeat(filled) + glyphs.meterOff.repeat(n - filled);
+};
+
+/** The segmented bar as runs: the filled cells in `fg`, the empty cells in `emptyFg`, no background. */
+export const segmentRuns = (fraction: number, cells: number, fg: string, emptyFg: string): Run[] => {
+  const n = cells <= 0 ? 0 : Math.floor(cells);
+  let filled = Math.round(clampFraction(fraction) * n);
+  if (filled < 0) filled = 0;
+  if (filled > n) filled = n;
+  const empty = n - filled;
+  const runs: Run[] = [];
+  if (filled > 0) runs.push(new Run(glyphs.meterOn.repeat(filled), fg));
+  if (empty > 0) runs.push(new Run(glyphs.meterOff.repeat(empty), emptyFg));
+  return runs;
+};
+
 /** The color for a fraction: `palette.ok` below `warnAt`, `palette.warn` to `badAt`, `palette.bad` after. */
 export const levelColor = (fraction: number, warnAt = 0.5, badAt = 0.8): string =>
   fraction >= badAt ? palette.bad : fraction >= warnAt ? palette.warn : palette.ok;
@@ -86,6 +110,7 @@ export class Meter extends View {
   showValue = this.prop("showvalue", true);
   warnAt = this.prop("warnat", 0.5);
   badAt = this.prop("badat", 0.8);
+  variant = this.prop("variant", "segments");
   disabled = this.prop("disabled", false);
   cols: Signal<number>;
 
@@ -127,7 +152,7 @@ export class Meter extends View {
     const cells = Math.max(0, this.cols.value - stringWidth(labelText) - stringWidth(valueText));
     const line = new Line();
     if (labelText.length > 0) line.add(labelText, labelFg);
-    const runs = meterRuns(fraction, cells, barFg, palette.track);
+    const runs = this.variant.value === "smooth" ? meterRuns(fraction, cells, barFg, palette.track) : segmentRuns(fraction, cells, barFg, palette.dim);
     for (const run of runs) line.runs.push(run);
     if (valueText.length > 0) line.add(valueText, valueFg);
     return html`<box direction="row" width=${this.cols.value}>${[lineTemplate(line, 0)]}</box>`;
