@@ -18,15 +18,21 @@ A project that declares `@lightstart/native` gets these commands from `light`; e
 
 | Command | Does |
 |---|---|
-| `light build [--strip]` | for a native project, in place of the page build: prepare, then `scriptc build native.entry [--ffi native.ffi] -o dist/<native.binary> --no-keep-llvm` from the project's folder, keeping the symbol table so a crash's backtrace names functions; `--strip` drops it |
+| `light build [--strip] [--target <name>]` | for a native project, in place of the page build: prepare, then `scriptc build native.entry [--ffi native.ffi] -o dist/<native.binary> --no-keep-llvm` from the project's folder, keeping the symbol table so a crash's backtrace names functions; `--strip` drops it; `--target` cross-builds statically for `linux-x64-musl` or `linux-arm64-musl` into `dist/<target>/<native.binary>` (Cross builds, below) |
 | `light test [--node-only] [--jobs N] [--batch N] [--timeout MS] [--all] [-- test…]` | every `test/*.test.ts` of the project (or of the workspace members, with `--all` or when a positional file names one), or the tests named, from the member's folder, under node and under `scriptc run`; both outputs must match byte for byte; tests that can share a program run up to `--batch` to one, and a run past `--timeout` milliseconds fails (Tests, below); `JOBS`, `BATCH`, `TEST_TIMEOUT` and `OPT` set the defaults |
 | `light check [--all]` | the native conventions: tsconfig options, declared imports, test layout; with `--all` the workspace members light check's targets name |
 | `light run [--release] [-- args…]` | build the project in scriptc's dev posture (`scriptc build native.entry --optimization dev` into `dist/dev/<native.binary>`, fast when nothing changed) and run it in the folder the command was launched from; `--release` builds the release binary in `dist/<native.binary>` instead |
-| `light selftest <scenario> [--no-build]` | build the project and run one of its `native.selftests` scenarios in a pseudo-terminal |
+| `light selftest <scenario> [--no-build] [--target <name>]` | build the project and run one of its `native.selftests` scenarios in a pseudo-terminal; `--target` uses the cross build in `dist/<target>/` |
 | `light install [name]` | build the project and copy its binary into `~/.local/bin` (`BIN_DIR` overrides), atomically, then run its `native.install` lines |
 | `light coverage [--apps] [--jobs N] [--all] [member…]` | scriptc's static coverage of the project's entry and, without `--apps`, of every test; with `--all` or member names, of the workspace members |
 | `light typecheck [--all] [member…]` | tsc over the project's tsconfig, or with `--all` over every workspace member |
 | `light prepare [--all] [member…]` | the prepare steps alone, the dependencies' first |
+
+## Cross builds
+
+`light build --target linux-x64-musl` and `--target linux-arm64-musl` build a statically linked executable for that architecture from an x86_64 Linux host. The target names are scriptc's; the build sets `SCRIPTC_TARGET` to the compiler triple (`x86_64-linux-musl`, `aarch64-linux-musl`), `SCRIPTC_CC=zigcc`, and passes `--static`, so scriptc emits the target's objects with its host LLVM helper and links them with zig. The host helper serves every architecture, so no aarch64 helper is needed on the build machine, and the aarch64 executable is not run there.
+
+zig 0.16.0 must be on `PATH`: scriptc's cross link runs `zig cc`. The dependencies' `native.prepare` steps also run with `LIGHT_TARGET` set, and a native library's `build.sh` compiles with `zig cc -target <triple>` into `native/out/<triple>/`, keeping each architecture's archive apart. The app's FFI manifest is rewritten for the build at `dist/<target>/ffi.json`, naming those archives, and the built-in plugins are copied beside the binary at `dist/<target>/plugins/`. The output is `dist/<target>/<native.binary>`; `light build` without `--target` is unchanged.
 
 The compiler is light's choice (`packages/light/native/scriptc.js`): `$SCRIPTC`, else the one installed at the root (`<root>/node_modules/.bin/scriptc`), else the one beside `@lightstart/native`, else `scriptc` on PATH. scriptc caches what it built and what coverage found under `SCRIPTC_CACHE_DIR`, so an unchanged program comes back in a second (a test with the FFI manifest in a third of its time).
 
@@ -37,7 +43,7 @@ The compiler is light's choice (`packages/light/native/scriptc.js`): `$SCRIPTC`,
 | `entry` | the app's entry, relative to the app (`src/main.ts`) |
 | `binary` | the binary's name (the folder's name by default) |
 | `ffi` | the FFI manifest the app links: a package path (`@lightstart/plugins/native/ffi.json`, reached through the app's `node_modules`) or a path relative to the app; an array of them is merged into one under the app's `dist/`, each library named by its absolute path |
-| `prepare` | shell lines run in the member's folder before a build, a test run, coverage or typecheck, with `LIGHT_NATIVE_COMMAND` naming the command (`build`, `test`, `coverage`, `typecheck`, `desktop`, `prepare`), so a step can generate what a test run compiles apart from what a build does |
+| `prepare` | shell lines run in the member's folder before a build, a test run, coverage or typecheck, with `LIGHT_NATIVE_COMMAND` naming the command (`build`, `test`, `coverage`, `typecheck`, `desktop`, `prepare`), so a step can generate what a test run compiles apart from what a build does; a cross build also sets `LIGHT_TARGET` to the compiler triple (`x86_64-linux-musl`, `aarch64-linux-musl`), which a native `build.sh` uses to make its archive under `native/out/<triple>/` |
 | `install` | shell lines run in the member's folder after `light install` put its binary in place, with `LIGHT_NATIVE_COMMAND=install` and `LIGHT_INSTALLED` naming the binary: what goes with it (its plugins, its data) |
 | `selftests` | the selftest scenarios: `args`, `home` (files of a temp folder given through `homeEnv`), `live`, `wait`, `checks` (`[label, grep pattern]` pairs over the log), `outputChecks` (the same over what the terminal showed), `noProcessLeft`, `exitCode` (the code the app ends with, 0 by default) |
 | `web`, `selftest` | a desktop app's page folder and its selftest (`wait`, `checks`) |

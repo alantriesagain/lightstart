@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentEnv, quote } from "../run.js";
 import { Member, memberByName } from "../workspace.js";
-import { binaryOf, binaryPath, buildApp, buildProject } from "./build.js";
+import { binaryOf, binaryPath, buildApp, buildProject, targetBinaryPath } from "./build.js";
 
 const makeRepo = () => {
   const repo = mkdtempSync(join(tmpdir(), "native-selftest-"));
@@ -106,16 +106,23 @@ export const run = async (args, root) => {
  * @param {import("../project.js").Project} project
  * @param {string} scenario
  * @param {string[]} rest
+ * @param {{ target?: string }} [options] A cross target's binary, in dist/<target>/.
  * @returns {Promise<number>}
  */
-export const runProject = async (project, scenario, rest) => {
+export const runProject = async (project, scenario, rest, options = {}) => {
   const cfg = scenarioOf(project, scenario);
   if (typeof cfg.live === "string" && process.env["NATIVE_LIVE"] !== "1") {
     console.log("skip " + scenario + " (set NATIVE_LIVE=1 to talk to " + cfg.live + ")");
     return 0;
   }
   const extra = rest.filter((a) => a !== "--no-build" && a !== "--");
-  const binary = rest.includes("--no-build") ? binaryPath(project) : await buildProject(project);
+  const target = options.target;
+  const binary =
+    rest.includes("--no-build")
+      ? target === undefined
+        ? binaryPath(project)
+        : targetBinaryPath(project, target)
+      : await buildProject(project, target === undefined ? {} : { target });
   return executeScenario(project, scenario, cfg, extra, binary);
 };
 

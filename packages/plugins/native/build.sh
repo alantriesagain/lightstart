@@ -30,7 +30,15 @@ if [ ! -f "$quickjs/quickjs.c" ]; then
   echo "plugins: no QuickJS sources; install scriptc, check scriptc out beside light, or set QUICKJS_DIR" >&2
   exit 1
 fi
-out="$here/out"
+# A cross target (LIGHT_TARGET, the compiler triple) builds with zig cc into native/out/<triple>/.
+target="${LIGHT_TARGET:-}"
+if [ -n "$target" ]; then
+  out="$here/out/$target"
+  cc=(zig cc -target "$target")
+else
+  out="$here/out"
+  cc=("${CC:-cc}")
+fi
 lib="$out/libwcjs.a"
 sources=(quickjs.c libregexp.c libunicode.c dtoa.c)
 fresh=1
@@ -40,18 +48,17 @@ for s in "${sources[@]}"; do [ "$quickjs/$s" -nt "$lib" ] && fresh=0; done
 [ "$here/build.sh" -nt "$lib" ] && fresh=0
 if [ "$fresh" = 1 ]; then exit 0; fi
 mkdir -p "$out/plain" "$out/renamed"
-cc=${CC:-cc}
 case "$(uname -s)" in Darwin) sym="s/^_//" ;; *) sym="" ;; esac
 flags=(-std=gnu11 -O2 -funsigned-char -D_GNU_SOURCE -DQUICKJS_NG_BUILD -w -I"$quickjs")
 # First pass: what the regex, Unicode and number code exports, and the hooks quickjs.c defines for it.
-for s in "${sources[@]}"; do "$cc" "${flags[@]}" -c "$quickjs/$s" -o "$out/plain/${s%.c}.o"; done
+for s in "${sources[@]}"; do "${cc[@]}" "${flags[@]}" -c "$quickjs/$s" -o "$out/plain/${s%.c}.o"; done
 {
   for o in libregexp libunicode dtoa; do nm -g --defined-only "$out/plain/$o.o" | awk 'NF==3{print $3}' | sed -e "$sym"; done
   nm -g --defined-only "$out/plain/quickjs.o" | awk 'NF==3{print $3}' | sed -e "$sym" | grep -E '^(lre_|cr_|unicode_)'
 } | sort -u | awk '{print "#define " $1 " qjs_" $1}' > "$out/rename.h"
 # Second pass: everything with those names prefixed, and the shim.
-for s in "${sources[@]}"; do "$cc" "${flags[@]}" -include "$out/rename.h" -c "$quickjs/$s" -o "$out/renamed/${s%.c}.o"; done
-"$cc" "${flags[@]}" -Wall -c "$here/wcjs.c" -o "$out/renamed/wcjs.o"
+for s in "${sources[@]}"; do "${cc[@]}" "${flags[@]}" -include "$out/rename.h" -c "$quickjs/$s" -o "$out/renamed/${s%.c}.o"; done
+"${cc[@]}" "${flags[@]}" -Wall -c "$here/wcjs.c" -o "$out/renamed/wcjs.o"
 rm -f "$lib"
 ar rcs "$lib" "$out/renamed"/*.o
 echo "built $lib ($(du -h "$lib" | cut -f1), $(wc -l < "$out/rename.h") symbols renamed)"

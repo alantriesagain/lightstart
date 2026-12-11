@@ -1,10 +1,12 @@
 /*
  * The crash report of a light native app: a handler for the signals a native crash ends in, writing
  * what was running and where to the run's log, putting the terminal back, naming the log on stderr,
- * then dying by the signal itself so the exit status and a core dump stay.
+ * then dying by the signal itself so the exit status and a core dump stay. musl's static build skips
+ * a piped core dump: its large reserved address space makes the dump hang instead of finishing.
  *
  * Everything the handler calls is async-signal-safe (write, sigaction, tcsetattr, fork, execvp,
- * waitpid, nanosleep, kill, raise); its buffers are static, so a crash in the allocator is reportable.
+ * waitpid, nanosleep, kill, raise, open, read, close, getrlimit, setrlimit); its buffers are static,
+ * so a crash in the allocator is reportable.
  * The note is a bounded copy of the trail's last text, updated by the app as keys, plugins and frames
  * begin and end.
  */
@@ -19,12 +21,18 @@
 #include <time.h>
 #include <unistd.h>
 #if defined(__linux__)
-#include <execinfo.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
+/* musl ships no execinfo.h: the crash note is still written, but without a backtrace. */
+#if defined(__GLIBC__)
+#include <execinfo.h>
+#define CRASH_HAVE_BACKTRACE 1
+#endif
 #elif defined(__APPLE__)
 #include <execinfo.h>
 #include <sys/wait.h>
 #include <mach-o/dyld.h>
+#define CRASH_HAVE_BACKTRACE 1
 #endif
 
 #define CRASH_NOTE_MAX 1024
@@ -113,6 +121,7 @@ static void put_field(int fd, const char *label, uintptr_t v) {
   wrn(fd, buf, (size_t)(p - buf));
 }
 
+#if defined(CRASH_HAVE_BACKTRACE)
 static uintptr_t from_hex(const char *p, const char **end) {
   uintptr_t v = 0;
   while (*p != '\0') {
@@ -256,6 +265,7 @@ static void symbolize(int fd, const char *exe, void *const *frames, int count) {
   (void)count;
 #endif
 }
+#endif
 
 #if defined(__linux__)
 static void exe_path(char *out, size_t size) {
@@ -271,6 +281,28 @@ static void exe_path(char *out, size_t size) {
 static void exe_path(char *out, size_t size) {
   out[0] = '\0';
   (void)size;
+}
+#endif
+
+#if defined(__linux__) && !defined(__GLIBC__)
+/* musl's static build reserves a very large virtual address space, so a piped core dump (a
+ * core_pattern that starts with '|', as systemd-coredump uses) takes long enough that the
+ * process hangs in the dump instead of dying. A soft RLIMIT_CORE of 1 tells Linux to skip a
+ * piped core dump; a core written to a file is unaffected by this check. glibc keeps its core. */
+static void skip_piped_core(void) {
+  int fd = open("/proc/sys/kernel/core_pattern", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return;
+  char first = '\0';
+  ssize_t n;
+  do {
+    n = read(fd, &first, 1);
+  } while (n < 0 && errno == EINTR);
+  close(fd);
+  if (n != 1 || first != '|') return;
+  struct rlimit lim;
+  if (getrlimit(RLIMIT_CORE, &lim) != 0 || lim.rlim_max == 0) return;
+  lim.rlim_cur = 1;
+  setrlimit(RLIMIT_CORE, &lim);
 }
 #endif
 
@@ -308,6 +340,7 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
       wr(fd, exe);
       wr(fd, "\n");
     }
+#if defined(CRASH_HAVE_BACKTRACE)
     void *frames[CRASH_FRAMES];
     int count = backtrace(frames, CRASH_FRAMES);
     wr(fd, "backtrace:\n");
@@ -316,6 +349,9 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
       wr(fd, "symbolized:\n");
       symbolize(fd, exe, frames, count);
     }
+#else
+    wr(fd, "backtrace: (unavailable on this libc)\n");
+#endif
     wr(fd, "--- crash end ---\n");
   }
   if (have_termios && termios_fd >= 0) tcsetattr(termios_fd, TCSANOW, &saved_termios);
@@ -338,6 +374,9 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
   sigemptyset(&unblock);
   sigaddset(&unblock, sig);
   sigprocmask(SIG_UNBLOCK, &unblock, NULL);
+#if defined(__linux__) && !defined(__GLIBC__)
+  skip_piped_core();
+#endif
   raise(sig);
   _exit(128 + sig);
   errno = saved_errno;
@@ -360,9 +399,11 @@ int crash_install(const char *log, size_t log_size, const char *app, size_t app_
   if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &saved_termios) == 0) termios_fd = STDIN_FILENO;
   else if (isatty(STDOUT_FILENO) && tcgetattr(STDOUT_FILENO, &saved_termios) == 0) termios_fd = STDOUT_FILENO;
   have_termios = termios_fd >= 0;
+#if defined(CRASH_HAVE_BACKTRACE)
   /* glibc's first backtrace loads libgcc_s and allocates: take that call now, outside the handler. */
   void *warm[1];
   (void)backtrace(warm, 1);
+#endif
   stack_t ss;
   memset(&ss, 0, sizeof ss);
   ss.ss_sp = alt_stack_mem;
