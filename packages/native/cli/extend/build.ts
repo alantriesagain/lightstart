@@ -26,15 +26,16 @@ const projectAt = (dir: string) => {
 export default defineExtension("build", {
   args: {
     strip: { flag: true, description: "Drop the native binary's symbol table" },
+    target: { default: "", description: "Cross-build statically for a target (linux-x64-musl, linux-arm64-musl) into dist/<target>/<binary>" },
   },
-  setup(_ctx, { strip }, api) {
+  setup(_ctx, { strip, target }, api) {
     const project = projectAt(api.options.root);
     if (project === null) return;
     for (const name of api.steps.names()) api.steps.remove(name);
     api.steps.add({
       name: "native",
       async run() {
-        console.log(await buildProject(project, { strip }));
+        console.log(await buildProject(project, { strip, ...(target === "" ? {} : { target }) }));
       },
     });
   },

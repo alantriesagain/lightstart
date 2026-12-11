@@ -42,8 +42,9 @@ test("run parses --release and does not pass it to the app", () => {
 });
 
 test("selftest names a scenario, may skip the build and pass app arguments", () => {
-  assert.deepEqual(parseArgs(schemaOf(selftestCommand), ["shell", "--no-build"]), { scenario: "shell", "no-build": true, appArgs: [] });
-  assert.deepEqual(parseArgs(schemaOf(selftestCommand), ["shell", "--", "-v"]), { scenario: "shell", "no-build": false, appArgs: ["-v"] });
+  assert.deepEqual(parseArgs(schemaOf(selftestCommand), ["shell", "--no-build"]), { scenario: "shell", "no-build": true, target: "", appArgs: [] });
+  assert.deepEqual(parseArgs(schemaOf(selftestCommand), ["shell", "--", "-v"]), { scenario: "shell", "no-build": false, target: "", appArgs: ["-v"] });
+  assert.deepEqual(parseArgs(schemaOf(selftestCommand), ["shell", "--target", "linux-x64-musl"]), { scenario: "shell", "no-build": false, target: "linux-x64-musl", appArgs: [] });
   assert.throws(() => parseArgs(schemaOf(selftestCommand), []), /Missing required positional: scenario/);
 });
 
