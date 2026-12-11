@@ -33,6 +33,9 @@ export class Glyphs {
   meterFull = "█";
   meterEmpty = " ";
   meterParts = "▏▎▍▌▋▊▉";
+  /** A segmented meter's filled and empty cells. */
+  meterOn = "▰";
+  meterOff = "▱";
   /** A tab's close mark, the marks of tabs hidden to the left and right, and what stands between segments. */
   close = "×";
   moreLeft = "‹";
@@ -65,6 +68,8 @@ export class Glyphs {
     this.meterFull = "#";
     this.meterEmpty = "-";
     this.meterParts = "";
+    this.meterOn = "#";
+    this.meterOff = "-";
     this.close = "x";
     this.moreLeft = "<";
     this.moreRight = ">";
@@ -97,6 +102,8 @@ export class Glyphs {
     this.meterFull = fresh.meterFull;
     this.meterEmpty = fresh.meterEmpty;
     this.meterParts = fresh.meterParts;
+    this.meterOn = fresh.meterOn;
+    this.meterOff = fresh.meterOff;
     this.close = fresh.close;
     this.moreLeft = fresh.moreLeft;
     this.moreRight = fresh.moreRight;
