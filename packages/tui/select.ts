@@ -2,8 +2,9 @@
  * @file A select: a list to pick one item from, or several, either inline or as a dropdown. The rows
  * show a cursor, an optional number, a mark, the label and its detail; a header heads a group and is
  * never chosen. The keys move over the enabled rows, choose with Enter (or submit in multi), toggle
- * with Space, choose a number when numbered, filter or type ahead with letters, and close a dropdown
- * with Escape. Mouse presses choose a row and the wheel scrolls the window.
+ * with Space, choose a number when numbered, filter or type ahead with letters (type-ahead can be
+ * turned off so letters belong elsewhere), and close a dropdown with Escape. Mouse presses choose a
+ * row and the wheel scrolls the window.
  */
 import { TBox, View, define, find, html, signal, stringWidth } from "@lightstart/light/native/tui";
 import type { KeyEvent, MouseEvent, Prop, Signal, TemplateResult, WheelEvent } from "@lightstart/light/native/tui";
@@ -48,6 +49,7 @@ export class Select extends View {
   mode: Prop<string>;
   placeholder: Prop<string>;
   open: Prop<boolean>;
+  typeahead: Prop<boolean>;
 
   /** Read by type-ahead when filtering is off; a test sets it so the clock is explicit. */
   clock: (() => number) | null;
@@ -58,7 +60,7 @@ export class Select extends View {
 
   private filter: Signal<string>;
   private top: number;
-  private typeahead: Typeahead;
+  private lookup: Typeahead;
 
   constructor() {
     super();
@@ -73,6 +75,7 @@ export class Select extends View {
     this.mode = this.prop<string>("mode", "list");
     this.placeholder = this.prop<string>("placeholder", "");
     this.open = this.prop<boolean>("open", false);
+    this.typeahead = this.prop<boolean>("typeahead", true);
     this.clock = null;
     this.onChoose = null;
     this.onHighlight = null;
@@ -80,7 +83,7 @@ export class Select extends View {
     this.onOpen = null;
     this.filter = signal("");
     this.top = 0;
-    this.typeahead = new Typeahead();
+    this.lookup = new Typeahead();
   }
 
   /** The rows after the filter, headers kept only over a group that matched. */
@@ -307,8 +310,9 @@ export class Select extends View {
       }
       const labels: string[] = [];
       for (const item of items) labels.push(item.label);
+      if (!this.typeahead.value) return false;
       const now = this.clock !== null ? this.clock() : Date.now();
-      const found = this.typeahead.type(text, now, at, labels, enabled);
+      const found = this.lookup.type(text, now, at, labels, enabled);
       if (found >= 0) {
         this.moveTo(found, items);
         return true;
@@ -378,10 +382,14 @@ export class Select extends View {
       const label = number > 0 && number <= 9 ? String(number) + ". " : "   ";
       parts.push(html`<text fg=${palette.dim}>${label}</text>`);
     }
-    if (item.header) parts.push(html`<text fg=${palette.dim}>${" ".repeat(this.markWidth())}</text>`);
+    // One choice with nothing chosen yet has no mark column, so its labels sit right after the numbers.
+    const marks = this.multi.value || this.value.value.length > 0;
+    if (!marks) {
+      // no mark column
+    } else if (item.header) parts.push(html`<text fg=${palette.dim}>${" ".repeat(this.markWidth())}</text>`);
     else if (this.multi.value) parts.push(html`<text fg=${on ? palette.paneText : palette.link}>${this.isChosen(item) ? glyphs.checked : glyphs.unchecked}</text>`);
     else parts.push(html`<text fg=${palette.link}>${this.isChosen(item) ? glyphs.chosen : " ".repeat(this.markWidth())}</text>`);
-    parts.push(html`<text fg=${fg} bold=${bold}>${" " + item.label}</text>`);
+    parts.push(html`<text fg=${fg} bold=${bold}>${(marks ? " " : "") + item.label}</text>`);
     if (item.detail.length > 0) parts.push(html`<text fg=${palette.dim}>${"  " + item.detail}</text>`);
     return html`<box direction="row" bg=${bg}>${parts}</box>`;
   }
