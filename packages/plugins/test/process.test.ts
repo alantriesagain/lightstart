@@ -61,6 +61,23 @@ const main = async (): Promise<void> => {
   ok("its image is cut", typeof record.image === "string" && record.image.includes("[light cut "));
   ok("the plain line is cut with the mark", bigLines[2].endsWith("characters]") && bigLines[2].length < 3 * 1024 * 1024);
   eq("the last line", bigLines[3], "short two");
+  // A line written before the process starts (a device's ssh starts after the device is ready) waits
+  // and goes first once it does, in order.
+  const late = new PluginProcess(4, "test");
+  const echoed: string[] = [];
+  let lateExit = -2;
+  late.onLines = (batch) => {
+    for (const line of batch) echoed.push(line);
+  };
+  late.onExit = (code) => {
+    lateExit = code;
+  };
+  late.write("first");
+  late.write("second");
+  eq("it starts after its first lines were written", late.start(["sh", "-c", "head -n 3"], ""), "");
+  late.write("third");
+  for (let i = 0; i < 100 && lateExit === -2; i++) await wait(20);
+  eq("the lines written before the start arrive first, in order", echoed.join("|"), "first|second|third");
   done();
 };
 

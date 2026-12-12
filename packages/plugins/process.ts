@@ -148,6 +148,8 @@ export class PluginProcess {
   private flushQueued = false;
   private ended = false;
   private dropped = false;
+  /** Lines written before it started (a process whose start waits on something, such as a device's ssh): sent once it does. */
+  private early: string[] = [];
 
   constructor(id: number, owner: string) {
     this.id = id;
@@ -184,6 +186,9 @@ export class PluginProcess {
     });
     child.on("exit", (code: number | null) => this.finish(code === null ? -1 : code));
     child.stdin!.on("error", (_e: Error) => {});
+    const early = this.early;
+    this.early = [];
+    for (const line of early) child.stdin!.write(line + "\n");
     return "";
   }
 
@@ -236,10 +241,15 @@ export class PluginProcess {
     if (group.length > 0) fn(group);
   }
 
-  /** Write `line` and a newline to its input. */
+  /** Write `line` and a newline to its input; before it has started, the line waits and goes first once it does. */
   write(line: string): void {
+    if (this.ended) return;
     const child = this.child;
-    if (child !== null && !this.ended) child.stdin!.write(line + "\n");
+    if (child === null) {
+      this.early.push(line);
+      return;
+    }
+    child.stdin!.write(line + "\n");
   }
 
   /** Close its input, killing it if it has not ended after `graceMs`. */
