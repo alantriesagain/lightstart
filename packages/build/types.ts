@@ -23,6 +23,8 @@ export type BuildContext = {
   id: string;
   minify: boolean;
   keep: number;
+  /** Whether the build is written directly into `outDir`, replacing it, with no `builds/` or `current`. */
+  flat: boolean;
   /** The path the built site is deployed under; `""` at the root. */
   base: string;
   mode: string;
@@ -46,6 +48,8 @@ export type BuildOptions = {
   outDir?: string;
   minify?: boolean;
   keep?: number;
+  /** Write the build directly into `outDir`, replacing its contents, with no `builds/` or `current`. */
+  flat?: boolean;
   /** The path the built site is deployed under; `""` at the root. */
   base?: string;
   mode?: string;

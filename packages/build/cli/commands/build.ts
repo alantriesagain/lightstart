@@ -4,18 +4,19 @@ import { build, createBuildExtension } from "../../index.ts";
 
 export default defineCommand({
   description: "Build a page and its assets into a kept build folder",
-  usage: "light build [dir] [--page <file>] [--out <dir>] [--no-minify] [--keep <n>]",
+  usage: "light build [dir] [--page <file>] [--out <dir>] [--no-minify] [--keep <n>] [--flat]",
   args: {
     dir: { positional: true, description: "The app folder (default: the working directory)" },
     page: { default: "index.html", description: "The page to build" },
     out: { default: ".deployed", description: "The output folder" },
     minify: { flag: true, default: true, description: "Minify the bundles (--no-minify keeps them readable)" },
     keep: { default: "5", description: "How many builds to keep" },
+    flat: { flag: true, default: false, description: "Write the build directly into the output folder, replacing it (no builds/ or current)" },
   },
-  async run(ctx, { dir, page, out, minify, keep }) {
+  async run(ctx, { dir, page, out, minify, keep, flat }) {
     const root = resolve(ctx.cwd, dir ?? ".");
     try {
-      const api = createBuildExtension({ root, page, outDir: out, minify, keep: Number(keep) });
+      const api = createBuildExtension({ root, page, outDir: out, minify, keep: Number(keep), flat });
       await ctx.cli.extend("build", api);
       const report = await build({ root: api.options.root, log: (message) => ctx.log.debug(message) }, api);
       if (report.files.length === 0) return 0;

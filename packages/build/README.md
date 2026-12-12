@@ -6,9 +6,10 @@ The production build behind `light build`: it reads a page, bundles its module s
 light build                       # the working directory into .deployed
 light build examples/tasks-web --no-minify
 light build --page app.html --out dist --keep 3
+light build --out ../other-site --flat
 ```
 
-`light build [dir] [--page <file>] [--out <dir>] [--no-minify] [--keep <n>]`.
+`light build [dir] [--page <file>] [--out <dir>] [--no-minify] [--keep <n>] [--flat]`.
 
 ## Options
 
@@ -19,8 +20,9 @@ light build --page app.html --out dist --keep 3
 | `--out` | `.deployed` | The output folder, relative to the app folder |
 | `--no-minify` | minified | Keep the bundles readable |
 | `--keep` | `5` | How many builds to keep; at least 1 |
+| `--flat` | off | Write the build directly into the output folder, replacing its contents; no `builds/`, `current` or pruning |
 
-The programmatic `BuildOptions` also takes `base`, the path the built site is deployed under (`""` at the root): the files stay at the build folder's root, while every root-relative `href` and `src` in the page carries the base. `light build` gets it from the app's `defineApp` extension.
+The programmatic `BuildOptions` also takes `flat`, which writes the build directly into `outDir` (see [Output layout](#output-layout)), and `base`, the path the built site is deployed under (`""` at the root): the files stay at the build folder's root, while every root-relative `href` and `src` in the page carries the base. `light build` gets it from the app's `defineApp` extension.
 
 The programmatic `build(options)` takes the same as `BuildOptions`, plus `steps`, extra steps inserted before `write`, `mode` (default `"spa"`) and `data` (a `Map` the steps share), and `log`, a `(message) => void` a step may write through. It answers a `BuildReport`: the id, the build folder, the files with their sizes, and the elapsed milliseconds. The command prints each file and the total, and answers exit code 1 on a failed build.
 
@@ -31,7 +33,7 @@ A package the project declares extends the command with `cli/extend/build.ts`, d
 | `api` field | What |
 |---|---|
 | `steps` | The ordered step list; `add`, `before`, `after`, `replace`, `remove` and `names` |
-| `options` | The resolved options (`root`, `page`, `outDir`, `minify`, `keep`, `base`), writable during setup |
+| `options` | The resolved options (`root`, `page`, `outDir`, `minify`, `keep`, `flat`, `base`), writable during setup |
 | `mode` | A string the steps read; `"spa"` until an extension sets it |
 | `data` | A `Map<string, unknown>` shared by the steps of one build; seed it during setup |
 
@@ -89,6 +91,8 @@ Every build is written to `<root>/<outDir>/builds/<id>/`. The id is `YYYYMMDD-HH
 
 The newest `keep` builds are kept (5 by default, never fewer than one); the rest are removed oldest first. `getBuilds(outDir)` lists the ids newest first, `cleanupOldBuilds(outDir, keep)` prunes, and `updateCurrent(outDir, id)` moves the link.
 
+With `flat` (or `--flat`), the build is written directly into `<root>/<outDir>/` instead. That folder's previous contents are removed first, then the outputs are written at its top; there is no `builds/`, no `current` link and no pruning, and `keep` is ignored. The report's build folder is `<root>/<outDir>`. An absolute `outDir` is accepted, so a build can land in a sibling project's folder. A flat folder that is the app root, a parent of it, or the filesystem root is refused with an error and nothing is removed.
+
 ## What is bundled
 
 The page's module scripts, external and inline, are entries in one esbuild build: the inline ones become virtual entries. The build is ESM with splitting, `es2022`, content-hashed file names, and minification on unless `--no-minify`. Assets reached by a loader (images, icons, fonts) are emitted as hashed files, and each linked stylesheet is bundled with its `@import`s inlined and its `url()` assets emitted.
@@ -104,7 +108,7 @@ A bare specifier is resolved through the page's importmap before esbuild sees it
 - rewrites each stylesheet link's `href` to its hashed output;
 - leaves the rest of the page byte for byte as it was, unless `base` is set: then every root-relative `href` and `src` gets the base before it.
 
-`public/` is copied after the bundles are collected, and an output the bundles already wrote is not overwritten.
+`public/` is copied after the bundles are collected, and an output the bundles already wrote is not overwritten. A symbolic link in it is followed: a linked folder ships its files under the link's name (an app links a package's assets in rather than copying them), a link back into a folder being copied and a dangling link are skipped.
 
 ## Node-only
 

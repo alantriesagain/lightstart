@@ -3,7 +3,7 @@
  * `public/`, write the rewritten page, then hand the outputs to the kept build folder.
  */
 import { existsSync, promises as fs } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, isAbsolute, parse, relative, resolve } from "node:path";
 import { bundleModules, bundleStyles } from "./bundle.ts";
 import { generateBuildId } from "./build-id.ts";
 import { BuildSteps } from "./extension.ts";
@@ -21,16 +21,22 @@ const readPage = async (ctx: BuildContext): Promise<void> => {
   ctx.styleOutputs = ctx.parsed.stylesheets.map(() => undefined);
 };
 
-const copyDirectory = async (ctx: BuildContext, absolute: string, prefix: string): Promise<void> => {
+/** Copy a folder into the outputs, following symbolic links (a folder linked from elsewhere ships its files); a link back into a folder being copied is skipped. */
+const copyDirectory = async (ctx: BuildContext, absolute: string, prefix: string, visiting: ReadonlySet<string> = new Set()): Promise<void> => {
+  const real = await fs.realpath(absolute);
+  if (visiting.has(real)) return;
+  const inside = new Set([...visiting, real]);
   const entries = await fs.readdir(absolute, { withFileTypes: true });
   for (const entry of entries) {
     const source = resolve(absolute, entry.name);
     const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) {
-      await copyDirectory(ctx, source, rel);
+    const target = entry.isSymbolicLink() ? await fs.stat(source).catch(() => null) : entry;
+    if (target === null) continue;
+    if (target.isDirectory()) {
+      await copyDirectory(ctx, source, rel, inside);
       continue;
     }
-    if (!entry.isFile() || ctx.outputs.has(rel)) continue;
+    if (!target.isFile() || ctx.outputs.has(rel)) continue;
     ctx.outputs.set(rel, await fs.readFile(source));
   }
 };
@@ -73,15 +79,34 @@ const writePage = async (ctx: BuildContext): Promise<void> => {
 };
 
 const writeBuild = async (ctx: BuildContext): Promise<void> => {
-  await fs.mkdir(ctx.buildDir, { recursive: true });
+  if (ctx.flat) {
+    await fs.rm(ctx.outDir, { recursive: true, force: true });
+  } else {
+    await fs.mkdir(ctx.buildDir, { recursive: true });
+  }
   for (const [path, content] of ctx.outputs) {
     const destination = resolve(ctx.buildDir, path);
     await fs.mkdir(dirname(destination), { recursive: true });
     await fs.writeFile(destination, content);
   }
-  await updateCurrent(ctx.outDir, ctx.id);
-  await cleanupOldBuilds(ctx.outDir, ctx.keep);
+  if (!ctx.flat) {
+    await updateCurrent(ctx.outDir, ctx.id);
+    await cleanupOldBuilds(ctx.outDir, ctx.keep);
+  }
   ctx.log(`wrote ${ctx.outputs.size} files to ${ctx.buildDir}`);
+};
+
+const throwFlatUnsafe = (dir: string): never => {
+  if (parse(dir).root === dir) throw new Error(`--flat cannot write to the filesystem root "${dir}"`);
+  throw new Error(`--flat cannot write to "${dir}": it is the app root or a parent of it; choose a folder that is not the root or above it`);
+};
+
+/** Refuse a flat folder that is the app root, a parent of it, or the filesystem root, before anything is removed. */
+const assertFlatSafe = (root: string, outDir: string): void => {
+  const dir = resolve(outDir);
+  if (parse(dir).root === dir) throwFlatUnsafe(dir);
+  const up = relative(dir, resolve(root));
+  if (up === "" || (!up.startsWith("..") && !isAbsolute(up))) throwFlatUnsafe(dir);
 };
 
 const uniqueId = async (outDir: string): Promise<string> => {
@@ -115,6 +140,7 @@ const resolvedOptions = (options: BuildOptions): BuildExtensionOptions => {
     outDir: resolve(root, options.outDir ?? ".deployed"),
     minify: options.minify ?? true,
     keep: Number.isFinite(keep) ? Math.max(1, keep) : 5,
+    flat: options.flat ?? false,
     base: options.base ?? "",
   };
 };
@@ -129,11 +155,14 @@ export const createBuildExtension = (options: BuildOptions): BuildExtension => (
 
 const runBuild = async (extension: BuildExtension, log: BuildLog): Promise<BuildReport> => {
   const started = Date.now();
-  const { root, page, outDir, minify, base } = extension.options;
+  const { root, page, minify, base, flat } = extension.options;
+  // An extension may set a relative outDir during setup: it is the app root's, like --out.
+  const outDir = resolve(root, extension.options.outDir);
   const keep = Number.isFinite(extension.options.keep) ? Math.max(1, extension.options.keep) : 5;
   const pagePath = resolve(root, page);
-  const id = await uniqueId(outDir);
-  const buildDir = resolve(outDir, "builds", id);
+  if (flat) assertFlatSafe(root, outDir);
+  const id = flat ? generateBuildId() : await uniqueId(outDir);
+  const buildDir = flat ? outDir : resolve(outDir, "builds", id);
 
   const ctx: BuildContext = {
     root,
@@ -144,6 +173,7 @@ const runBuild = async (extension: BuildExtension, log: BuildLog): Promise<Build
     id,
     minify,
     keep,
+    flat,
     base,
     mode: extension.mode,
     data: extension.data,

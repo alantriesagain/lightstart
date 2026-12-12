@@ -12,6 +12,8 @@ export type BuildExtensionOptions = {
   outDir: string;
   minify: boolean;
   keep: number;
+  /** Whether the build is written directly into `outDir`, replacing it, with no `builds/` or `current`. */
+  flat: boolean;
   /** The path the built site is deployed under; `""` at the root. Root-relative URLs in the built page carry it. */
   base: string;
 };
@@ -92,6 +94,7 @@ declare module "@lightstart/cli" {
       out: string;
       minify: boolean;
       keep: string;
+      flat: boolean;
     };
   }
 }
