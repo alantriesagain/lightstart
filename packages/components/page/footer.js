@@ -1,4 +1,4 @@
-import { html, unsafeHTML } from "@lightstart/light/html";
+import { html, nothing, unsafeHTML } from "@lightstart/light/html";
 import T from "@lightstart/light/types";
 import { defineComponent } from "@lightstart/light";
 
@@ -33,6 +33,8 @@ export default defineComponent({
           itemType: {
             label: T.string(),
             href: T.string(),
+            rel: T.string(),
+            external: T.boolean(),
           },
         }),
       },
@@ -44,6 +46,8 @@ export default defineComponent({
       itemType: {
         icon: T.string(),
         href: T.string(),
+        rel: T.string(),
+        external: T.boolean(),
       },
     })),
   },
@@ -70,6 +74,8 @@ export default defineComponent({
                       (social) => html`
                         <a
                           href=${social.href || "#"}
+                          target=${social.external ? "_blank" : nothing}
+                          rel=${social.rel || (social.external ? "noopener" : nothing)}
                           class="footer-social"
                           aria-label=${social.icon}
                         >
@@ -91,7 +97,11 @@ export default defineComponent({
                     ${(col.links || []).map(
                       (link) => html`
                         <li>
-                          <a href=${link.href || "#"} class="footer-link"
+                          <a
+                            href=${link.href || "#"}
+                            target=${link.external ? "_blank" : nothing}
+                            rel=${link.rel || (link.external ? "noopener" : nothing)}
+                            class="footer-link"
                             >${link.label}</a
                           >
                         </li>

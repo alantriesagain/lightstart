@@ -765,12 +765,20 @@ export interface FooterColumn {
 export interface FooterLink {
   label?: string;
   href?: string;
+  /** The anchor's `rel`; `"external"` makes the app's router leave the link to the browser (a same-origin redirect, a page outside the app). */
+  rel?: string;
+  /** Open in a new tab (`target="_blank"`, `rel="noopener"` unless `rel` is given). */
+  external?: boolean;
 }
 
 /** `lc-footer`'s `socials` item shape. */
 export interface FooterSocial {
   icon?: string;
   href?: string;
+  /** The anchor's `rel`, as `FooterLink`'s. */
+  rel?: string;
+  /** Open in a new tab, as `FooterLink`'s. */
+  external?: boolean;
 }
 
 /** `lc-pricing-table`'s `plans` item shape. */
