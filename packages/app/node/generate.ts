@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { normalizeBasePath } from "@lightstart/router/url";
 import { appBase } from "../base.ts";
 import { sourceExtension } from "./source.ts";
 
@@ -271,7 +272,7 @@ export const routesOf = async (routes: string): Promise<Record<string, unknown> 
   }
 };
 
-const manifestSource = (source: AppSource, app: string, extension: ".ts" | ".js", models: string[], content: string | null, seeds: string[], controllers: string[], views: string[], routes: string | null, rootFile: string | null, appImports: readonly string[], extensions: readonly string[], profile: string | undefined): string => {
+const manifestSource = (source: AppSource, app: string, extension: ".ts" | ".js", models: string[], content: string | null, seeds: string[], controllers: string[], views: string[], routes: string | null, rootFile: string | null, appImports: readonly string[], extensions: readonly string[], profile: string | undefined, base: string | undefined): string => {
   const from = dirname(source.out);
   const lines: string[] = [];
   if (extension === ".ts") lines.push(`import type { AppManifest } from "@lightstart/app/manifest${sourceExtension()}";`);
@@ -289,6 +290,7 @@ const manifestSource = (source: AppSource, app: string, extension: ".ts" | ".js"
   }
 
   lines.push("");
+  if (base !== undefined) lines.push(`app.base = ${JSON.stringify(base)};`);
   lines.push(extension === ".ts" ? "const manifest: AppManifest = {" : "const manifest = {");
   lines.push("  app,");
   if (profile !== undefined) lines.push(`  profile: ${JSON.stringify(profile)},`);
@@ -682,6 +684,8 @@ export interface GenerateOptions {
   dev?: boolean;
   /** The named profile (`defineApp({ profiles })`) the manifest carries; none when absent. */
   profile?: string;
+  /** A deploy base overriding the app's own for this generation, already a path like `/apps/x`; none when absent. */
+  base?: string;
   /** A second app beside the project's own: its sources, its output folder name, and the dependencies' extension key. */
   app?: { name: string; src: string; extensionKey?: string; extensionDirs?: string[] };
 }
@@ -708,6 +712,8 @@ export const generate = async (projectPath: string, options: GenerateOptions = {
   const routes = routesPathIn(source.src);
 
   const info = await infoOf(app);
+  const base = options.base === undefined ? undefined : normalizeBasePath(options.base);
+  if (base !== undefined) info.base = base;
   const profile = options.profile === undefined || options.profile === "" ? undefined : options.profile;
   if (profile !== undefined && !info.profiles.includes(profile)) {
     const list = info.profiles.join(", ");
@@ -727,7 +733,7 @@ export const generate = async (projectPath: string, options: GenerateOptions = {
   const prepared = part.prepare === undefined ? { changed: false, imports: [] } : await part.prepare(project, dir, helpers);
   const appImports = [...locales.imports, ...prepared.imports];
   const extensions = extensionImports(project, source, helpers, options.dev !== false);
-  const wroteManifest = writeWhenChanged(manifest, manifestSource(source, app, extension, models, content.specifier, seeds, controllers, views, routes, rootFile, appImports, extensions, profile));
+  const wroteManifest = writeWhenChanged(manifest, manifestSource(source, app, extension, models, content.specifier, seeds, controllers, views, routes, rootFile, appImports, extensions, profile, base));
   const written = await part.write(project, dir, main, helpers);
 
   return {

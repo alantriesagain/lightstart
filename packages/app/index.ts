@@ -162,8 +162,8 @@ export class App {
   readonly icons: string;
   /** The site's address, when the config names one, without a trailing slash. */
   readonly url: string | undefined;
-  /** The path the app lives under, `""` at the root. */
-  readonly base: string;
+  /** The path the app lives under, `""` at the root; the build's `--base` override sets it in the generated manifest. */
+  base: string;
   /** Whether the build renders every concrete route ahead of time. */
   readonly prerender: boolean;
   /** The renderer the config names, when it names one; `undefined` asks for the build's default. */

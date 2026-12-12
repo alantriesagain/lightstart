@@ -99,18 +99,21 @@ export default defineExtension("build", {
     prerender: { flag: true, description: "Render every concrete route into its own index.html" },
     renderer: { choices: ["markup", "browser"] as const, description: "How to prerender: light's markup host in node (default) or headless Chromium" },
     profile: { description: "Build the app's named profile (defineApp({ profiles }))" },
+    base: { default: "", description: "Override the app's deploy base for this build (e.g. /apps/notes; / is the root)" },
   },
   async setup(_ctx, args, api) {
+    const given = args as { prerender?: unknown; renderer?: unknown; profile?: unknown; base?: unknown } | undefined;
+    const base = typeof given?.base === "string" && given.base !== "" ? normalizeBasePath(given.base) : undefined;
     const found = appOf(api.options.root);
-    if (found !== null) api.options.base = (await infoOf(found.path)).base;
-    const given = args as { prerender?: unknown; renderer?: unknown; profile?: unknown } | undefined;
+    const info = found === null ? null : await infoOf(found.path);
+    api.options.base = base ?? info?.base ?? "";
     const wanted = given?.prerender === true;
     const chosen = given?.renderer === "browser" || given?.renderer === "markup" ? given.renderer : undefined;
     const profile = typeof given?.profile === "string" && given.profile !== "" ? given.profile : undefined;
     api.steps.before("page", {
       name: "app",
       async run(ctx) {
-        await generate(ctx.root, { dev: false, profile });
+        await generate(ctx.root, { dev: false, profile, base });
       },
     });
     api.steps.after("html", {
@@ -124,6 +127,7 @@ export default defineExtension("build", {
         if (html !== undefined) ctx.outputs.set("404.html", html);
 
         const info = await infoOf(app.path);
+        if (base !== undefined) info.base = base;
         const routesPath = routesPathOf(ctx.root);
         const routes = routesPath === null ? null : await routesOf(routesPath);
         ctx.data.set("app-routes", routes);
