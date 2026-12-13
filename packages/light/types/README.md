@@ -60,3 +60,38 @@ partial edit wants. The model's store calls this on every write, and a rejection
 `T.registerTypes({ types: { name: (options) => TypeDefinition } })` adds a factory to `T`.
 This is not a side door: `timestamp`, `file` and `files` ship registered through it, so a new
 type is written the same way they are.
+
+## JSON Schema (opt-in)
+
+`@lightstart/light/types/json-schema` turns a JSON Schema into a `T` descriptor that checks a
+value **strictly**, which is what a caller needs when it receives a schema it must enforce
+itself (a WebMCP tool's input, for example) and cannot rely on the producer to check it.
+It is a separate module: `T` is unchanged, and a project that never imports it pays nothing.
+
+- `fromJsonSchema(schema)` answers `{ type }` (a descriptor built with `T`'s own factories) or
+  `{ problem }` when the schema cannot be honoured.
+- `checkJson(schema, value)` converts and validates in one step, answering
+  `{ ok: true, value }` or `{ ok: false, problem }`.
+- `type.validate(value)` answers `{ valid, value, error, details }` as any `T` descriptor does.
+  On failure `details` names the path and the rule in plain words (`"text: required"`,
+  `"items[2]: must be at most 10"`, `"extra key: foo"`).
+
+Strictness: unlike `T`'s own validation, nothing is coerced (`"5"` is not a number, `"yes"` is
+not a boolean), no `default` is written into the input, and the input object is never mutated;
+the validated `value` equals the input. It honours `type` (including a list and `"null"`),
+`enum`, `const`, `minLength`/`maxLength`, `minimum`/`maximum`/`exclusiveMinimum`/
+`exclusiveMaximum`, `multipleOf`, `pattern`, `properties` with `required`,
+`additionalProperties`, `items`, `minItems`/`maxItems`, `anyOf`/`oneOf`/`allOf`, and applies
+`T`'s `required`, `nullable`, `min`/`max`, `props` and `itemType` where they fit. Descriptive
+keywords (`title`, `description`, `default`, `examples`, `$schema`, `$id`, `$comment`, and
+`format`, which is **not** enforced) are accepted and ignored.
+
+Anything it cannot enforce makes `fromJsonSchema` answer a `problem` rather than check
+partially: `$ref`, `if`/`then`/`else`, `patternProperties`, `dependentRequired`, tuple `items`
+and every other unlisted keyword are refused, with the keyword and path (`"unsupported
+keyword $ref at $"`). A `pattern` that does not compile is refused too. A reverse
+`toJsonSchema(descriptor)` is not provided; the module stays small and one-way on purpose.
+
+Observation for maintainers: core `T` does not validate an object's `props` or an array's
+`itemType` entries itself; this module validates both recursively in its own descriptor, and
+leaves core as it is.

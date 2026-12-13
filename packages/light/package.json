@@ -52,6 +52,7 @@
       "default": "./signals/index.ts"
     },
     "./types": "./types/types.ts",
+    "./types/json-schema": "./types/json-schema.js",
     "./env": {
       "types": "./env/types.ts",
       "default": "./env/index.js"
