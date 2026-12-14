@@ -2,7 +2,7 @@
  * @file The design guide a project keeps at `design/AGENTS.md`: the text light owns between its two
  * markers, refreshed by `light design`, and the project's own section after it, never touched.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,6 +68,55 @@ export const writeDesignGuide = (projectDir: string): DesignGuideStatus => {
   const file = join(projectDir, "design", "AGENTS.md");
   const existing = existsSync(file) ? readFileSync(file, "utf8") : null;
   const refreshed = refreshDesignGuide(existing, designGuideTemplate());
+  if (refreshed.status === "created" || refreshed.status === "updated") {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, refreshed.text);
+  }
+  return refreshed.status;
+};
+
+/** The line in the skill's front matter that marks a project's copy as the package's to refresh. */
+export const DESIGN_SKILL_SOURCE = 'source: "@lightstart/design:';
+
+/** The skill beside this module, `skills/design-canvas.md`. */
+const skillPath = (): string => join(dirname(fileURLToPath(import.meta.url)), "skills", "design-canvas.md");
+
+/**
+ * Read the design-canvas skill the package ships.
+ *
+ * @returns The skill's text, front matter included.
+ */
+export const designSkillTemplate = (): string => readFileSync(skillPath(), "utf8");
+
+/**
+ * Refresh a project's copy of the design-canvas skill.
+ *
+ * A missing copy is created. A copy carrying the package's source line is the package's and is
+ * replaced when it differs. A copy without it was written by the project's owner and is kept.
+ *
+ * @param existing The copy's current text, or null when there is none.
+ * @param template The package's skill.
+ * @returns The text to write and whether it was created, updated, unchanged or kept.
+ */
+export const refreshDesignSkill = (existing: string | null, template: string): DesignGuideRefresh => {
+  if (existing === null) return { text: template, status: "created" };
+  if (!existing.includes(DESIGN_SKILL_SOURCE)) return { text: existing, status: "kept" };
+  return existing === template ? { text: existing, status: "unchanged" } : { text: template, status: "updated" };
+};
+
+/**
+ * Write the design-canvas skill into the project at `.claude/skills/design-canvas/SKILL.md`, where
+ * Claude Code finds a project's skills, so an agent working the canvases has the workflow without
+ * anyone installing it. A link there (to the package's file) is left alone.
+ *
+ * @param projectDir The project folder.
+ * @returns What the write did.
+ */
+export const writeDesignSkill = (projectDir: string): DesignGuideStatus => {
+  const file = join(projectDir, ".claude", "skills", "design-canvas", "SKILL.md");
+  if (existsSync(file) && lstatSync(file).isSymbolicLink()) return "kept";
+  const existing = existsSync(file) ? readFileSync(file, "utf8") : null;
+  const refreshed = refreshDesignSkill(existing, designSkillTemplate());
   if (refreshed.status === "created" || refreshed.status === "updated") {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, refreshed.text);

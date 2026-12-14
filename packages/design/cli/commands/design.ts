@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { defineCommand } from "@lightstart/cli";
 import { buildCanvas, canvasDir, canvasInfo, projectRoot } from "../../canvas.ts";
-import { writeDesignGuide } from "../../guide.ts";
+import { writeDesignGuide, writeDesignSkill } from "../../guide.ts";
 import { listenCanvas, serveUntilSignal } from "../../serve.ts";
 
 const validPort = (value: string): number | null => {
@@ -26,6 +26,8 @@ export default defineCommand({
     const projectDir = projectRoot(ctx.projectDir);
     const guide = writeDesignGuide(projectDir);
     if (guide === "created" || guide === "updated") ctx.log.log(`design/AGENTS.md: ${guide}`);
+    const skill = writeDesignSkill(projectDir);
+    if (skill === "created" || skill === "updated") ctx.log.log(`.claude/skills/design-canvas/SKILL.md: ${skill}`);
     if (!canvas) {
       const all = canvasInfo(projectDir);
       if (!all.length) {

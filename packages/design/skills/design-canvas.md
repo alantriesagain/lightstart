@@ -2,6 +2,7 @@
 name: design-canvas
 description: Add or change a design canvas under a project's design/ folder, build it, preview it locally, render it, and publish it when the session has the review tools
 user_invocable: true
+source: "@lightstart/design: light design copies this skill into a project and refreshes it; edit the package's skills/design-canvas.md"
 ---
 
 # Work on a design canvas
@@ -39,7 +40,7 @@ The preview is a local layout, not the canvas itself: it draws each board in an 
 1. Find the band the screen belongs to in the source. Add the board to that band, or add a band with its title and date.
 2. Write the board's markup in the same style as its neighbours, using the canvas's own tokens and icons.
 3. Add a note when the screen decides something the owner must keep: a rule, a state, or a difference from the app.
-4. Run `light design <canvas> --build`, then serve it and look at the band.
+4. Run `light design:build <canvas>` (or `light design <canvas> --build`), then serve it and look at the band.
 5. Render it with `light design:render <canvas>` and look at the PNGs.
 6. Run `light design:check <canvas>` and fix its errors.
 7. Run `light check` when the change also touches the app.
@@ -59,6 +60,8 @@ Without the review tools, stop after step 4 and report what is ready. Do not cla
 ## Never
 
 - Never edit a generated board, `canvas.json`, `BOARDS.md` or `preview.html`.
+- Never run a canvas's `build.mjs` yourself: `light design:build <canvas>` runs it and then writes `preview.html`; run alone, the preview keeps the old boards.
+- Never build, commit or stash another canvas than yours: another agent may be working on it.
 - Never put `design/` in the app's bundle folders.
 - Never publish over a live canvas without reading its index first.
 - Never write a photo's local filename into a published board; upload it and use its address.

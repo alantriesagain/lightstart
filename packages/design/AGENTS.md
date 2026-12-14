@@ -8,7 +8,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 |---|---|
 | `index.ts` | The public entry: the canvas, layout, preview, render, serve, guide, check and palette exports, and the types |
 | `canvas.ts` | `canvasNames`, `canvasDir`, `readCanvasIndex`, `writePreview`, `buildCanvas`, `canvasInfo` |
-| `guide.ts` | `designGuideTemplate`, `refreshDesignGuide`, `writeDesignGuide`, the two marker lines |
+| `guide.ts` | `designGuideTemplate`, `refreshDesignGuide`, `writeDesignGuide`, the two marker lines; `designSkillTemplate`, `refreshDesignSkill`, `writeDesignSkill`, the skill's source line |
 | `guide/AGENTS.md` | The guide's text: the light-owned block between the markers, then the project's empty section |
 | `contrast.ts` | The colour maths: `parseColor`, `composite`, `relativeLuminance`, `contrastRatio`, `readable`, `toOklch`, `fromOklch`, `toHex` |
 | `check.ts` | `checkBoard` and `RULES`: the design rules over plain facts, no browser |
@@ -26,7 +26,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `cli/commands/design/check.ts` | `light design:check <canvas> [board...] [--json] [--rules]` |
 | `cli/commands/design/palette.ts` | `light design:palette` from `--colors`, `--image`, `--huemint` or `--lospec` |
 | `cli/hooks/serve.after.ts` | `serve:after`: start every canvas beside `light serve`, write a missing preview, close at shutdown |
-| `skills/design-canvas.md` | The agent workflow: add a screen, build, preview, render, check, publish |
+| `skills/design-canvas.md` | The agent workflow: add a screen, build, preview, render, check, publish; `light design` and `light design:build` copy it to the project's `.claude/skills/design-canvas/SKILL.md` |
 | `test/` | Plain scripts on `@lightstart/test/assert.ts`; the disk and server tests start with `// node-only` |
 
 ## Rules the sources keep
