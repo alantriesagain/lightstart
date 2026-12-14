@@ -107,7 +107,7 @@ Errors exit 1; warnings only report. `--rules` keeps the named rules, `--json` p
 
 Publishing belongs to the agent session with the review tools: read the live `project/canvas.json`, port the owner's edits into the source, build, then publish the changed files. This package stops after the build because the CLI has no review-tool access.
 
-The `design-canvas` skill carries the full workflow.
+The `design-canvas` skill carries the full workflow. `light design` and `light design:build` copy it into the project at `.claude/skills/design-canvas/SKILL.md` and refresh it beside `design/AGENTS.md`; a copy without the skill's `source:` line, or a link, is the owner's and is left alone.
 
 ## Node-only
 

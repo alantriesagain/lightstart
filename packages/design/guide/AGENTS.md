@@ -14,9 +14,9 @@ A model asked for a screen with no direction draws the average of every screen i
 3. **Write the direction in one sentence** that only this subject could have: a material, a place, an era, an object the reader knows. "Clean and modern" is not a direction.
 4. **Set the theme from it.** Pick the preset that is closest (`default`, `neobrutalist`, `daisy`, `gruvbox-dark`, `gruvbox-light`), then write what differs as the theme object passed to `defineApp({ theme })`: four to six colour roles, a heading face and a body face, and the shape tokens. Record why in the project's section.
 5. **Check the plan against the default.** Ask what you would have drawn for any similar product. Each part of the plan that matches that answer either has a reason from the subject or is changed. Say what you changed.
-6. **Draw.** Boards on the canvas, views in the app, both from the theme's tokens and light's `lc-*` components.
-7. **Look at it.** `light design:render <canvas>` writes each board to a PNG; open the PNGs and read them as the owner will. In the app, take a screenshot at 390, 768 and 1440 px wide. A picture tells you what the markup never will.
-8. **Run the check.** `light design:check <canvas>` reports contrast, the refused patterns and the floor below. Fix its errors; read its warnings as questions.
+6. **Draw, then build.** Boards on the canvas, views in the app, both from the theme's tokens and light's `lc-*` components. A canvas is built with `light design:build <canvas>` (see [Working a canvas](#working-a-canvas)), never by running its `build.mjs` yourself.
+7. **Look at it.** `light design:render <canvas> [board...]` writes each board to a PNG; open the PNGs and read them as the owner will. In the app, take a screenshot at 390, 768 and 1440 px wide. A picture tells you what the markup never will.
+8. **Run the check.** `light design:check <canvas> [board...]` reports contrast, the refused patterns and the floor below. Fix its errors in what you drew; read its warnings as questions. An error in a shared part you only reused is reported to the owner, not left unsaid.
 9. **Take one thing away.** Before showing it, remove the one element that adds least: a divider, a badge, a second accent, a shadow.
 
 ## Light's rules
@@ -104,9 +104,15 @@ A palette chosen from memory is the average palette. Start from something outsid
 
 However a palette arrives, put most of the screen in the neutrals, spend the strong colour on the one thing that matters, keep the accent absent rather than invented, and run `light design:check`.
 
-## The canvas
+## Working a canvas
 
-A canvas is `design/<canvas>/`: a `build.mjs` and its source write the boards (`*.dc.html`), `canvas.json` and `BOARDS.md`. Edit the source, never the generated files. `light design <canvas>` builds and serves the preview; `light design:render <canvas>` writes PNGs to `design/renders/<canvas>/`; `light design:check <canvas>` checks them. The package's `skills/design-canvas.md` has the whole workflow, including publishing.
+A canvas is `design/<canvas>/`: a `build.mjs` and the source it reads (`directions.mjs`, `boards.mjs`) write the boards (`*.dc.html`), `canvas.json` and `BOARDS.md`; the CLI then writes `preview.html`. The full workflow, publishing included, is the `design-canvas` skill: `light design` installs it at `.claude/skills/design-canvas/SKILL.md`, and its source is `node_modules/@lightstart/design/skills/design-canvas.md`. Read it before touching a canvas. In short:
+
+1. **Edit the source only.** The boards, `canvas.json`, `BOARDS.md` and `preview.html` are outputs; an edit to them is lost at the next build.
+2. **Build through the CLI:** `light design:build <canvas>` from the project's root. Never `node build.mjs`: it writes the boards but not `preview.html`, so the owner's preview keeps showing the old boards and a new band seems missing.
+3. **Look:** `light design <canvas>` serves the preview; `light design:render <canvas> <board...>` writes `design/renders/<canvas>/<board>.png`. Open the PNGs before calling a screen done.
+4. **Check:** `light design:check <canvas> <board...>`, and fix its errors.
+5. **Commit the canvas as one change:** its source and its outputs together, and only that canvas. Another agent may be working on another canvas at the same time: build only yours (`light design:build mobile`, not every canvas) and never commit, stash or rebuild another's files.
 
 A band holds the boards of one decision. A note under a board records what the owner must keep: a rule, a state, a difference from the app. A feature that changes a screen changes its band in the same commit.
 

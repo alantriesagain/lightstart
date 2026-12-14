@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { defineCommand } from "@lightstart/cli";
 import { buildCanvas, canvasDir, canvasNames, projectRoot } from "../../../canvas.ts";
-import { writeDesignGuide } from "../../../guide.ts";
+import { writeDesignGuide, writeDesignSkill } from "../../../guide.ts";
 
 export default defineCommand({
   description: "Build one design canvas, or every canvas under design/",
@@ -17,6 +17,8 @@ export default defineCommand({
     const projectDir = projectRoot(ctx.projectDir);
     const guide = writeDesignGuide(projectDir);
     if (guide === "created" || guide === "updated") ctx.log.log(`design/AGENTS.md: ${guide}`);
+    const skill = writeDesignSkill(projectDir);
+    if (skill === "created" || skill === "updated") ctx.log.log(`.claude/skills/design-canvas/SKILL.md: ${skill}`);
     const names = canvas ? [canvas] : canvasNames(projectDir);
     if (!names.length) {
       ctx.log.error("no canvases under design/ (a canvas is a folder with a build.mjs)");

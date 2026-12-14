@@ -3,11 +3,12 @@
  * @file The design guide: the package's template, and how a project's copy is refreshed without
  * touching the text before or after light's markers.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { done, eq, ok } from "@lightstart/test/assert.ts";
-import { DESIGN_GUIDE_END, DESIGN_GUIDE_START, designGuideTemplate, refreshDesignGuide, writeDesignGuide } from "../guide.ts";
+import { DESIGN_GUIDE_END, DESIGN_GUIDE_START, DESIGN_SKILL_SOURCE, designGuideTemplate, designSkillTemplate, refreshDesignGuide, refreshDesignSkill, writeDesignGuide, writeDesignSkill } from "../guide.ts";
 
 const template = designGuideTemplate();
 eq("the template has the start marker once", String(template.split(DESIGN_GUIDE_START).length - 1), "1");
@@ -62,6 +63,31 @@ try {
   eq("the disk is left alone", readFileSync(file, "utf8"), "the owner removed the block\n");
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+
+const skill = designSkillTemplate();
+ok("the skill carries the source line that marks a copy as the package's", skill.includes(DESIGN_SKILL_SOURCE));
+ok("the skill says never to run build.mjs alone", skill.includes("Never run a canvas's `build.mjs` yourself"));
+ok("the guide names the build command and the skill", template.includes("light design:build <canvas>") && template.includes(".claude/skills/design-canvas/SKILL.md"));
+eq("a missing skill is created", refreshDesignSkill(null, skill).status, "created");
+eq("the package's copy, changed, is updated", refreshDesignSkill(`---\n${DESIGN_SKILL_SOURCE} old"\n---\nold\n`, skill).status, "updated");
+eq("the package's copy, current, is unchanged", refreshDesignSkill(skill, skill).status, "unchanged");
+eq("an owner's own skill is kept", refreshDesignSkill("---\nname: design-canvas\n---\nmine\n", skill).status, "kept");
+
+const project = mkdtempSync(join(tmpdir(), "light-design-skill-"));
+try {
+  const file = join(project, ".claude", "skills", "design-canvas", "SKILL.md");
+  eq("write installs the skill", writeDesignSkill(project), "created");
+  eq("the installed skill is the package's", readFileSync(file, "utf8"), skill);
+  eq("a second write changes nothing", writeDesignSkill(project), "unchanged");
+  writeFileSync(file, "---\nname: design-canvas\n---\nthe owner's own\n");
+  eq("an owner's skill is kept on write", writeDesignSkill(project), "kept");
+  eq("its text is left alone", readFileSync(file, "utf8"), "---\nname: design-canvas\n---\nthe owner's own\n");
+  rmSync(file);
+  symlinkSync(join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "design-canvas.md"), file);
+  eq("a link to the package's file is kept", writeDesignSkill(project), "kept");
+} finally {
+  rmSync(project, { recursive: true, force: true });
 }
 
 done();
