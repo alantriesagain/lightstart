@@ -6,13 +6,15 @@
  * project that does not import this module.
  */
 
-import T from "./index.js";
+import T, { normalizeProperty } from "./index.js";
 
 /** @import { TypeDefinition, TypeOptions } from "./types.ts" */
 
 /** @typedef {{ code: string, message: string }} JsonSchemaError */
 /** @typedef {{ descriptor: TypeDefinition, check: (value: unknown, valuePath: string) => JsonSchemaError | null }} Built */
 /** @typedef {Built | { problem: string }} BuildResult */
+
+const JSON_SCHEMA = Symbol("light.jsonSchema");
 
 const TYPE_NAMES = new Set(["string", "number", "integer", "boolean", "array", "object", "null"]);
 
@@ -486,7 +488,28 @@ const build = (input, path) => {
       types: nonNullTypes.map((name) => memberDescriptor(name)),
     });
 
-  return { descriptor, check };
+  return { descriptor: attachSource(descriptor, schema), check };
+};
+
+/**
+ * Keep the JSON Schema a descriptor came from on the descriptor itself. A symbol
+ * stays out of `Object.keys` and JSON, but survives a spread, so a nested
+ * descriptor keeps its source too.
+ *
+ * @param {TypeDefinition} descriptor
+ * @param {unknown} schema
+ * @returns {TypeDefinition}
+ */
+const attachSource = (descriptor, schema) => {
+  /** @type {unknown} */
+  let source = schema;
+  try {
+    source = structuredClone(schema);
+  } catch {
+    source = schema;
+  }
+  Object.defineProperty(descriptor, JSON_SCHEMA, { value: source, enumerable: true, configurable: true });
+  return descriptor;
 };
 
 /**
@@ -520,4 +543,206 @@ export const checkJson = (schema, value) => {
     return { ok: false, problem };
   }
   return { ok: true, value: result.value };
+};
+
+/**
+ * @param {unknown} value
+ * @returns {value is TypeDefinition}
+ */
+const isTypeDescriptor = (value) => isObject(value) && "$type" in value;
+
+/**
+ * Whether a conversion answered a problem rather than a schema.
+ * @param {unknown} value
+ * @returns {value is { problem: string }}
+ */
+const isProblem = (value) => isObject(value) && typeof value.problem === "string" && Object.keys(value).length === 1;
+
+/**
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+const cloneSchema = (value) => {
+  try {
+    return structuredClone(value);
+  } catch {
+    return value;
+  }
+};
+
+/**
+ * @param {Record<string, unknown>} schema
+ * @param {TypeDefinition} descriptor
+ * @returns {Record<string, unknown>}
+ */
+const withDescription = (schema, descriptor) => {
+  const out = { ...schema };
+  if (typeof descriptor.title === "string") out.title = descriptor.title;
+  if (typeof descriptor.description === "string") out.description = descriptor.description;
+  return out;
+};
+
+/**
+ * @param {Record<string, unknown>} schema
+ * @returns {Record<string, unknown>}
+ */
+const makeNullable = (schema) => {
+  if (typeof schema.type === "string")
+    return schema.type === "null" ? schema : { ...schema, type: [schema.type, "null"] };
+  if (Array.isArray(schema.type))
+    return schema.type.includes("null") ? schema : { ...schema, type: [...schema.type, "null"] };
+  if (Array.isArray(schema.anyOf))
+    return { ...schema, anyOf: [...schema.anyOf, { type: "null" }] };
+  return schema;
+};
+
+/**
+ * @typedef {{ properties: Record<string, unknown>, required: string[] } | { problem: string }} PropsResult
+ */
+
+/**
+ * @param {Record<string, unknown>} block
+ * @param {string} path
+ * @returns {PropsResult}
+ */
+const propsToSchema = (block, path) => {
+  /** @type {Record<string, unknown>} */
+  const properties = {};
+  /** @type {string[]} */
+  const required = [];
+  for (const [key, value] of Object.entries(block)) {
+    const descriptor = normalizeProperty(/** @type {import("./types.ts").PropertyDeclaration} */ (value));
+    const child = descriptorToSchema(descriptor, propertyPath(path, key));
+    if (isProblem(child)) return { problem: child.problem };
+    properties[key] = child;
+    if (descriptor.required === true) required.push(key);
+  }
+  return { properties, required };
+};
+
+/**
+ * @param {unknown} itemType
+ * @param {string} path
+ * @returns {Record<string, unknown> | { problem: string }}
+ */
+const itemTypeToSchema = (itemType, path) => {
+  if (isTypeDescriptor(itemType)) return descriptorToSchema(itemType, path);
+  if (isObject(itemType)) {
+    const built = propsToSchema(itemType, path);
+    if (isProblem(built)) return built;
+    return {
+      type: "object",
+      properties: built.properties,
+      ...(built.required.length > 0 ? { required: built.required } : {}),
+    };
+  }
+  return { problem: `malformed itemType at ${path}` };
+};
+
+/**
+ * Convert one `T` descriptor into the JSON Schema that carries the same rules.
+ *
+ * @param {unknown} input
+ * @param {string} path
+ * @returns {Record<string, unknown> | { problem: string }}
+ */
+const descriptorToSchema = (input, path) => {
+  if (!isTypeDescriptor(input)) return { problem: `descriptor must be an object at ${path}` };
+  const descriptor = input;
+  const source = /** @type {Record<symbol, unknown>} */ (/** @type {unknown} */ (descriptor))[JSON_SCHEMA];
+  if (source !== undefined) return /** @type {Record<string, unknown>} */ (cloneSchema(source));
+
+  if (descriptor.relationship !== undefined)
+    return { problem: `relationship cannot be expressed in JSON Schema at ${path}` };
+  if (descriptor.timestamp === true)
+    return { problem: `timestamp cannot be expressed in JSON Schema at ${path}` };
+  if (descriptor.fieldType === "file" || descriptor.fieldType === "files")
+    return { problem: `file cannot be expressed in JSON Schema at ${path}` };
+  if (typeof descriptor.customValidator === "function")
+    return { problem: `customValidator cannot be expressed in JSON Schema at ${path}` };
+
+  /** @type {Record<string, unknown>} */
+  let schema;
+  switch (descriptor.$type) {
+    case "any":
+      schema = {};
+      break;
+    case "string":
+      schema = { type: "string" };
+      if (Array.isArray(descriptor.enum)) schema.enum = [...descriptor.enum];
+      break;
+    case "number":
+      schema = { type: descriptor.integer === true ? "integer" : "number" };
+      if (typeof descriptor.min === "number") schema.minimum = descriptor.min;
+      if (typeof descriptor.max === "number") schema.maximum = descriptor.max;
+      break;
+    case "boolean":
+      schema = { type: "boolean" };
+      break;
+    case "array": {
+      schema = { type: "array" };
+      if (descriptor.itemType !== undefined) {
+        const items = itemTypeToSchema(descriptor.itemType, `${path}.items`);
+        if (isProblem(items)) return items;
+        schema.items = items;
+      }
+      if (typeof descriptor.minItems === "number") schema.minItems = descriptor.minItems;
+      if (typeof descriptor.maxItems === "number") schema.maxItems = descriptor.maxItems;
+      break;
+    }
+    case "object": {
+      schema = { type: "object" };
+      if (descriptor.props !== undefined) {
+        if (!isObject(descriptor.props)) return { problem: `malformed props at ${path}` };
+        const built = propsToSchema(descriptor.props, `${path}.properties`);
+        if (isProblem(built)) return built;
+        schema.properties = built.properties;
+        if (built.required.length > 0) schema.required = built.required;
+      }
+      break;
+    }
+    case "union": {
+      const types = Array.isArray(descriptor.types) ? descriptor.types : [];
+      /** @type {Array<Record<string, unknown>>} */
+      const anyOf = [];
+      for (let index = 0; index < types.length; index += 1) {
+        const member = descriptorToSchema(types[index], `${path}.anyOf[${index}]`);
+        if (isProblem(member)) return member;
+        anyOf.push(member);
+      }
+      schema = { anyOf };
+      break;
+    }
+    default:
+      return { problem: `unsupported type "${String(descriptor.$type)}" at ${path}` };
+  }
+
+  const described = withDescription(schema, descriptor);
+  return descriptor.nullable === true ? makeNullable(described) : described;
+};
+
+/**
+ * Turn a `T` descriptor into a JSON Schema that `fromJsonSchema` and `checkJson`
+ * read back to the same rules. A plain fields record
+ * (`{ text: T.string({ required: true }) }`) becomes an object schema whose
+ * properties are its fields and which refuses extra keys. Something JSON Schema
+ * cannot say (a hand-written `customValidator`, a relationship, a date, a file,
+ * a timestamp) answers `{ problem }` rather than a looser schema.
+ *
+ * @param {unknown} input
+ * @returns {Record<string, unknown> | { problem: string }}
+ */
+export const toJsonSchema = (input) => {
+  if (isTypeDescriptor(input)) return descriptorToSchema(input, "$");
+  if (isObject(input)) {
+    const built = propsToSchema(input, "$.properties");
+    if (isProblem(built)) return built;
+    return {
+      type: "object",
+      properties: built.properties,
+      ...(built.required.length > 0 ? { required: built.required } : {}),
+      additionalProperties: false,
+    };
+  }
+  return { problem: "toJsonSchema needs a T descriptor or a fields record at $" };
 };

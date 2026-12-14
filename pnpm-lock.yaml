@@ -977,6 +977,19 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  packages/webmcp:
+    dependencies:
+      '@lightstart/light':
+        specifier: workspace:*
+        version: link:../light
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   packages/workspace:
     dependencies:
       '@lightstart/lib':

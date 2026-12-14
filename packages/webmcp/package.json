@@ -1,0 +1,53 @@
+{
+  "name": "@lightstart/webmcp",
+  "version": "0.1.0",
+  "description": "One adapter over WebMCP: register a page's tools as T fields, check every input before it runs, and keep the move to window.toolManager in one place.",
+  "type": "module",
+  "types": "./index.d.ts",
+  "license": "MIT",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/webmcp"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "webmcp",
+    "tools",
+    "agent",
+    "json-schema",
+    "light"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./*": "./*"
+  },
+  "scripts": {
+    "test": "node --test test/webmcp.test.js"
+  },
+  "dependencies": {
+    "@lightstart/light": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

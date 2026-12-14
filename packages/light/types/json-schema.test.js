@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import T from "./index.js";
-import { checkJson, fromJsonSchema } from "./json-schema.js";
+import { checkJson, fromJsonSchema, toJsonSchema } from "./json-schema.js";
 
 /**
  * @param {unknown} schema
@@ -317,5 +317,106 @@ describe("light/types/json-schema: core observation", () => {
   it("validates what core's props and itemType do not", () => {
     assert.equal(T.object({ props: { n: T.number() } }).validate({ n: "x" }).valid, true);
     assert.equal(validate({ type: "object", properties: { n: { type: "number" } } }, { n: "x" }).valid, false);
+  });
+});
+
+/**
+ * @param {unknown} input
+ * @returns {Record<string, unknown>}
+ */
+const schemaOf = (input) => {
+  const schema = toJsonSchema(input);
+  assert.ok(!("problem" in schema), "expected a schema");
+  return schema;
+};
+
+describe("light/types/json-schema: toJsonSchema", () => {
+  it("turns a fields record into an object schema with no extra keys", () => {
+    const schema = schemaOf({
+      text: T.string({ required: true, description: "the task text" }),
+      count: T.number({ min: 1, max: 5 }),
+    });
+    assert.equal(schema.type, "object");
+    assert.deepEqual(schema.required, ["text"]);
+    assert.equal(schema.additionalProperties, false);
+    assert.deepEqual(schema.properties, {
+      text: { type: "string", description: "the task text" },
+      count: { type: "number", minimum: 1, maximum: 5 },
+    });
+  });
+
+  it("round-trips through checkJson on valid and invalid values", () => {
+    const schema = schemaOf({ text: T.string({ required: true }), count: T.number({ min: 1, max: 5 }) });
+    assert.deepEqual(checkJson(schema, { text: "a", count: 2 }), { ok: true, value: { text: "a", count: 2 } });
+    assert.equal(checkJson(schema, { count: 2 }).ok, false);
+    assert.equal(checkJson(schema, { text: "a", count: 9 }).ok, false);
+    assert.equal(checkJson(schema, { text: 5 }).ok, false);
+    assert.equal(checkJson(schema, { text: "a", extra: true }).ok, false);
+  });
+
+  it("carries nested objects, arrays, unions and nullable", () => {
+    const schema = schemaOf(
+      T.object({
+        props: {
+          name: T.string({ required: true }),
+          tags: T.array({ itemType: T.string() }),
+          kind: T.union({ types: [T.string(), T.number({ integer: true })] }),
+          note: T.string({ nullable: true }),
+        },
+      }),
+    );
+    assert.equal(schema.type, "object");
+    assert.deepEqual(schema.required, ["name"]);
+    assert.deepEqual(schema.properties?.tags, { type: "array", items: { type: "string" } });
+    assert.deepEqual(schema.properties?.kind, { anyOf: [{ type: "string" }, { type: "integer" }] });
+    assert.deepEqual(schema.properties?.note, { type: ["string", "null"] });
+
+    const good = { name: "team", tags: ["a"], kind: 2, note: null };
+    assert.equal(checkJson(schema, good).ok, true);
+    assert.equal(checkJson(schema, { ...good, kind: true }).ok, false);
+    assert.equal(checkJson(schema, { ...good, tags: [1] }).ok, false);
+    assert.equal(checkJson(schema, { ...good, name: undefined }).ok, false);
+  });
+
+  it("validates an array of objects through items", () => {
+    const schema = schemaOf(
+      T.array({ itemType: { id: T.string({ required: true }), n: T.number() } }),
+    );
+    assert.deepEqual(schema.items, {
+      type: "object",
+      properties: { id: { type: "string" }, n: { type: "number" } },
+      required: ["id"],
+    });
+    assert.equal(checkJson(schema, [{ id: "a", n: 1 }]).ok, true);
+    assert.equal(checkJson(schema, [{ n: 1 }]).ok, false);
+  });
+
+  it("converts a descriptor fromJsonSchema made back to its schema", () => {
+    const original = {
+      type: "object",
+      properties: { text: { type: "string", minLength: 1 } },
+      required: ["text"],
+      additionalProperties: false,
+    };
+    const converted = fromJsonSchema(original);
+    assert.ok("type" in converted, "expected a descriptor");
+    assert.deepEqual(schemaOf(converted.type), original);
+  });
+
+  it("answers a problem for what JSON Schema cannot say", () => {
+    for (const input of [
+      T.string({ customValidator: (value) => [null, value] }),
+      T.one("User"),
+      T.date(),
+      T.datetime(),
+      T.timestamp(),
+      T.file(),
+    ])
+      assert.ok("problem" in toJsonSchema(input), String(input.$type));
+  });
+
+  it("refuses input that is neither a descriptor nor a fields record", () => {
+    assert.ok("problem" in toJsonSchema(null));
+    assert.ok("problem" in toJsonSchema("text"));
   });
 });

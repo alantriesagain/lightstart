@@ -72,6 +72,10 @@ It is a separate module: `T` is unchanged, and a project that never imports it p
   `{ problem }` when the schema cannot be honoured.
 - `checkJson(schema, value)` converts and validates in one step, answering
   `{ ok: true, value }` or `{ ok: false, problem }`.
+- `toJsonSchema(descriptor)` turns a `T` descriptor back into a JSON Schema `fromJsonSchema`
+  reads to the same rules; a plain fields record (`{ text: T.string({ required: true }) }`)
+  becomes an object schema with `additionalProperties: false`. A descriptor `fromJsonSchema`
+  built converts back to the schema it came from.
 - `type.validate(value)` answers `{ valid, value, error, details }` as any `T` descriptor does.
   On failure `details` names the path and the rule in plain words (`"text: required"`,
   `"items[2]: must be at most 10"`, `"extra key: foo"`).
@@ -89,8 +93,12 @@ keywords (`title`, `description`, `default`, `examples`, `$schema`, `$id`, `$com
 Anything it cannot enforce makes `fromJsonSchema` answer a `problem` rather than check
 partially: `$ref`, `if`/`then`/`else`, `patternProperties`, `dependentRequired`, tuple `items`
 and every other unlisted keyword are refused, with the keyword and path (`"unsupported
-keyword $ref at $"`). A `pattern` that does not compile is refused too. A reverse
-`toJsonSchema(descriptor)` is not provided; the module stays small and one-way on purpose.
+keyword $ref at $"`). A `pattern` that does not compile is refused too.
+
+`toJsonSchema` refuses what JSON Schema cannot say, answering `{ problem }` rather than a
+looser schema: a hand-written `customValidator`, a relationship, a `date`/`datetime`, a
+`timestamp`, a file, and a type it does not know. A descriptor `fromJsonSchema` made
+remembers its source, so it converts back unchanged.
 
 Observation for maintainers: core `T` does not validate an object's `props` or an array's
 `itemType` entries itself; this module validates both recursively in its own descriptor, and
