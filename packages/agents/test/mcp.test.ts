@@ -92,4 +92,85 @@ test("configFor names the server and carries the token", () => {
   assert.equal(entry!.headers["Authorization"], server.headers["Authorization"]);
 });
 
+type Message = Record<string, unknown>;
+
+/** Read the messages of an SSE response until `until` matches one, or the timeout passes. */
+const readUntil = async (res: Response, until: (message: Message) => boolean, timeoutMs = 3000): Promise<boolean> => {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timedOut = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  const read = (async (): Promise<boolean> => {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) return false;
+      buffer += decoder.decode(next.value, { stream: true });
+      let at = buffer.indexOf("\n\n");
+      while (at >= 0) {
+        const block = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        for (const line of block.split("\n")) {
+          if (!line.startsWith("data: ")) continue;
+          if (until(JSON.parse(line.slice(6)) as Message)) return true;
+        }
+        at = buffer.indexOf("\n\n");
+      }
+    }
+  })().catch(() => false);
+  const matched = await Promise.race([read, timedOut]);
+  if (timer !== null) clearTimeout(timer);
+  await reader.cancel().catch(() => {});
+  return matched;
+};
+
+test("updateTools answers the new list and announces it", async () => {
+  const cart: Tool = { name: "open_cart", description: "Open the cart.", inputSchema: { type: "object", properties: {} } };
+  const checkout: Tool = { name: "checkout", description: "Check out.", inputSchema: { type: "object", properties: {} } };
+  const dynamic = await createMcpServer({
+    name: "dynamic",
+    tools: [cart],
+    callTool: async (name) => ({ text: "ran " + name }),
+  });
+  const send = async (body: unknown): Promise<Response> =>
+    await fetch(dynamic.url, { method: "POST", headers: { "content-type": "application/json", ...dynamic.headers }, body: JSON.stringify(body) });
+  const names = async (): Promise<string[]> => {
+    const body = (await (await send({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as { result: { tools: { name: string }[] } };
+    return body.result.tools.map((t) => t.name);
+  };
+  const controller = new AbortController();
+  try {
+    const initialized = (await (await send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json()) as {
+      result: { capabilities: { tools: { listChanged: boolean } } };
+    };
+    assert.equal(initialized.result.capabilities.tools.listChanged, true);
+
+    const unauthorized = await fetch(dynamic.url, { method: "GET" });
+    assert.equal(unauthorized.status, 401);
+    await unauthorized.text();
+
+    const stream = await fetch(dynamic.url, { headers: { accept: "text/event-stream", ...dynamic.headers }, signal: controller.signal });
+    assert.equal(stream.headers.get("content-type"), "text/event-stream");
+    assert.deepEqual(await names(), ["open_cart"]);
+
+    dynamic.updateTools([cart, checkout]);
+    assert.equal(await readUntil(stream, (m) => m["method"] === "notifications/tools/list_changed"), true);
+    assert.deepEqual(await names(), ["open_cart", "checkout"]);
+
+    const kept = (await (await send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "checkout", arguments: {} } })).text()).trim();
+    assert.match(kept, /"text":"ran checkout"/);
+
+    dynamic.updateTools([checkout]);
+    const still = (await (await send({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "checkout", arguments: {} } })).text()).trim();
+    assert.match(still, /"text":"ran checkout"/);
+    const gone = (await (await send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "open_cart", arguments: {} } })).json()) as { error: { message: string } };
+    assert.match(gone.error.message, /has no tool open_cart/);
+  } finally {
+    controller.abort();
+    dynamic.close();
+  }
+});
+
 test.after(() => server.close());

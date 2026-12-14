@@ -30,6 +30,7 @@ on the first `prompt`. That keeps the signature synchronous while `createMcpServ
 ```ts
 interface AgentSession {
   prompt(text: string): AsyncIterable<AgentEvent>; // one turn; ends with "done" (or "error")
+  updateTools(tools: Tool[]): Promise<void>;       // replace the tools, announced to the agent
   cancel(): void;                                  // interrupts the current turn
   close(): Promise<void>;                          // ends the process and the MCP server
 }
@@ -47,10 +48,17 @@ opencode as one ACP session on one process. Call `prompt` again after the previo
 ends.
 
 `createMcpServer` listens on `127.0.0.1` at a port the system picks, under a random token. It
-answers `initialize`, `ping`, `tools/list` and `tools/call`. A call is a server-sent event stream:
-the result when the program's `callTool` answers, and a progress notification every ten seconds
-meanwhile so the agent's client keeps waiting. `notifications/cancelled`, or the agent going away,
-aborts the `AbortSignal` the call was given.
+answers `initialize`, `ping`, `tools/list` and `tools/call`, and declares the `tools.listChanged`
+capability. A call is a server-sent event stream: the result when the program's `callTool` answers,
+and a progress notification every ten seconds meanwhile so the agent's client keeps waiting.
+`notifications/cancelled`, or the agent going away, aborts the `AbortSignal` the call was given.
+
+A GET to the endpoint opens the server-to-client event stream, which stays open beside the POSTs.
+`mcp.updateTools(tools)` replaces the list, so the next `tools/list` answers it, and sends
+`notifications/tools/list_changed` on that stream: a page can register or drop a tool while a
+conversation runs, and the agent learns of it mid-turn. A tool that is no longer listed answers a
+tool error naming it when called. `AgentSession.updateTools` is the same on a running session,
+before or after its first prompt.
 
 `configFor(name)` returns the `mcpServers` configuration as JSON text (the shape Claude Code's
 `--mcp-config` takes); pass it on, or point an agent at `url` and `headers` directly.

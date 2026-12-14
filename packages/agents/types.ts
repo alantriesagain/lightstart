@@ -34,6 +34,13 @@ export type AgentEvent =
 export interface AgentSession {
   /** Run one turn and stream its events; the iterable ends after its `done` (or `error`). */
   prompt(text: string): AsyncIterable<AgentEvent>;
+  /**
+   * Replace the tools the session offers. The MCP server answers `tools/list` with them from then
+   * on and sends `notifications/tools/list_changed`, so the agent sees the new list even mid-turn.
+   * A call to a tool no longer listed answers an error naming it. Before the first prompt, this
+   * just changes what the server starts with.
+   */
+  updateTools(tools: Tool[]): Promise<void>;
   /** Interrupt the turn running now, if one is. */
   cancel(): void;
   /** End the agent process and the MCP server, and remove the session's empty folder. */

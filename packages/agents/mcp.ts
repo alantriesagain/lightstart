@@ -4,8 +4,11 @@
  * made for the server. It answers initialize, ping, tools/list and tools/call; a call is answered
  * when the program's `callTool` answers, as an event stream that carries a progress notification
  * every few seconds meanwhile, so the agent keeps waiting. A call cancelled with
- * `notifications/cancelled`, or whose agent goes away, aborts the signal it was given. No sessions,
- * resources or prompts.
+ * `notifications/cancelled`, or whose agent goes away, aborts the signal it was given.
+ *
+ * The tools may change while the server runs: `updateTools` replaces them and announces the new
+ * list on the server-to-client stream (`notifications/tools/list_changed`), a GET request that
+ * stays open as an event stream beside the POSTs. No sessions, resources or prompts.
  */
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -29,7 +32,12 @@ export interface McpServer {
    * JSON text. `name` names the entry; the server's own name when omitted.
    */
   configFor(name?: string): string;
-  /** Stop listening and abort the calls still waiting. */
+  /**
+   * Replace the tools `tools/list` answers, and tell the connected client the list changed with
+   * `notifications/tools/list_changed`. A tool that is gone answers a tool error when called.
+   */
+  updateTools(tools: Tool[]): void;
+  /** Stop listening, end the server-to-client streams, and abort the calls still waiting. */
   close(): void;
 }
 
@@ -52,10 +60,14 @@ export const createMcpServer = async (options: {
   name: string;
   tools: Tool[];
   callTool: CallTool;
+  /** Told how many open server-to-client streams a `notifications/tools/list_changed` reached. */
+  onListChanged?: (delivered: number) => void;
 }): Promise<McpServer> => {
-  const { name, tools, callTool } = options;
+  const { name, callTool, onListChanged } = options;
+  let listed = options.tools.slice();
   const token = randomBytes(24).toString("hex");
   const calls: Call[] = [];
+  const streams = new Set<ServerResponse>();
   const server: Server = createServer((req, res) => request(req, res));
 
   const url = await new Promise<string>((resolve, reject) => {
@@ -109,7 +121,7 @@ export const createMcpServer = async (options: {
 
   const call = (rpcId: string, params: Record<string, unknown>, res: ServerResponse): void => {
     const requested = str(params["name"]);
-    const tool = tools.find((t) => t.name === requested);
+    const tool = listed.find((t) => t.name === requested);
     if (tool === undefined) {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(failure(rpcId, -32602, name + " has no tool " + requested));
@@ -160,7 +172,7 @@ export const createMcpServer = async (options: {
       const version = VERSIONS.includes(asked) ? asked : VERSIONS[0];
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
-        '{"jsonrpc":"2.0","id":' + id + ',"result":{"protocolVersion":' + JSON.stringify(version) + ',"capabilities":{"tools":{}},"serverInfo":{"name":' + JSON.stringify(name) + ',"version":"1"}}}',
+        '{"jsonrpc":"2.0","id":' + id + ',"result":{"protocolVersion":' + JSON.stringify(version) + ',"capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":' + JSON.stringify(name) + ',"version":"1"}}}',
       );
       return;
     }
@@ -170,7 +182,7 @@ export const createMcpServer = async (options: {
       return;
     }
     if (method === "tools/list") {
-      const described = tools.map(
+      const described = listed.map(
         (t) => '{"name":' + JSON.stringify(t.name) + ',"description":' + JSON.stringify(t.description) + ',"inputSchema":' + JSON.stringify(t.inputSchema) + "}",
       );
       res.writeHead(200, { "content-type": "application/json" });
@@ -185,6 +197,18 @@ export const createMcpServer = async (options: {
     res.end(failure(id, -32601, name + " offers no " + method));
   };
 
+  /** Tell every open server-to-client stream that the tool list changed. */
+  const listChanged = (): void => {
+    const message = event('{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}');
+    let delivered = 0;
+    for (const stream of streams) {
+      if (stream.writableEnded || stream.destroyed) continue;
+      stream.write(message);
+      delivered++;
+    }
+    if (onListChanged !== undefined) onListChanged(delivered);
+  };
+
   const request = (req: IncomingMessage, res: ServerResponse): void => {
     if (req.url !== "/mcp") {
       res.writeHead(404, { "content-type": "text/plain" });
@@ -196,9 +220,20 @@ export const createMcpServer = async (options: {
       res.end("unauthorized");
       return;
     }
+    if (req.method === "GET") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+      res.write(": connected\n\n");
+      streams.add(res);
+      const drop = (): void => {
+        streams.delete(res);
+      };
+      res.on("close", drop);
+      req.on("close", drop);
+      return;
+    }
     if (req.method !== "POST") {
       res.writeHead(405, { "content-type": "text/plain" });
-      res.end("only POST");
+      res.end("only GET and POST");
       return;
     }
     const chunks: Buffer[] = [];
@@ -229,9 +264,17 @@ export const createMcpServer = async (options: {
         },
       });
     },
+    updateTools(next: Tool[]): void {
+      listed = next.slice();
+      listChanged();
+    },
     close(): void {
       for (const c of calls.slice()) stopCall(c);
       calls.length = 0;
+      for (const stream of streams) {
+        if (!stream.writableEnded) stream.end();
+      }
+      streams.clear();
       server.close();
     },
   };

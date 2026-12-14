@@ -29,6 +29,8 @@ export interface ClaudeOptions {
   executable?: string;
   /** The MCP server's name (default `program`). */
   serverName?: string;
+  /** Told how many open server-to-client streams a tools-list change reached (the tests use it). */
+  onListChanged?: (delivered: number) => void;
 }
 
 const safeName = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -67,10 +69,12 @@ class ClaudeSession implements AgentSession {
   private turn: EventChannel | null = null;
   private turnText = false;
   private readonly toolsSeen = new Set<string>();
+  private tools: Tool[];
   private closed = false;
 
   constructor(options: ClaudeOptions) {
     this.options = options;
+    this.tools = options.tools.slice();
     this.serverName = options.serverName !== undefined && options.serverName.length > 0 ? options.serverName : "program";
     this.allowedPrefix = "mcp__" + safeName(this.serverName) + "__";
   }
@@ -82,7 +86,12 @@ class ClaudeSession implements AgentSession {
   }
 
   private async begin(): Promise<void> {
-    this.server = await createMcpServer({ name: this.serverName, tools: this.options.tools, callTool: this.options.callTool });
+    this.server = await createMcpServer({
+      name: this.serverName,
+      tools: this.tools,
+      callTool: this.options.callTool,
+      ...(this.options.onListChanged === undefined ? {} : { onListChanged: this.options.onListChanged }),
+    });
     this.dir = mkdtempSync(join(tmpdir(), "light-agents-"));
     const command = [
       this.options.executable !== undefined && this.options.executable.length > 0 ? this.options.executable : "claude",
@@ -242,6 +251,13 @@ class ClaudeSession implements AgentSession {
     };
     void run().catch((error: unknown) => channel.finish({ type: "error", message: error instanceof Error ? error.message : String(error) }));
     return channel.iterate();
+  }
+
+  async updateTools(tools: Tool[]): Promise<void> {
+    this.tools = tools.slice();
+    if (this.ready === null) return;
+    await this.ready;
+    if (this.server !== null) this.server.updateTools(this.tools);
   }
 
   cancel(): void {
