@@ -4,7 +4,7 @@
   "description": "Local speech-to-text in a module worker: a Parakeet engine on WebGPU with a WASM fallback, Whisper, time-stamped words and segments, and progress while a model downloads.",
   "type": "module",
   "types": "./types.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

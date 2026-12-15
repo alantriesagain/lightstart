@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "One synchronous SQLite driver in classes, over node:sqlite or a native shim: prepare, bind, step and run; JSON answers built in C; transactions with savepoints; a statement cache.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Light-DOM web components from object definitions, with reactive properties, a tagged-template renderer, signals, property types, a theme engine and a component library.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

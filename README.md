@@ -89,4 +89,4 @@ Read [AGENTS.md](AGENTS.md) for the rules of this repository, and each package's
 
 ## License
 
-MIT
+GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later), see LICENSE; until 2026-12-15 it was MIT, and what was released under MIT stays so.

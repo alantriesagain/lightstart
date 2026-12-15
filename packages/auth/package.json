@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Sign-in by email code, Google or GitHub with a JWT session: /api/auth on @lightstart/api's server, and the page's auth controller.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

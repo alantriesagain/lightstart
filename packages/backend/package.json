@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A self-hosted backend over one SQLite file: model schemas make the tables, views are SQL reads, procedures are synchronous writes in one transaction, and the HTTP surface is a @lightstart/server app.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

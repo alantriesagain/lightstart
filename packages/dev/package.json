@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "The dev server behind light serve: static files with TypeScript stripped and bare specifiers resolved through an importmap, the app shell, routes and hooks from cli/ folders, a watcher with live reload.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

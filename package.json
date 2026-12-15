@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "The light repository: @lightstart/light in packages/light, the workspace packages native apps share, the examples, the benchmarks and the website.",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc-ts --noEmit",

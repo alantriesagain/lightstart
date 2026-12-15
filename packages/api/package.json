@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "An app's server models: /api/<model> CRUD with permissions over a D1-shaped database, migrations, and the page's api adapter.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

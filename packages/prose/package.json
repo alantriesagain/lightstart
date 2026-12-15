@@ -4,7 +4,7 @@
   "description": "A prose linter for content: Vale-shaped rules over the text fields of content files and locale copy, a per-record score, plain statistics and a writing brief.",
   "type": "module",
   "types": "./types.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "The production build behind light build: a page's modules bundled with esbuild through its importmap, assets copied, the shell written with content-hashed URLs, builds kept by id.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

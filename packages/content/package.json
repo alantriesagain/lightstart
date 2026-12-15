@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Markdown files as an app's content: frontmatter and a body parsed at build to plain JSON rows, and a page renderer with no Markdown parser.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

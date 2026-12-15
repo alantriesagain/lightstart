@@ -4,7 +4,7 @@
   "description": "A byte-mode QR encoder with SVG and terminal renderers, a reader that finds and decodes a QR code in a camera frame, and the qr-code component that draws one.",
   "type": "module",
   "types": "./types.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

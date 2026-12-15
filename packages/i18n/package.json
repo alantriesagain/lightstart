@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Translations for a light app: dictionaries per language, a current language signal, plural forms and interpolation.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

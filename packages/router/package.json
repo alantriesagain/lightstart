@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A client router: /-separated route patterns without URLPattern, a navigation stack over a browser or memory adapter, locales, base paths, named routes and light's Navigation contract.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

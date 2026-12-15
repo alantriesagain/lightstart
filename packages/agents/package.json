@@ -4,7 +4,7 @@
   "description": "Drive coding agents on a person's own subscription (Claude Code as `claude -p`, opencode over ACP) and give each session only a program's own tools, served over a local MCP server.",
   "type": "module",
   "types": "./types.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

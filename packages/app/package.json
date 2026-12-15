@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A project's folders as an app: defineApp, the generated .light manifest, and the web host that opens the store, names the controllers, applies the theme, builds the router and mounts the root view.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

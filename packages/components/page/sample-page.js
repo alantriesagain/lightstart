@@ -151,7 +151,7 @@ const FAQ = {
     {
       question: "Is light open source?",
       answer:
-        "Yes. light is MIT licensed and developed in the open on GitHub. You can read the source, file issues and contribute.",
+        "Yes. light is AGPL licensed and developed in the open on GitHub. You can read the source, file issues and contribute.",
     },
     {
       question: "What are the browser requirements?",

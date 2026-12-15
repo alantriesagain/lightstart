@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A command runner: commands, hooks and routes discovered from cli/ folders, with a core that compiles to a native binary.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

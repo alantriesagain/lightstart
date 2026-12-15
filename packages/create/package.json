@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "The light new generator: a project's kind, files, scripts and package.json, with light linked from a checkout.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

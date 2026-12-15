@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A light app as an Android or iOS app: defineMobile in src/mobile, mobile:init/sync/build/run, and the bridge and share API.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

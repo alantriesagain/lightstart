@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Who a request came from: the client's IP on each host, a salted daily pseudonym, bot detection, and per-address limits kept in the database.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

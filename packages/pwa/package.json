@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "An app's web manifest and service worker: definePwa in src/pwa, and light build writes manifest.webmanifest and sw.js beside the page.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A project's design canvases: their boards built, previewed, served, laid out in bands and rendered to PNG by light design.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

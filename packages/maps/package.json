@@ -4,7 +4,7 @@
   "description": "A slippy map over self-hosted raster tiles, with drop pins, clustering and keyless geocoding.",
   "type": "module",
   "types": "./types.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

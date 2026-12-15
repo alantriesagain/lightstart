@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A channel across a message port: requests and answers, a declared set of relayed events, and a one-way mirrored signal, with no app knowledge.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

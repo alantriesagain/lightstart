@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "The fields a form shows, from a light model's schema or a variable spec, and the validation of what it submits.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

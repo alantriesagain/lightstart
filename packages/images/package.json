@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Image variants (a thumbnail, a card) made from a photo, with their metadata and the URLs to them.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

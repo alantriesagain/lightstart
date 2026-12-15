@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Light-DOM web components: the lc-* tags in nine categories, with their mixins, libs, stores and translated words.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

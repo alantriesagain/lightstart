@@ -4,7 +4,7 @@
   "description": "One adapter over WebMCP: register a page's tools as T fields, check every input before it runs, and keep the move to window.toolManager in one place.",
   "type": "module",
   "types": "./index.d.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",

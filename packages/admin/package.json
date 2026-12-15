@@ -4,7 +4,7 @@
   "description": "A project admin as its own light app on `light serve`: generated into `.light/admin`, served at `/admin`, with the slots tools fill, files and history over the project's allowed folders, and a guarded dev file API.",
   "type": "module",
   "types": "./index.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "homepage": "https://lightstart.dev",
   "repository": {
     "type": "git",
