@@ -7,6 +7,7 @@
  */
 import { inline, renderMarkdown } from "../markdown.ts";
 import { cells } from "../table.ts";
+import { palette } from "@lightstart/tui/palette.ts";
 import { Line, Run } from "@lightstart/light/native/tui/lines.ts";
 import { done, eq, ok } from "@lightstart/test/assert.ts";
 
@@ -31,8 +32,16 @@ eq("too many columns for the width: each row as header and value lines, a rule b
 const code = text(renderMarkdown("| a \\| b | `x|y` |\n|---|---|\n| 1 | 2 |", 40, [], ""));
 eq("an escaped bar and a bar in code stay in their cells", code[0], "a | b │ x|y");
 eq("a double-backtick span keeps its bar", cells("| a | ``x|y`` |").join("|"), "a|``x|y``");
-const fenced = text(renderMarkdown("```\n" + "x".repeat(60) + "\n```", 20, [], ""));
-ok("a fenced line longer than the pane ends with an ellipsis", fenced.some((l) => l.includes("…") && l.length <= 20));
+const fence = renderMarkdown("```\n" + "x".repeat(60) + "\n```", 20, [], "");
+const fenced = text(fence);
+eq("a fenced line longer than the pane wraps onto continuation rows, nothing lost", fenced.join("|"), "  " + "x".repeat(18) + "|  " + "x".repeat(18) + "|  " + "x".repeat(18) + "|  " + "x".repeat(6));
+ok("every wrapped code row fits the pane and keeps the code background", fence.every((l, i) => (l.runs.map((r) => r.text).join("").length <= 20) && l.bg === palette.codeBg && (i === 0 || l.wrapped)));
+const spaced = renderMarkdown("```sh\n" + "--wifi /run/NetworkManager/system-connections/netplan-NM-ca3b0c8a-5a1c-40f7-b814-8ff02e608022-VIVOFIBRA-FCA8.nmconnection" + "\n```", 40, [], "");
+const joined = spaced.map((l) => l.runs.slice(l.decor).map((r) => r.text).join("")).join("");
+eq("a code line breaks at a space or the width, every character kept", joined, "--wifi /run/NetworkManager/system-connections/netplan-NM-ca3b0c8a-5a1c-40f7-b814-8ff02e608022-VIVOFIBRA-FCA8.nmconnection");
+ok("the wrapped code rows are marked as continuations with no inserted joint", spaced.every((l) => l.runs.length > l.decor && !l.runs.slice(0, l.decor).some((r) => r.text.includes("…"))) && spaced.slice(1).every((l) => l.wrapped && l.joint === ""));
+const labeled = renderMarkdown("```sh\n" + "x".repeat(60) + "\n```", 20, [], "", [new Run("Claude  ", "")]);
+ok("a labelled code block wraps within the pane too", labeled.every((l) => l.runs.map((r) => r.text).join("").length <= 20));
 
 const indented = renderMarkdown(table, 60, [new Run("  │ ", "gray")], "");
 ok("every line keeps the indent, the rule included", indented.every((l) => l.runs[0].text === "  │ " && l.decor === 1));

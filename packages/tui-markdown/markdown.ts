@@ -2,15 +2,16 @@
  * @file Markdown as terminal lines over one parser (`@lightstart/markdown`). Each source line is
  * rendered on its own (a soft break starts a new line, as Claude writes one paragraph per line):
  * headings bold and colored, list items with a bullet and a hanging indent, quotes behind a bar,
- * fenced code on a tinted background without wrapping, tables in columns (table.ts), rules as a
- * line; inline code, bold, italic, links, images, wiki links and raw HTML styled. Raw HTML stays
+ * fenced code on a tinted background wrapped onto continuation rows, tables in columns (table.ts),
+ * rules as a line; inline code, bold, italic, links, images, wiki links and raw HTML styled. Raw HTML stays
  * text.
  *
  * A label goes as it is on a first line that is not a wrapped paragraph (a fence, a rule).
  */
 import { palette } from "@lightstart/tui/palette.ts";
 import { Line, Run } from "@lightstart/light/native/tui/lines.ts";
-import { clipText, expandTabs, wrap } from "@lightstart/tui/text.ts";
+import { expandTabs, wrap } from "@lightstart/tui/text.ts";
+import { graphemes, graphemeWidth, stringWidth } from "@lightstart/light/native/tui/width.ts";
 import { HlState, languageForFence, TOKEN_COLORS, tokenizeLine } from "@lightstart/highlight";
 import {
   Code,
@@ -74,28 +75,95 @@ export const inline = (text: string, fg: string, bold: boolean): Run[] => {
 
 const spaces = (n: number): Run[] => (n > 0 ? [new Run(" ".repeat(n), "")] : []);
 
-const renderCode = (block: Code, width: number, indent: Run[], fg: string, out: Line[]): void => {
+/** Pieces of one code source line, each at most `firstRoom` (then `restRoom`) cells, every character kept. */
+const codeChunks = (text: string, firstRoom: number, restRoom: number): { text: string; from: number; to: number }[] => {
+  const gs = graphemes(text);
+  const starts: number[] = [];
+  let at = 0;
+  for (const g of gs) {
+    starts.push(at);
+    at += g.length;
+  }
+  starts.push(at);
+  if (gs.length === 0) return [{ text: "", from: 0, to: 0 }];
+  const chunks: { text: string; from: number; to: number }[] = [];
+  let pos = 0;
+  while (pos < gs.length) {
+    const room = Math.max(1, chunks.length === 0 ? firstRoom : restRoom);
+    let fit = pos;
+    let used = 0;
+    while (fit < gs.length) {
+      const w = graphemeWidth(gs[fit]);
+      if (used + w > room && fit > pos) break;
+      used += w;
+      fit++;
+      if (used >= room) break;
+    }
+    if (fit >= gs.length) {
+      chunks.push({ text: text.slice(starts[pos], starts[gs.length]), from: starts[pos], to: starts[gs.length] });
+      break;
+    }
+    let brk = fit;
+    for (let i = fit - 1; i > pos; i--) {
+      if (gs[i] === " ") {
+        brk = i;
+        break;
+      }
+    }
+    if (brk <= pos) brk = Math.min(gs.length, pos + 1);
+    chunks.push({ text: text.slice(starts[pos], starts[brk]), from: starts[pos], to: starts[brk] });
+    pos = brk;
+  }
+  return chunks;
+};
+
+const prefixWidth = (runs: Run[]): number => {
+  let w = 0;
+  for (const r of runs) w += stringWidth(r.text);
+  return w;
+};
+
+const renderCode = (block: Code, width: number, lead: Run[], indent: Run[], fg: string, out: Line[]): void => {
   const language = languageForFence(block.info);
   const state = new HlState();
   if (block.text.length === 0) return;
+  const restRoom = Math.max(1, width - prefixWidth(indent) - 2);
+  const firstRoom = Math.max(1, width - prefixWidth(lead) - 2);
+  let first = true;
   for (const source of block.text.split("\n")) {
-    const l = new Line();
-    for (const r of indent) l.runs.push(r);
-    const code = clipText(expandTabs(source), Math.max(1, width - 2));
-    l.add("  ", fg);
-    if (language.length === 0) l.add(code, fg);
-    else {
-      let at = 0;
-      for (const t of tokenizeLine(language, code, state)) {
-        if (t.from > at) l.add(code.slice(at, t.from), fg);
-        const run = l.add(code.slice(t.from, t.to), TOKEN_COLORS.get(t.type) ?? fg);
-        if (t.type === "comment") run.italic = true;
-        at = t.to;
+    const expanded = expandTabs(source);
+    const tokens = language.length === 0 ? [] : tokenizeLine(language, expanded, state);
+    const chunks = first ? codeChunks(expanded, firstRoom, restRoom) : codeChunks(expanded, restRoom, restRoom);
+    for (let c = 0; c < chunks.length; c++) {
+      const chunk = chunks[c];
+      const prefix = first && c === 0 ? lead : indent;
+      const l = new Line();
+      for (const r of prefix) l.runs.push(r);
+      l.add("  ", fg);
+      l.decor = prefix.length + 1;
+      if (language.length === 0) l.add(chunk.text, fg);
+      else {
+        let at = chunk.from;
+        for (const t of tokens) {
+          if (t.to <= chunk.from) continue;
+          if (t.from >= chunk.to) break;
+          const from = Math.max(t.from, chunk.from);
+          const to = Math.min(t.to, chunk.to);
+          if (from > at) l.add(expanded.slice(at, from), fg);
+          const run = l.add(expanded.slice(from, to), TOKEN_COLORS.get(t.type) ?? fg);
+          if (t.type === "comment") run.italic = true;
+          at = to;
+        }
+        if (at < chunk.to) l.add(expanded.slice(at, chunk.to), fg);
       }
-      if (at < code.length) l.add(code.slice(at), fg);
+      l.bg = palette.codeBg;
+      if (c > 0) {
+        l.wrapped = true;
+        l.joint = "";
+      }
+      out.push(l);
     }
-    l.bg = palette.codeBg;
-    out.push(l);
+    first = false;
   }
 };
 
@@ -139,8 +207,7 @@ const renderBlock = (block: Block, width: number, indent: Run[], lead: Run[], fg
     addInline(runs, block.children, fg, false, false, false, false);
     for (const l of wrap(runs, width, lead, indent, "")) out.push(l);
   } else if (block instanceof Code) {
-    renderCode(block, width, indent, fg, out);
-    relead(out, at, indent, lead);
+    renderCode(block, width, lead, indent, fg, out);
   } else if (block instanceof Rule) {
     const l = new Line();
     for (const r of indent) l.runs.push(r);
