@@ -12,3 +12,6 @@ export * from "./slider.ts";
 export * from "./tabs.ts";
 export * from "./select.ts";
 export * from "./tree.ts";
+export * from "./table.ts";
+export * from "./lanes.ts";
+export * from "./agenda.ts";

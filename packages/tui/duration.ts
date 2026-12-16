@@ -26,13 +26,29 @@ const locale = (override: string | undefined): string => {
   return env.LC_ALL ?? env.LC_TIME ?? env.LANG ?? "";
 };
 
+/** Whether a locale reads dates month first: the US, and when no locale is set. */
+const monthFirst = (override: string | undefined): boolean => {
+  const where = locale(override).toLowerCase();
+  return where.length === 0 || /(^|[_-])us([.@]|$)/.test(where);
+};
+
+/** Two digits, as the dates write them. */
+const pad2 = (n: number): string => (n < 10 ? "0" : "") + String(n);
+
+/** A day's date ("12/03/2026" month first in the US, the day first elsewhere, the US when unknown). */
+export const day = (ms: number, override?: string): string => {
+  const d = new Date(ms);
+  const us = monthFirst(override);
+  const a = us ? d.getMonth() + 1 : d.getDate();
+  const b = us ? d.getDate() : d.getMonth() + 1;
+  return pad2(a) + "/" + pad2(b) + "/" + String(d.getFullYear());
+};
+
 /** A message's stamp: the time then the date ("12:13:00 12/03/2026"), the date month first where the locale is the US (its own order elsewhere, the US when unknown). */
 export const stamp = (ms: number, override?: string): string => {
   const d = new Date(ms);
-  const p = (n: number): string => (n < 10 ? "0" : "") + String(n);
-  const where = locale(override).toLowerCase();
-  const us = where.length === 0 || /(^|[_-])us([.@]|$)/.test(where);
+  const us = monthFirst(override);
   const a = us ? d.getMonth() + 1 : d.getDate();
   const b = us ? d.getDate() : d.getMonth() + 1;
-  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + " " + p(a) + "/" + p(b) + "/" + String(d.getFullYear());
+  return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()) + " " + pad2(a) + "/" + pad2(b) + "/" + String(d.getFullYear());
 };
