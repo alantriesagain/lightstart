@@ -80,3 +80,18 @@ model-facing fields under `naturalLanguageProperties` on `window.toolManager.reg
 description, schema and hints under `naturalLanguageProperties`. That v2 path is written from the
 standard's explainer (`generalized-tool-calling.md`) and is **untested**: no Chromium here ships the
 `WebMCPv2` flag, so only the `document.modelContext` path is exercised by the tests.
+
+## Tests
+
+`test/webmcp.test.ts` is the node test (marked `// node-only`: the module imports
+`@lightstart/light/types/json-schema`, whose `.js` entry scriptc compiles as an npm package), a
+plain script on `@lightstart/test/assert.ts`. Run it from the package with `light test`, or from
+light's root with:
+
+```bash
+node packages/cli/bin/light.js test --all -- webmcp/test/webmcp.test.ts
+```
+
+`test/webmcp.browser.test.js` is the Chromium test; it is skipped unless the browser exposes
+`document.modelContext` (Chromium launched with `--enable-features=WebMCP`). The source is
+`index.ts`.

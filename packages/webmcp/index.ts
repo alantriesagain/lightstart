@@ -8,35 +8,47 @@
 
 import { checkJson, fromJsonSchema, toJsonSchema } from "@lightstart/light/types/json-schema";
 
-/**
- * @typedef {object} ToolAnnotations
- * @property {boolean} [readOnly] May run without asking the person
- * @property {boolean} [consequential] Always asks the person first
- * @property {boolean} [untrustedContent] The output may carry injected text
- */
+/** Hints an agent reads about a tool. */
+export interface ToolAnnotations {
+  /** May run without asking the person. */
+  readOnly?: boolean;
+  /** Always asks the person first. */
+  consequential?: boolean;
+  /** The output may carry injected text. */
+  untrustedContent?: boolean;
+}
 
-/**
- * @typedef {object} ToolExecuteOptions
- * @property {AbortSignal} signal Aborted when the call or the registration is over
- */
+/** The options a tool's `execute` receives. */
+export interface ToolExecuteOptions {
+  /** Aborted when the call or the registration is over. */
+  signal: AbortSignal;
+}
 
-/**
- * @typedef {object} Tool
- * @property {string} name 1-128 chars: `A-Z a-z 0-9 _ - .`
- * @property {string} [title] A person-facing name
- * @property {string} description The model-facing description of the tool
- * @property {unknown} input A `T` fields record, a `T` descriptor, or a JSON Schema object
- * @property {unknown} [output] The same forms, for the value `execute` answers
- * @property {ToolAnnotations} [annotations] Hints the agent reads
- * @property {(input: unknown, options: ToolExecuteOptions) => unknown | Promise<unknown>} execute
- */
+/** A tool a page offers. */
+export interface Tool {
+  /** 1-128 characters of `A-Z a-z 0-9 _ - .`. */
+  name: string;
+  /** A person-facing name. */
+  title?: string;
+  /** The model-facing description of the tool. */
+  description: string;
+  /** A `T` fields record, a `T` descriptor, or a JSON Schema object. */
+  input: unknown;
+  /** The same forms, for the value `execute` answers. */
+  output?: unknown;
+  /** Hints the agent reads. */
+  annotations?: ToolAnnotations;
+  execute(input: unknown, options: ToolExecuteOptions): unknown | Promise<unknown>;
+}
 
-/**
- * @typedef {object} ToolApi
- * @property {(tool: unknown, options: { signal: AbortSignal }) => unknown} registerTool
- */
+interface ToolApi {
+  registerTool(tool: unknown, options: { signal: AbortSignal }): unknown;
+}
 
-/** @typedef {{ kind: "v1" | "v2", registerTool: (tool: unknown, options: { signal: AbortSignal }) => unknown }} ChosenApi */
+interface ChosenApi {
+  kind: "v1" | "v2";
+  registerTool(tool: unknown, options: { signal: AbortSignal }): unknown;
+}
 
 const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 
@@ -79,52 +91,35 @@ const JSON_SCHEMA_KEYWORDS = new Set([
   "multipleOf",
 ]);
 
-const globals = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis));
+const globals = globalThis as unknown as Record<string, unknown>;
 
-/**
- * @param {unknown} value
- * @returns {value is Record<string, unknown>}
- */
-const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
-/**
- * @param {unknown} value
- * @returns {value is { $type: string }}
- */
-const isDescriptor = (value) => isObject(value) && typeof value.$type === "string";
+const isDescriptor = (value: unknown): value is { $type: string } => isObject(value) && typeof value.$type === "string";
 
-/**
- * @param {unknown} value
- * @returns {value is ToolApi}
- */
-const isToolApi = (value) => isObject(value) && typeof value.registerTool === "function";
+const isToolApi = (value: unknown): value is ToolApi => isObject(value) && typeof value.registerTool === "function";
 
-/** @param {unknown} value @returns {value is { problem: string }} */
-const isProblem = (value) => isObject(value) && typeof value.problem === "string" && Object.keys(value).length === 1;
+const isProblem = (value: unknown): value is { problem: string } =>
+  isObject(value) && typeof value.problem === "string" && Object.keys(value).length === 1;
 
-/** @returns {ToolApi | null} */
-const modelContextApi = () => {
+const modelContextApi = (): ToolApi | null => {
   const document = globals.document;
   if (!isObject(document)) return null;
   const context = document.modelContext;
   return isToolApi(context) ? context : null;
 };
 
-/** @returns {ToolApi | null} */
-const toolManagerApi = () => {
+const toolManagerApi = (): ToolApi | null => {
   const window = globals.window;
   if (!isObject(window)) return null;
   const manager = window.toolManager;
   return isToolApi(manager) ? manager : null;
 };
 
-/**
- * The WebMCP API this page offers: `window.toolManager` when it exists (the
- * redesign), else `document.modelContext`, else `null`.
- *
- * @returns {ChosenApi | null}
- */
-const chooseApi = () => {
+// The WebMCP API this page offers: `window.toolManager` when it exists (the
+// redesign), else `document.modelContext`, else `null`.
+const chooseApi = (): ChosenApi | null => {
   const manager = toolManagerApi();
   if (manager !== null)
     return { kind: "v2", registerTool: (tool, options) => manager.registerTool(tool, options) };
@@ -134,33 +129,17 @@ const chooseApi = () => {
   return null;
 };
 
-/**
- * Whether this page can register async tools.
- *
- * @returns {boolean}
- */
-export const webmcpAvailable = () => toolManagerApi() !== null || modelContextApi() !== null;
+/** Whether this page can register async tools. */
+export const webmcpAvailable = (): boolean => toolManagerApi() !== null || modelContextApi() !== null;
 
-/**
- * @param {unknown} schema
- * @param {string} toolName
- * @param {string} part
- * @returns {Record<string, unknown>}
- */
-const schemaOrThrow = (schema, toolName, part) => {
+const schemaOrThrow = (schema: unknown, toolName: string, part: string): Record<string, unknown> => {
   const converted = toJsonSchema(schema);
   if (isProblem(converted))
     throw new Error(`webmcp: tool "${toolName}" has ${part} JSON Schema cannot express: ${converted.problem}`);
   return converted;
 };
 
-/**
- * @param {unknown} input
- * @param {string} toolName
- * @param {string} part
- * @returns {Record<string, unknown>}
- */
-const schemaOf = (input, toolName, part) => {
+const schemaOf = (input: unknown, toolName: string, part: string): Record<string, unknown> => {
   if (isObject(input) && !isDescriptor(input)) {
     const keys = Object.keys(input);
     const values = Object.values(input);
@@ -175,25 +154,16 @@ const schemaOf = (input, toolName, part) => {
   return schemaOrThrow(input, toolName, part);
 };
 
-/**
- * @param {ToolAnnotations | undefined} annotations
- * @returns {Record<string, boolean> | undefined}
- */
-const hintsOf = (annotations) => {
+const hintsOf = (annotations: ToolAnnotations | undefined): Record<string, boolean> | undefined => {
   if (annotations === undefined) return undefined;
-  /** @type {Record<string, boolean>} */
-  const hints = {};
+  const hints: Record<string, boolean> = {};
   if (annotations.readOnly !== undefined) hints.readOnlyHint = annotations.readOnly;
   if (annotations.consequential !== undefined) hints.consequentialHint = annotations.consequential;
   if (annotations.untrustedContent !== undefined) hints.untrustedContentHint = annotations.untrustedContent;
   return Object.keys(hints).length > 0 ? hints : undefined;
 };
 
-/**
- * @param {Tool} tool
- * @returns {{ v1: Record<string, unknown>, v2: Record<string, unknown> }}
- */
-const prepare = (tool) => {
+const prepare = (tool: Tool): { v1: Record<string, unknown>; v2: Record<string, unknown> } => {
   if (typeof tool.name !== "string" || !NAME.test(tool.name))
     throw new Error(`webmcp: tool name "${String(tool.name)}" must be 1-128 characters of A-Z a-z 0-9 _ - .`);
   if (typeof tool.description !== "string" || tool.description === "")
@@ -203,22 +173,19 @@ const prepare = (tool) => {
   const outputSchema = tool.output === undefined ? undefined : schemaOf(tool.output, tool.name, "an output");
   const hints = hintsOf(tool.annotations);
 
-  /** @param {unknown} input @param {ToolExecuteOptions | undefined} [options] */
-  const execute = async (input, options) => {
+  const execute = async (input: unknown, options?: ToolExecuteOptions): Promise<unknown> => {
     const checked = checkJson(inputSchema, input);
     if (!checked.ok)
       throw new Error(`webmcp: tool "${tool.name}" got invalid input: ${checked.problem}`);
     return await tool.execute(input, { signal: options?.signal ?? new AbortController().signal });
   };
 
-  /** @type {Record<string, unknown>} */
-  const v1 = { name: tool.name, description: tool.description, inputSchema, execute };
+  const v1: Record<string, unknown> = { name: tool.name, description: tool.description, inputSchema, execute };
   if (tool.title !== undefined) v1.title = tool.title;
   if (outputSchema !== undefined) v1.outputSchema = outputSchema;
   if (hints !== undefined) v1.annotations = hints;
 
-  /** @type {Record<string, unknown>} */
-  const naturalLanguageProperties = { description: tool.description, inputSchema, outputSchema: outputSchema ?? {} };
+  const naturalLanguageProperties: Record<string, unknown> = { description: tool.description, inputSchema, outputSchema: outputSchema ?? {} };
   if (tool.title !== undefined) naturalLanguageProperties.title = tool.title;
   if (hints !== undefined) naturalLanguageProperties.annotations = hints;
 
@@ -230,12 +197,8 @@ const prepare = (tool) => {
  * aborting one controller per registration (WebMCP has no `unregisterTool`).
  * Where WebMCP is absent it does nothing and answers a no-op, so an app runs
  * the same everywhere.
- *
- * @param {Tool[]} tools
- * @param {{ signal?: AbortSignal }} [options]
- * @returns {() => void}
  */
-export const registerTools = (tools, options = {}) => {
+export const registerTools = (tools: Tool[], options: { signal?: AbortSignal } = {}): (() => void) => {
   const api = chooseApi();
   if (api === null) return () => {};
 

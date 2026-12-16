@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import T from "@lightstart/light/types";
-import { registerTools } from "../index.js";
+import { registerTools } from "../index.ts";
 
 /** @typedef {{ getTools: () => Promise<Array<Record<string, unknown>>> }} ModelContext */
 
-const context = /** @type {ModelContext | undefined} */ (
-  /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (document)).modelContext
-);
+const globals = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis));
+const documentObject = /** @type {Record<string, unknown> | undefined} */ (globals.document);
+const context = /** @type {ModelContext | undefined} */ (documentObject?.modelContext);
 
 /**
  * @param {() => boolean} predicate
