@@ -10,7 +10,9 @@
     "doc": {
       "description": "About section",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-about-section",
+      "cssProperties": []
     }
   },
   "lc-accordion": {
@@ -21,8 +23,32 @@
     "loads": [],
     "doc": {
       "description": "Accordion Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-accordion-container",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-accordion",
+      "cssProperties": [
+        "--lc-accordion-background",
+        "--lc-accordion-border-color",
+        "--lc-accordion-border-radius",
+        "--lc-accordion-border-width",
+        "--lc-accordion-gap",
+        "--lc-accordion-header-active-background",
+        "--lc-accordion-header-active-color",
+        "--lc-accordion-header-background",
+        "--lc-accordion-header-border-top",
+        "--lc-accordion-header-color",
+        "--lc-accordion-header-hover-background",
+        "--lc-accordion-header-hover-color",
+        "--lc-accordion-padding",
+        "--lc-accordion-panel-background",
+        "--lc-accordion-panel-color",
+        "--lc-accordion-transition"
+      ]
     }
   },
   "lc-alert": {
@@ -35,8 +61,40 @@
     "loads": [],
     "doc": {
       "description": "",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-alert-alert",
+          "description": ""
+        },
+        {
+          "name": "lc-alert-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-alert-content",
+          "description": ""
+        },
+        {
+          "name": "lc-alert-title",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-alert",
+      "cssProperties": [
+        "--lc-alert-accent-color",
+        "--lc-alert-accent-width",
+        "--lc-alert-background",
+        "--lc-alert-border-color",
+        "--lc-alert-border-radius",
+        "--lc-alert-font-size",
+        "--lc-alert-gap",
+        "--lc-alert-icon-color",
+        "--lc-alert-padding",
+        "--lc-alert-text-color",
+        "--lc-alert-title-color",
+        "--lc-alert-title-font-weight"
+      ]
     }
   },
   "lc-alert-dialog": {
@@ -50,7 +108,24 @@
     "doc": {
       "description": "Alert Dialog Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-alert-dialog",
+      "cssProperties": [
+        "--lc-alert-dialog-backdrop",
+        "--lc-alert-dialog-background",
+        "--lc-alert-dialog-border-radius",
+        "--lc-alert-dialog-gap",
+        "--lc-alert-dialog-icon-background",
+        "--lc-alert-dialog-icon-color",
+        "--lc-alert-dialog-max-width",
+        "--lc-alert-dialog-message-color",
+        "--lc-alert-dialog-message-font-size",
+        "--lc-alert-dialog-padding",
+        "--lc-alert-dialog-shadow",
+        "--lc-alert-dialog-title-color",
+        "--lc-alert-dialog-title-font-size",
+        "--lc-alert-dialog-title-font-weight"
+      ]
     }
   },
   "lc-app-container": {
@@ -63,48 +138,52 @@
       "description": "App Container Component",
       "parts": [
         {
-          "name": "container",
+          "name": "lc-app-container-container",
           "description": "The main container"
         },
         {
-          "name": "header",
+          "name": "lc-app-container-header",
           "description": "Mobile: the header component"
         },
         {
-          "name": "content",
+          "name": "lc-app-container-content",
           "description": "The main content area"
         },
         {
-          "name": "bottom-nav",
+          "name": "lc-app-container-bottom-nav",
           "description": "Mobile: the bottom navigation"
         },
         {
-          "name": "titlebar",
+          "name": "lc-app-container-titlebar",
           "description": "Desktop: the title bar"
         },
         {
-          "name": "sidebar",
+          "name": "lc-app-container-sidebar",
           "description": "Desktop: the sidebar"
         },
         {
-          "name": "body",
+          "name": "lc-app-container-body",
           "description": "Desktop: the body container"
         },
         {
-          "name": "main",
+          "name": "lc-app-container-main",
           "description": "Desktop: the main content area"
         },
         {
-          "name": "toolbar",
+          "name": "lc-app-container-toolbar",
           "description": "Desktop: the toolbar area"
         },
         {
-          "name": "panel",
+          "name": "lc-app-container-panel",
           "description": "Desktop: the secondary panel"
         },
         {
-          "name": "statusbar",
+          "name": "lc-app-container-statusbar",
           "description": "Desktop: the status bar"
+        },
+        {
+          "name": "lc-app-container-floating-action",
+          "description": ""
         }
       ],
       "slots": [
@@ -144,6 +223,10 @@
           "name": "status",
           "description": "bar - Desktop: bottom status bar"
         }
+      ],
+      "class": "lc-app-container",
+      "cssProperties": [
+        "--lc-app-container-content-padding"
       ]
     }
   },
@@ -161,19 +244,19 @@
           "description": "The header container"
         },
         {
-          "name": "start",
+          "name": "lc-app-header-start",
           "description": "The start/left section"
         },
         {
-          "name": "title",
+          "name": "lc-app-header-title",
           "description": "The title section"
         },
         {
-          "name": "end",
+          "name": "lc-app-header-end",
           "description": "The end/right section"
         },
         {
-          "name": "back-button",
+          "name": "lc-app-header-back-button",
           "description": "The back button (when showBackButton is true)"
         }
       ],
@@ -190,6 +273,11 @@
           "name": "end",
           "description": "Right side content (action buttons)"
         }
+      ],
+      "class": "lc-app-header",
+      "cssProperties": [
+        "--lc-app-header-background",
+        "--lc-app-header-shadow"
       ]
     }
   },
@@ -204,7 +292,52 @@
     "loads": [],
     "doc": {
       "description": "App Shell Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-app-shell-container",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-header",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-menu-button",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-content",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-bottom-nav",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-drawer",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-navbar",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-body",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-nav",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-aside",
+          "description": ""
+        },
+        {
+          "name": "lc-app-shell-footer",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "header",
@@ -234,6 +367,14 @@
           "name": "bottom",
           "description": "nav - Mobile: bottom navigation"
         }
+      ],
+      "class": "lc-app-shell",
+      "cssProperties": [
+        "--lc-app-shell-aside-width",
+        "--lc-app-shell-border-color",
+        "--lc-app-shell-header-height",
+        "--lc-app-shell-max-width",
+        "--lc-app-shell-nav-width"
       ]
     }
   },
@@ -251,7 +392,7 @@
       "description": "Auth Form Component",
       "parts": [
         {
-          "name": "tabs",
+          "name": "lc-auth-form-tabs",
           "description": "Tab container for login/register toggle"
         },
         {
@@ -263,15 +404,15 @@
           "description": "Active tab button"
         },
         {
-          "name": "form",
+          "name": "lc-auth-form-form",
           "description": "Main form container"
         },
         {
-          "name": "field",
+          "name": "lc-auth-form-field",
           "description": "Form field wrapper"
         },
         {
-          "name": "label",
+          "name": "lc-auth-form-label",
           "description": "Field label"
         },
         {
@@ -279,7 +420,7 @@
           "description": "Input field"
         },
         {
-          "name": "error",
+          "name": "lc-auth-form-error",
           "description": "Error message container"
         },
         {
@@ -287,15 +428,15 @@
           "description": "Submit button"
         },
         {
-          "name": "oauth",
+          "name": "lc-auth-form-oauth",
           "description": "OAuth section container"
         },
         {
-          "name": "divider",
+          "name": "lc-auth-form-divider",
           "description": "\"Or continue with\" divider"
         },
         {
-          "name": "oauth-buttons",
+          "name": "lc-auth-form-oauth-buttons",
           "description": "OAuth buttons wrapper"
         },
         {
@@ -311,7 +452,7 @@
           "description": "Apple OAuth button"
         },
         {
-          "name": "guest",
+          "name": "lc-auth-form-guest",
           "description": "Guest section container"
         },
         {
@@ -319,7 +460,23 @@
           "description": "Guest option button"
         }
       ],
-      "slots": []
+      "slots": [],
+      "class": "lc-auth-form",
+      "cssProperties": [
+        "--lc-auth-form-border-color",
+        "--lc-auth-form-border-radius",
+        "--lc-auth-form-border-width",
+        "--lc-auth-form-divider-color",
+        "--lc-auth-form-error-background",
+        "--lc-auth-form-error-border-color",
+        "--lc-auth-form-error-color",
+        "--lc-auth-form-font-weight",
+        "--lc-auth-form-muted-color",
+        "--lc-auth-form-shadow",
+        "--lc-auth-form-tab-active-background",
+        "--lc-auth-form-tab-background",
+        "--lc-auth-form-text-transform"
+      ]
     }
   },
   "lc-avatar": {
@@ -333,7 +490,24 @@
     "doc": {
       "description": "Avatar Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-avatar",
+      "cssProperties": [
+        "--lc-avatar-border",
+        "--lc-avatar-border-radius",
+        "--lc-avatar-color",
+        "--lc-avatar-fill",
+        "--lc-avatar-initials-font-weight",
+        "--lc-avatar-ring",
+        "--lc-avatar-ring-color",
+        "--lc-avatar-ring-gap",
+        "--lc-avatar-ring-gap-color",
+        "--lc-avatar-ring-width",
+        "--lc-avatar-shadow",
+        "--lc-avatar-size",
+        "--lc-avatar-status-ring-color",
+        "--lc-avatar-status-size"
+      ]
     }
   },
   "lc-avatar-group": {
@@ -346,11 +520,11 @@
       "description": "Avatar Group Component",
       "parts": [
         {
-          "name": "group",
+          "name": "lc-avatar-group-group",
           "description": "The row"
         },
         {
-          "name": "more",
+          "name": "lc-avatar-group-more",
           "description": "The \"+n\" tail avatar"
         }
       ],
@@ -359,6 +533,14 @@
           "name": "default",
           "description": "The `lc-avatar` children"
         }
+      ],
+      "class": "lc-avatar-group",
+      "cssProperties": [
+        "--lc-avatar-group-more-background",
+        "--lc-avatar-group-more-color",
+        "--lc-avatar-group-overlap",
+        "--lc-avatar-group-ring-color",
+        "--lc-avatar-group-size"
       ]
     }
   },
@@ -376,6 +558,55 @@
           "name": "default",
           "description": "Badge text content"
         }
+      ],
+      "class": "lc-badge",
+      "cssProperties": [
+        "--lc-badge-background",
+        "--lc-badge-border-color",
+        "--lc-badge-border-radius",
+        "--lc-badge-border-width",
+        "--lc-badge-color",
+        "--lc-badge-corner-bottom",
+        "--lc-badge-corner-left",
+        "--lc-badge-corner-right",
+        "--lc-badge-corner-top",
+        "--lc-badge-danger-background",
+        "--lc-badge-danger-border-color",
+        "--lc-badge-danger-color",
+        "--lc-badge-default-background",
+        "--lc-badge-default-border-color",
+        "--lc-badge-default-color",
+        "--lc-badge-dot-color",
+        "--lc-badge-dot-gap",
+        "--lc-badge-dot-size",
+        "--lc-badge-font-size",
+        "--lc-badge-font-weight",
+        "--lc-badge-info-background",
+        "--lc-badge-info-border-color",
+        "--lc-badge-info-color",
+        "--lc-badge-line-height",
+        "--lc-badge-padding-x",
+        "--lc-badge-padding-y",
+        "--lc-badge-primary-background",
+        "--lc-badge-primary-border-color",
+        "--lc-badge-primary-color",
+        "--lc-badge-ring-color",
+        "--lc-badge-ring-width",
+        "--lc-badge-secondary-background",
+        "--lc-badge-secondary-border-color",
+        "--lc-badge-secondary-color",
+        "--lc-badge-soft-background",
+        "--lc-badge-soft-color",
+        "--lc-badge-success-background",
+        "--lc-badge-success-border-color",
+        "--lc-badge-success-color",
+        "--lc-badge-text-transform",
+        "--lc-badge-variant-background",
+        "--lc-badge-variant-border-color",
+        "--lc-badge-variant-color",
+        "--lc-badge-warning-background",
+        "--lc-badge-warning-border-color",
+        "--lc-badge-warning-color"
       ]
     }
   },
@@ -388,7 +619,33 @@
     "doc": {
       "description": "Bar Chart Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-bar-chart",
+      "cssProperties": [
+        "--lc-bar-chart-axis-width",
+        "--lc-bar-chart-bar-thickness",
+        "--lc-bar-chart-border-radius",
+        "--lc-bar-chart-callout-background",
+        "--lc-bar-chart-callout-border-radius",
+        "--lc-bar-chart-callout-color",
+        "--lc-bar-chart-callout-font-size",
+        "--lc-bar-chart-callout-offset",
+        "--lc-bar-chart-callout-padding",
+        "--lc-bar-chart-callout-space",
+        "--lc-bar-chart-color",
+        "--lc-bar-chart-current-color",
+        "--lc-bar-chart-current-label-color",
+        "--lc-bar-chart-empty-color",
+        "--lc-bar-chart-gridline-color",
+        "--lc-bar-chart-group-gap",
+        "--lc-bar-chart-label-color",
+        "--lc-bar-chart-label-size",
+        "--lc-bar-chart-label-width",
+        "--lc-bar-chart-min-extent",
+        "--lc-bar-chart-tick-color",
+        "--lc-bar-chart-value-color",
+        "--lc-bar-chart-variant-color"
+      ]
     }
   },
   "lc-bottom-nav": {
@@ -410,6 +667,58 @@
           "name": "default",
           "description": "Navigation items"
         }
+      ],
+      "class": "lc-bottom-nav",
+      "cssProperties": [
+        "--lc-bottom-nav-active-font-weight",
+        "--lc-bottom-nav-active-padding-x",
+        "--lc-bottom-nav-backdrop",
+        "--lc-bottom-nav-background",
+        "--lc-bottom-nav-border-radius",
+        "--lc-bottom-nav-dock-height",
+        "--lc-bottom-nav-dock-inset",
+        "--lc-bottom-nav-dock-padding",
+        "--lc-bottom-nav-gap",
+        "--lc-bottom-nav-height",
+        "--lc-bottom-nav-icon-size",
+        "--lc-bottom-nav-inset-overlap",
+        "--lc-bottom-nav-item-active-background",
+        "--lc-bottom-nav-item-active-color",
+        "--lc-bottom-nav-item-backdrop",
+        "--lc-bottom-nav-item-background",
+        "--lc-bottom-nav-item-border-radius",
+        "--lc-bottom-nav-item-color",
+        "--lc-bottom-nav-item-gap",
+        "--lc-bottom-nav-item-grow",
+        "--lc-bottom-nav-item-hover-background",
+        "--lc-bottom-nav-item-hover-color",
+        "--lc-bottom-nav-item-min-width",
+        "--lc-bottom-nav-item-padding",
+        "--lc-bottom-nav-item-shadow",
+        "--lc-bottom-nav-item-size",
+        "--lc-bottom-nav-item-transition",
+        "--lc-bottom-nav-justify",
+        "--lc-bottom-nav-margin",
+        "--lc-bottom-nav-max-width",
+        "--lc-bottom-nav-offset",
+        "--lc-bottom-nav-padding-bottom",
+        "--lc-bottom-nav-padding-x",
+        "--lc-bottom-nav-padding-y",
+        "--lc-bottom-nav-primary-font-size",
+        "--lc-bottom-nav-primary-padding-x",
+        "--lc-bottom-nav-prominent-background",
+        "--lc-bottom-nav-prominent-color",
+        "--lc-bottom-nav-prominent-gap",
+        "--lc-bottom-nav-prominent-shadow",
+        "--lc-bottom-nav-prominent-size",
+        "--lc-bottom-nav-shadow",
+        "--lc-bottom-nav-text-font-weight",
+        "--lc-bottom-nav-text-size",
+        "--lc-bottom-nav-wide-padding-x",
+        "--lc-bottom-nav-width",
+        "--lc-bottom-nav-z",
+        "--lc-nav-item-hover-background",
+        "--lc-nav-item-hover-color"
       ]
     }
   },
@@ -421,8 +730,54 @@
     "loads": [],
     "doc": {
       "description": "Bottom Sheet Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-bottom-sheet-backdrop",
+          "description": ""
+        },
+        {
+          "name": "lc-bottom-sheet-panel",
+          "description": ""
+        },
+        {
+          "name": "lc-bottom-sheet-nav",
+          "description": ""
+        },
+        {
+          "name": "lc-bottom-sheet-grabber",
+          "description": ""
+        },
+        {
+          "name": "lc-bottom-sheet-content",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-bottom-sheet",
+      "cssProperties": [
+        "--lc-bottom-sheet-backdrop",
+        "--lc-bottom-sheet-background",
+        "--lc-bottom-sheet-border-radius",
+        "--lc-bottom-sheet-drag-y",
+        "--lc-bottom-sheet-grabber-color",
+        "--lc-bottom-sheet-grabber-height",
+        "--lc-bottom-sheet-grabber-padding",
+        "--lc-bottom-sheet-grabber-width",
+        "--lc-bottom-sheet-gutter",
+        "--lc-bottom-sheet-half-height",
+        "--lc-bottom-sheet-lift",
+        "--lc-bottom-sheet-lift-duration",
+        "--lc-bottom-sheet-max-height",
+        "--lc-bottom-sheet-nav-height",
+        "--lc-bottom-sheet-padding",
+        "--lc-bottom-sheet-padding-bottom",
+        "--lc-bottom-sheet-panel-transition",
+        "--lc-bottom-sheet-safe-bottom",
+        "--lc-bottom-sheet-shadow",
+        "--lc-bottom-sheet-sheet-height",
+        "--lc-bottom-sheet-top-gap",
+        "--lc-bottom-sheet-z-index"
+      ]
     }
   },
   "lc-breadcrumbs": {
@@ -435,8 +790,30 @@
     "loads": [],
     "doc": {
       "description": "Breadcrumbs Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-breadcrumbs-container",
+          "description": ""
+        },
+        {
+          "name": "lc-breadcrumbs-list",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-breadcrumbs",
+      "cssProperties": [
+        "--lc-breadcrumbs-current-color",
+        "--lc-breadcrumbs-current-font-weight",
+        "--lc-breadcrumbs-font-size",
+        "--lc-breadcrumbs-font-weight",
+        "--lc-breadcrumbs-gap",
+        "--lc-breadcrumbs-letter-spacing",
+        "--lc-breadcrumbs-link-color",
+        "--lc-breadcrumbs-link-hover-color",
+        "--lc-breadcrumbs-separator-color",
+        "--lc-breadcrumbs-text-transform"
+      ]
     }
   },
   "lc-button": {
@@ -448,7 +825,108 @@
     "doc": {
       "description": "Button Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-button",
+      "cssProperties": [
+        "--lc-button-active-background",
+        "--lc-button-active-shadow",
+        "--lc-button-active-translate",
+        "--lc-button-backdrop",
+        "--lc-button-background",
+        "--lc-button-border-color",
+        "--lc-button-border-radius",
+        "--lc-button-border-width",
+        "--lc-button-color",
+        "--lc-button-danger-active-background",
+        "--lc-button-danger-background",
+        "--lc-button-danger-border-color",
+        "--lc-button-danger-color",
+        "--lc-button-danger-hover-background",
+        "--lc-button-danger-hover-border-color",
+        "--lc-button-default-hover-background",
+        "--lc-button-disabled-opacity",
+        "--lc-button-font-size",
+        "--lc-button-font-weight",
+        "--lc-button-gap",
+        "--lc-button-ghost-color",
+        "--lc-button-ghost-hover-background",
+        "--lc-button-ghost-hover-color",
+        "--lc-button-glass-backdrop",
+        "--lc-button-glass-background",
+        "--lc-button-glass-border-color",
+        "--lc-button-glass-border-radius",
+        "--lc-button-glass-border-width",
+        "--lc-button-glass-color",
+        "--lc-button-glass-hover-background",
+        "--lc-button-glass-shadow",
+        "--lc-button-height",
+        "--lc-button-hover-background",
+        "--lc-button-hover-border-color",
+        "--lc-button-hover-color",
+        "--lc-button-hover-shadow",
+        "--lc-button-hover-translate",
+        "--lc-button-letter-spacing",
+        "--lc-button-lg-font-size",
+        "--lc-button-lg-gap",
+        "--lc-button-lg-height",
+        "--lc-button-lg-padding-x",
+        "--lc-button-line-height",
+        "--lc-button-md-font-size",
+        "--lc-button-md-gap",
+        "--lc-button-md-height",
+        "--lc-button-md-padding-x",
+        "--lc-button-outline-border-color",
+        "--lc-button-outline-border-width",
+        "--lc-button-outline-color",
+        "--lc-button-padding-x",
+        "--lc-button-primary-active-background",
+        "--lc-button-primary-background",
+        "--lc-button-primary-border-color",
+        "--lc-button-primary-color",
+        "--lc-button-primary-font-weight",
+        "--lc-button-primary-hover-background",
+        "--lc-button-primary-hover-border-color",
+        "--lc-button-secondary-active-background",
+        "--lc-button-secondary-background",
+        "--lc-button-secondary-border-color",
+        "--lc-button-secondary-color",
+        "--lc-button-secondary-hover-background",
+        "--lc-button-secondary-hover-border-color",
+        "--lc-button-selected-background",
+        "--lc-button-selected-border-color",
+        "--lc-button-selected-color",
+        "--lc-button-selected-hover-background",
+        "--lc-button-shadow",
+        "--lc-button-sm-font-size",
+        "--lc-button-sm-gap",
+        "--lc-button-sm-height",
+        "--lc-button-sm-padding-x",
+        "--lc-button-success-active-background",
+        "--lc-button-success-background",
+        "--lc-button-success-border-color",
+        "--lc-button-success-color",
+        "--lc-button-success-hover-background",
+        "--lc-button-success-hover-border-color",
+        "--lc-button-text-color",
+        "--lc-button-text-transform",
+        "--lc-button-transition",
+        "--lc-button-warning-active-background",
+        "--lc-button-warning-background",
+        "--lc-button-warning-border-color",
+        "--lc-button-warning-color",
+        "--lc-button-warning-hover-background",
+        "--lc-button-warning-hover-border-color",
+        "--lc-button-width",
+        "--lc-button-xl-font-size",
+        "--lc-button-xl-gap",
+        "--lc-button-xl-height",
+        "--lc-button-xl-padding-x",
+        "--lc-button-xs-font-size",
+        "--lc-button-xs-gap",
+        "--lc-button-xs-height",
+        "--lc-button-xs-padding-x",
+        "--lc-link-disabled-opacity"
+      ]
     }
   },
   "lc-calendar": {
@@ -461,15 +939,15 @@
       "description": "Calendar Component",
       "parts": [
         {
-          "name": "container",
+          "name": "lc-calendar-container",
           "description": "Main calendar container"
         },
         {
-          "name": "view-toggle",
+          "name": "lc-calendar-view-toggle",
           "description": "View mode toggle container"
         },
         {
-          "name": "toggle-btn",
+          "name": "lc-calendar-toggle-btn",
           "description": "Toggle button"
         },
         {
@@ -477,39 +955,39 @@
           "description": "Active toggle button"
         },
         {
-          "name": "header",
+          "name": "lc-calendar-header",
           "description": "Grid view header with navigation"
         },
         {
-          "name": "nav-btn",
+          "name": "lc-calendar-nav-btn",
           "description": "Navigation buttons"
         },
         {
-          "name": "month-label",
+          "name": "lc-calendar-month-label",
           "description": "Current month/year label"
         },
         {
-          "name": "today-btn",
+          "name": "lc-calendar-today-btn",
           "description": "Jump to today button"
         },
         {
-          "name": "grid",
+          "name": "lc-calendar-grid",
           "description": "Calendar grid container"
         },
         {
-          "name": "weekday-header",
+          "name": "lc-calendar-weekday-header",
           "description": "Weekday names row"
         },
         {
-          "name": "weekday",
+          "name": "lc-calendar-weekday",
           "description": "Individual weekday name"
         },
         {
-          "name": "days-grid",
+          "name": "lc-calendar-days-grid",
           "description": "Grid of day cells"
         },
         {
-          "name": "day",
+          "name": "lc-calendar-day",
           "description": "Individual day cell"
         },
         {
@@ -525,136 +1003,164 @@
           "description": "Day cell from adjacent month"
         },
         {
-          "name": "day-number",
+          "name": "lc-calendar-day-number",
           "description": "Day number text"
         },
         {
-          "name": "day-events",
+          "name": "lc-calendar-day-events",
           "description": "Container for event indicators"
         },
         {
-          "name": "event",
+          "name": "lc-calendar-event",
           "description": "Event indicator in grid"
         },
         {
-          "name": "more-events",
+          "name": "lc-calendar-more-events",
           "description": "\"+N more\" indicator"
         },
         {
-          "name": "list",
+          "name": "lc-calendar-list",
           "description": "List view container"
         },
         {
-          "name": "list-section",
+          "name": "lc-calendar-list-section",
           "description": "Date section in list view"
         },
         {
-          "name": "list-section-title",
+          "name": "lc-calendar-list-section-title",
           "description": "Section title (TODAY, TOMORROW, etc.)"
         },
         {
-          "name": "list-item",
+          "name": "lc-calendar-list-item",
           "description": "Event item in list view"
         },
         {
-          "name": "list-item-image",
+          "name": "lc-calendar-list-item-image",
           "description": "Event image in list"
         },
         {
-          "name": "list-item-content",
+          "name": "lc-calendar-list-item-content",
           "description": "Event content container"
         },
         {
-          "name": "list-item-title",
+          "name": "lc-calendar-list-item-title",
           "description": "Event title"
         },
         {
-          "name": "list-item-meta",
+          "name": "lc-calendar-list-item-meta",
           "description": "Event time/venue info"
         },
         {
-          "name": "recurring-badge",
+          "name": "lc-calendar-recurring-badge",
           "description": "Recurring event indicator"
         },
         {
-          "name": "panel",
+          "name": "lc-calendar-panel",
           "description": "Day detail panel"
         },
         {
-          "name": "panel-overlay",
+          "name": "lc-calendar-panel-overlay",
           "description": "Panel backdrop overlay"
         },
         {
-          "name": "panel-header",
+          "name": "lc-calendar-panel-header",
           "description": "Panel header"
         },
         {
-          "name": "panel-title",
+          "name": "lc-calendar-panel-title",
           "description": "Panel date title"
         },
         {
-          "name": "panel-close",
+          "name": "lc-calendar-panel-close",
           "description": "Panel close button"
         },
         {
-          "name": "panel-content",
+          "name": "lc-calendar-panel-content",
           "description": "Panel event list"
         },
         {
-          "name": "panel-item",
+          "name": "lc-calendar-panel-item",
           "description": "Event item in panel"
         },
         {
-          "name": "panel-empty",
+          "name": "lc-calendar-panel-empty",
           "description": "Empty panel message"
         },
         {
-          "name": "empty",
+          "name": "lc-calendar-empty",
           "description": "Empty state container"
         },
         {
-          "name": "week-view",
+          "name": "lc-calendar-week-view",
           "description": "Week view container"
         },
         {
-          "name": "week-label",
+          "name": "lc-calendar-week-label",
           "description": "The week's date range in the week header (also part `month-label`)"
         },
         {
-          "name": "week-day",
+          "name": "lc-calendar-week-day",
           "description": "One day row of the week view; also `week-day-today`, `week-day-selected`"
         },
         {
-          "name": "week-day-label",
+          "name": "lc-calendar-week-day-label",
           "description": "The left column of a week row"
         },
         {
-          "name": "week-day-number",
+          "name": "lc-calendar-week-day-number",
           "description": "The large day numeral (also part `day-number`); also `week-day-number-today`"
         },
         {
-          "name": "weekday-name",
+          "name": "lc-calendar-weekday-name",
           "description": "The weekday under the numeral"
         },
         {
-          "name": "week-events",
+          "name": "lc-calendar-week-events",
           "description": "The right column of a week row"
         },
         {
-          "name": "week-event",
+          "name": "lc-calendar-week-event",
           "description": "The wrapper around one event in a week row"
         },
         {
-          "name": "week-event-card",
+          "name": "lc-calendar-week-event-card",
           "description": "The default event card (time and title)"
         },
         {
-          "name": "week-event-time",
+          "name": "lc-calendar-week-event-time",
           "description": "The default card's time"
         },
         {
-          "name": "week-event-title",
+          "name": "lc-calendar-week-event-title",
           "description": "The default card's title"
+        },
+        {
+          "name": "lc-calendar-nav-btn-prev",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-nav-btn-next",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-grid-view",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-panel-item-image",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-panel-item-content",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-panel-item-title",
+          "description": ""
+        },
+        {
+          "name": "lc-calendar-panel-item-meta",
+          "description": ""
         }
       ],
       "slots": [
@@ -662,6 +1168,17 @@
           "name": "default",
           "description": "Default slot for additional content"
         }
+      ],
+      "class": "lc-calendar",
+      "cssProperties": [
+        "--lc-calendar-week-border-color",
+        "--lc-calendar-week-day-padding",
+        "--lc-calendar-week-gap",
+        "--lc-calendar-week-label-width",
+        "--lc-calendar-week-number-color",
+        "--lc-calendar-week-number-font-size",
+        "--lc-calendar-week-number-today-color",
+        "--lc-calendar-week-selected-background"
       ]
     }
   },
@@ -677,32 +1194,40 @@
       "description": "Copyright (c) Alan Carlos Meira Leal\n\nCard Component",
       "parts": [
         {
-          "name": "header",
+          "name": "lc-card-header",
           "description": "The card header container"
         },
         {
-          "name": "body",
+          "name": "lc-card-body",
           "description": "The card body container"
         },
         {
-          "name": "footer",
+          "name": "lc-card-footer",
           "description": "The card footer container"
         },
         {
-          "name": "header-row",
+          "name": "lc-card-header-row",
           "description": "The header row drawn when `heading` or `icon` is set (also part `header`)"
         },
         {
-          "name": "icon",
+          "name": "lc-card-icon",
           "description": "The soft square around the icon"
         },
         {
-          "name": "heading",
+          "name": "lc-card-heading",
           "description": "The heading text"
         },
         {
-          "name": "actions",
+          "name": "lc-card-actions",
           "description": "The wrapper around the actions slot"
+        },
+        {
+          "name": "lc-card-header-spacer",
+          "description": ""
+        },
+        {
+          "name": "lc-card-link",
+          "description": ""
         }
       ],
       "slots": [
@@ -722,6 +1247,43 @@
           "name": "footer",
           "description": "Optional footer content"
         }
+      ],
+      "class": "lc-card",
+      "cssProperties": [
+        "--lc-card-active-shadow",
+        "--lc-card-active-translate",
+        "--lc-card-background",
+        "--lc-card-border-color",
+        "--lc-card-border-radius",
+        "--lc-card-border-width",
+        "--lc-card-color",
+        "--lc-card-footer-background-color",
+        "--lc-card-footer-border-color",
+        "--lc-card-footer-border-style",
+        "--lc-card-footer-border-width",
+        "--lc-card-footer-justify",
+        "--lc-card-footer-padding",
+        "--lc-card-gradient-from",
+        "--lc-card-header-background-color",
+        "--lc-card-header-border-color",
+        "--lc-card-header-border-width",
+        "--lc-card-header-gap",
+        "--lc-card-header-padding",
+        "--lc-card-heading-color",
+        "--lc-card-heading-font-size",
+        "--lc-card-heading-font-weight",
+        "--lc-card-hover-border-color",
+        "--lc-card-hover-shadow",
+        "--lc-card-hover-translate",
+        "--lc-card-icon-background",
+        "--lc-card-icon-border-radius",
+        "--lc-card-icon-color",
+        "--lc-card-lg-padding",
+        "--lc-card-linear-to",
+        "--lc-card-md-padding",
+        "--lc-card-shadow",
+        "--lc-card-sm-padding",
+        "--lc-card-xs-padding"
       ]
     }
   },
@@ -736,7 +1298,30 @@
     "doc": {
       "description": "Checkbox Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-checkbox",
+      "cssProperties": [
+        "--lc-checkbox-background-color",
+        "--lc-checkbox-border-color",
+        "--lc-checkbox-border-radius",
+        "--lc-checkbox-border-width",
+        "--lc-checkbox-checked-background-color",
+        "--lc-checkbox-checked-border-color",
+        "--lc-checkbox-checked-color",
+        "--lc-checkbox-disabled-background-color",
+        "--lc-checkbox-focus-outline-color",
+        "--lc-checkbox-gap",
+        "--lc-checkbox-hover-border-color",
+        "--lc-checkbox-label-color",
+        "--lc-checkbox-label-font-size",
+        "--lc-checkbox-label-font-weight",
+        "--lc-checkbox-label-letter-spacing",
+        "--lc-checkbox-label-text-transform",
+        "--lc-checkbox-round-border-color",
+        "--lc-checkbox-round-border-width",
+        "--lc-checkbox-shadow",
+        "--lc-checkbox-size"
+      ]
     }
   },
   "lc-circle": {
@@ -748,7 +1333,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-circle",
+      "cssProperties": []
     }
   },
   "lc-clipboard": {
@@ -762,7 +1349,13 @@
     "doc": {
       "description": "Clipboard Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-clipboard",
+      "cssProperties": [
+        "--lc-clipboard-color",
+        "--lc-clipboard-copied-color",
+        "--lc-clipboard-failed-color"
+      ]
     }
   },
   "lc-code-block": {
@@ -777,7 +1370,22 @@
     "doc": {
       "description": "Code Block Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-code-block",
+      "cssProperties": [
+        "--lc-code-block-background",
+        "--lc-code-block-border-color",
+        "--lc-code-block-border-radius",
+        "--lc-code-block-border-width",
+        "--lc-code-block-color",
+        "--lc-code-block-font-family",
+        "--lc-code-block-font-size",
+        "--lc-code-block-gutter-color",
+        "--lc-code-block-header-background",
+        "--lc-code-block-header-color",
+        "--lc-code-block-highlight-background",
+        "--lc-code-block-line-height"
+      ]
     }
   },
   "lc-color-picker": {
@@ -791,7 +1399,31 @@
     "doc": {
       "description": "Color Picker Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-color-picker",
+      "cssProperties": [
+        "--lc-color-picker-accent",
+        "--lc-color-picker-checker-a",
+        "--lc-color-picker-checker-b",
+        "--lc-color-picker-chip-gap",
+        "--lc-color-picker-chip-size",
+        "--lc-color-picker-gap",
+        "--lc-color-picker-hex-font",
+        "--lc-color-picker-opacity",
+        "--lc-color-picker-swatch-size",
+        "--lc-color-picker-value",
+        "--lc-input-background-color",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-color",
+        "--lc-input-focus-border-color",
+        "--lc-input-focus-shadow",
+        "--lc-input-focus-shadow-color",
+        "--lc-input-font-size",
+        "--lc-input-line-height",
+        "--lc-input-padding-x",
+        "--lc-input-padding-y"
+      ]
     }
   },
   "lc-command-palette": {
@@ -807,8 +1439,27 @@
     "loads": [],
     "doc": {
       "description": "Command Palette Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-command-palette-panel",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-command-palette",
+      "cssProperties": [
+        "--lc-command-palette-panel-background",
+        "--lc-command-palette-panel-border-color",
+        "--lc-command-palette-panel-border-radius",
+        "--lc-command-palette-panel-shadow",
+        "--lc-command-palette-panel-z-index",
+        "--lc-command-palette-trigger-background",
+        "--lc-command-palette-trigger-border-color",
+        "--lc-command-palette-trigger-border-radius",
+        "--lc-command-palette-trigger-color",
+        "--lc-command-palette-trigger-hover-border-color",
+        "--lc-command-palette-trigger-width"
+      ]
     }
   },
   "lc-comment": {
@@ -823,8 +1474,56 @@
     "loads": [],
     "doc": {
       "description": "Comment Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-comment-avatar",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-main",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-header",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-author",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-time",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-hidden",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-body",
+          "description": ""
+        },
+        {
+          "name": "lc-comment-actions",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-comment",
+      "cssProperties": [
+        "--lc-comment-actions-gap",
+        "--lc-comment-author-color",
+        "--lc-comment-author-font-size",
+        "--lc-comment-author-font-weight",
+        "--lc-comment-body-color",
+        "--lc-comment-body-font-size",
+        "--lc-comment-color",
+        "--lc-comment-gap",
+        "--lc-comment-hidden-opacity",
+        "--lc-comment-main-gap",
+        "--lc-comment-time-color",
+        "--lc-comment-time-font-size"
+      ]
     }
   },
   "lc-container": {
@@ -836,7 +1535,19 @@
     "doc": {
       "description": "Container Component\nGeneric container component with padding, overflow, and variant support",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-container",
+      "cssProperties": [
+        "--lc-container-background",
+        "--lc-container-border-color",
+        "--lc-container-border-radius",
+        "--lc-container-border-width",
+        "--lc-container-lg-padding",
+        "--lc-container-md-padding",
+        "--lc-container-none-padding",
+        "--lc-container-overflow",
+        "--lc-container-sm-padding"
+      ]
     }
   },
   "lc-context-menu": {
@@ -851,7 +1562,23 @@
     "doc": {
       "description": "Context Menu Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-context-menu",
+      "cssProperties": [
+        "--lc-context-menu-background",
+        "--lc-context-menu-border-color",
+        "--lc-context-menu-border-radius",
+        "--lc-context-menu-color",
+        "--lc-context-menu-danger-color",
+        "--lc-context-menu-font-size",
+        "--lc-context-menu-gap",
+        "--lc-context-menu-hover-background",
+        "--lc-context-menu-item-padding",
+        "--lc-context-menu-max-width",
+        "--lc-context-menu-min-width",
+        "--lc-context-menu-separator",
+        "--lc-context-menu-shadow"
+      ]
     }
   },
   "lc-cta-section": {
@@ -863,7 +1590,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-cta-section",
+      "cssProperties": []
     }
   },
   "lc-darkmode": {
@@ -879,7 +1608,21 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-darkmode",
+      "cssProperties": [
+        "--lc-darkmode-gap",
+        "--lc-darkmode-label-color",
+        "--lc-darkmode-label-font-weight",
+        "--lc-darkmode-label-size",
+        "--lc-darkmode-label-tracking",
+        "--lc-darkmode-label-transform",
+        "--lc-label-color",
+        "--lc-label-font-size",
+        "--lc-label-font-weight",
+        "--lc-label-letter-spacing",
+        "--lc-label-text-transform"
+      ]
     }
   },
   "lc-data-table": {
@@ -895,7 +1638,16 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-data-table",
+      "cssProperties": [
+        "--lc-data-table-footer-border-color",
+        "--lc-data-table-footer-gap",
+        "--lc-data-table-footer-justify",
+        "--lc-data-table-footer-padding",
+        "--lc-data-table-height",
+        "--lc-data-table-width"
+      ]
     }
   },
   "lc-day-strip": {
@@ -907,7 +1659,28 @@
     "doc": {
       "description": "Day strip",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-day-strip",
+      "cssProperties": [
+        "--lc-day-strip-background",
+        "--lc-day-strip-border-radius",
+        "--lc-day-strip-color",
+        "--lc-day-strip-day-gap",
+        "--lc-day-strip-dot-color",
+        "--lc-day-strip-dot-size",
+        "--lc-day-strip-gap",
+        "--lc-day-strip-hover-color",
+        "--lc-day-strip-number-color",
+        "--lc-day-strip-number-font-size",
+        "--lc-day-strip-number-font-weight",
+        "--lc-day-strip-padding-bottom",
+        "--lc-day-strip-padding-y",
+        "--lc-day-strip-selected-background",
+        "--lc-day-strip-selected-color",
+        "--lc-day-strip-today-color",
+        "--lc-day-strip-weekday-font-size",
+        "--lc-day-strip-weekday-font-weight"
+      ]
     }
   },
   "lc-device": {
@@ -920,23 +1693,25 @@
       "description": "Device Frame Component",
       "parts": [
         {
-          "name": "container",
+          "name": "lc-device-container",
           "description": "The device outer frame"
         },
         {
-          "name": "screen",
+          "name": "lc-device-screen",
           "description": "The device screen area"
         },
         {
-          "name": "notch",
+          "name": "lc-device-notch",
           "description": "The iPhone notch element"
         },
         {
-          "name": "home-indicator",
+          "name": "lc-device-home-indicator",
           "description": "The iPhone home indicator"
         }
       ],
-      "slots": []
+      "slots": [],
+      "class": "lc-device",
+      "cssProperties": []
     }
   },
   "lc-divider": {
@@ -948,7 +1723,15 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-divider",
+      "cssProperties": [
+        "--lc-divider-color",
+        "--lc-divider-font-size",
+        "--lc-divider-padding",
+        "--lc-divider-resize-handle",
+        "--lc-divider-size"
+      ]
     }
   },
   "lc-draggable": {
@@ -960,7 +1743,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-draggable",
+      "cssProperties": []
     }
   },
   "lc-drawer": {
@@ -973,15 +1758,36 @@
       "description": "Drawer Component",
       "parts": [
         {
-          "name": "backdrop",
+          "name": "lc-drawer-backdrop",
           "description": "The backdrop overlay"
         },
         {
-          "name": "panel",
+          "name": "lc-drawer-panel",
           "description": "The drawer panel container"
         }
       ],
-      "slots": []
+      "slots": [],
+      "class": "lc-drawer",
+      "cssProperties": [
+        "--lc-drawer-animation-duration",
+        "--lc-drawer-background",
+        "--lc-drawer-border-color",
+        "--lc-drawer-border-radius",
+        "--lc-drawer-border-width",
+        "--lc-drawer-height",
+        "--lc-drawer-max-height",
+        "--lc-drawer-max-width",
+        "--lc-drawer-min-height",
+        "--lc-drawer-min-width",
+        "--lc-drawer-overlay-background",
+        "--lc-drawer-overlay-blur",
+        "--lc-drawer-overlay-z-index",
+        "--lc-drawer-panel-z-index",
+        "--lc-drawer-shadow",
+        "--lc-drawer-transition",
+        "--lc-drawer-width",
+        "--lc-drawer-z-index"
+      ]
     }
   },
   "lc-droparea": {
@@ -993,7 +1799,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-droparea",
+      "cssProperties": []
     }
   },
   "lc-dropdown": {
@@ -1012,6 +1820,23 @@
           "name": "default",
           "description": "Raw menu content (used only when `items` and `content` are not set)"
         }
+      ],
+      "class": "lc-dropdown",
+      "cssProperties": [
+        "--lc-dropdown-active-background",
+        "--lc-dropdown-background",
+        "--lc-dropdown-border-color",
+        "--lc-dropdown-border-width",
+        "--lc-dropdown-color",
+        "--lc-dropdown-gap",
+        "--lc-dropdown-hover-background",
+        "--lc-dropdown-max-width",
+        "--lc-dropdown-min-width",
+        "--lc-dropdown-padding",
+        "--lc-dropdown-radius",
+        "--lc-dropdown-separator",
+        "--lc-dropdown-shadow",
+        "--lc-dropdown-text-muted"
       ]
     }
   },
@@ -1028,7 +1853,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": null,
+      "cssProperties": []
     }
   },
   "lc-empty-state": {
@@ -1041,8 +1868,48 @@
     "loads": [],
     "doc": {
       "description": "",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-empty-state-root",
+          "description": ""
+        },
+        {
+          "name": "lc-empty-state-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-empty-state-title",
+          "description": ""
+        },
+        {
+          "name": "lc-empty-state-description",
+          "description": ""
+        },
+        {
+          "name": "lc-empty-state-actions",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-empty-state",
+      "cssProperties": [
+        "--lc-empty-state-align",
+        "--lc-empty-state-background",
+        "--lc-empty-state-border",
+        "--lc-empty-state-border-radius",
+        "--lc-empty-state-color",
+        "--lc-empty-state-desc-line-height",
+        "--lc-empty-state-desc-max-width",
+        "--lc-empty-state-desc-opacity",
+        "--lc-empty-state-desc-size",
+        "--lc-empty-state-gap",
+        "--lc-empty-state-icon-color",
+        "--lc-empty-state-padding",
+        "--lc-empty-state-shadow",
+        "--lc-empty-state-text-align",
+        "--lc-empty-state-title-font-weight",
+        "--lc-empty-state-title-size"
+      ]
     }
   },
   "lc-example": {
@@ -1058,7 +1925,17 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-example",
+      "cssProperties": [
+        "--lc-example-background",
+        "--lc-example-border-color",
+        "--lc-example-border-radius",
+        "--lc-example-header-background",
+        "--lc-example-pattern-color",
+        "--lc-example-stage-background",
+        "--lc-example-strip-background"
+      ]
     }
   },
   "lc-faq-section": {
@@ -1072,7 +1949,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-faq-section",
+      "cssProperties": []
     }
   },
   "lc-feature-grid": {
@@ -1086,7 +1965,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-feature-grid",
+      "cssProperties": []
     }
   },
   "lc-file-upload": {
@@ -1101,7 +1982,15 @@
     "doc": {
       "description": "File Upload Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-file-upload",
+      "cssProperties": [
+        "--lc-file-upload-background",
+        "--lc-file-upload-border-color",
+        "--lc-file-upload-border-radius",
+        "--lc-file-upload-hover-background",
+        "--lc-file-upload-hover-border-color"
+      ]
     }
   },
   "lc-flex": {
@@ -1113,7 +2002,15 @@
     "doc": {
       "description": "Flex Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-flex",
+      "cssProperties": [
+        "--lc-flex-align",
+        "--lc-flex-direction",
+        "--lc-flex-gap",
+        "--lc-flex-justify",
+        "--lc-flex-wrap"
+      ]
     }
   },
   "lc-float-card": {
@@ -1125,7 +2022,13 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-float-card",
+      "cssProperties": [
+        "--lc-float-card-delayed-lift",
+        "--lc-float-card-fast-lift",
+        "--lc-float-card-slow-lift"
+      ]
     }
   },
   "lc-float-panel": {
@@ -1137,7 +2040,9 @@
     "doc": {
       "description": "Float Panel Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": null,
+      "cssProperties": []
     }
   },
   "lc-flow": {
@@ -1148,8 +2053,32 @@
     "loads": [],
     "doc": {
       "description": "Flow Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-flow-step",
+          "description": ""
+        },
+        {
+          "name": "lc-flow-lane",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-flow",
+      "cssProperties": [
+        "--lc-flow-accent-color",
+        "--lc-flow-arrow-color",
+        "--lc-flow-gap",
+        "--lc-flow-gap-size",
+        "--lc-flow-lane-width",
+        "--lc-flow-phases",
+        "--lc-flow-selected-background",
+        "--lc-flow-selected-border-color",
+        "--lc-flow-step-background",
+        "--lc-flow-step-border-color",
+        "--lc-flow-step-border-radius",
+        "--lc-flow-step-hover-border-color"
+      ]
     }
   },
   "lc-footer": {
@@ -1163,7 +2092,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-footer",
+      "cssProperties": []
     }
   },
   "lc-form": {
@@ -1187,7 +2118,16 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-form",
+      "cssProperties": [
+        "--lc-form-error-color",
+        "--lc-form-field-gap",
+        "--lc-form-gap",
+        "--lc-form-group-border-color",
+        "--lc-form-group-legend",
+        "--lc-form-hint-color"
+      ]
     }
   },
   "lc-grid": {
@@ -1198,8 +2138,23 @@
     "loads": [],
     "doc": {
       "description": "Grid Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-grid-container",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-grid",
+      "cssProperties": [
+        "--lc-grid-align",
+        "--lc-grid-cols",
+        "--lc-grid-columns",
+        "--lc-grid-gap",
+        "--lc-grid-justify",
+        "--lc-grid-min-column-width",
+        "--lc-grid-rows"
+      ]
     }
   },
   "lc-hero-section": {
@@ -1211,7 +2166,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-hero-section",
+      "cssProperties": []
     }
   },
   "lc-icon": {
@@ -1223,7 +2180,13 @@
     "doc": {
       "description": "Copyright (c) Alan Carlos Meira Leal\n\nIcon Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-icon",
+      "cssProperties": [
+        "--lc-icon-mask",
+        "--lc-icon-paint",
+        "--lc-icon-size"
+      ]
     }
   },
   "lc-icon-picker": {
@@ -1237,7 +2200,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-icon-picker",
+      "cssProperties": []
     }
   },
   "lc-image": {
@@ -1249,7 +2214,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": null,
+      "cssProperties": []
     }
   },
   "lc-image-crop": {
@@ -1265,7 +2232,24 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-image-crop",
+      "cssProperties": [
+        "--lc-image-crop-background",
+        "--lc-image-crop-button-background",
+        "--lc-image-crop-button-color",
+        "--lc-image-crop-color",
+        "--lc-image-crop-gap",
+        "--lc-image-crop-label-weight",
+        "--lc-image-crop-muted",
+        "--lc-image-crop-outline-color",
+        "--lc-image-crop-outline-width",
+        "--lc-image-crop-radius",
+        "--lc-image-crop-ring",
+        "--lc-image-crop-ring-width",
+        "--lc-image-crop-shade",
+        "--lc-image-crop-small-size"
+      ]
     }
   },
   "lc-input": {
@@ -1279,7 +2263,48 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-input",
+      "cssProperties": [
+        "--lc-input-background",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-border-width",
+        "--lc-input-color",
+        "--lc-input-disabled-background",
+        "--lc-input-disabled-color",
+        "--lc-input-disabled-opacity",
+        "--lc-input-focus-background",
+        "--lc-input-focus-border-color",
+        "--lc-input-focus-shadow",
+        "--lc-input-font-size",
+        "--lc-input-font-weight",
+        "--lc-input-height",
+        "--lc-input-hover-border-color",
+        "--lc-input-icon-color",
+        "--lc-input-icon-offset",
+        "--lc-input-icon-size",
+        "--lc-input-label-color",
+        "--lc-input-label-font-size",
+        "--lc-input-label-font-weight",
+        "--lc-input-label-letter-spacing",
+        "--lc-input-label-margin",
+        "--lc-input-label-text-transform",
+        "--lc-input-line-height",
+        "--lc-input-padding-x",
+        "--lc-input-padding-y",
+        "--lc-input-placeholder-color",
+        "--lc-input-prefix-chars",
+        "--lc-input-prefix-color",
+        "--lc-input-prefix-font-weight",
+        "--lc-input-prefix-gap",
+        "--lc-input-readonly-background",
+        "--lc-input-required-color",
+        "--lc-input-required-width",
+        "--lc-input-shadow",
+        "--lc-input-transition",
+        "--lc-input-width"
+      ]
     }
   },
   "lc-join": {
@@ -1291,7 +2316,20 @@
     "doc": {
       "description": "Join Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-join",
+      "cssProperties": [
+        "--lc-input-border-color",
+        "--lc-input-border-width",
+        "--lc-input-focus-border-color",
+        "--lc-join-backdrop",
+        "--lc-join-background",
+        "--lc-join-border-color",
+        "--lc-join-border-radius",
+        "--lc-join-divider-color",
+        "--lc-join-overflow",
+        "--lc-join-shadow"
+      ]
     }
   },
   "lc-kanban": {
@@ -1308,7 +2346,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-kanban",
+      "cssProperties": []
     }
   },
   "lc-kbd": {
@@ -1325,6 +2365,19 @@
           "name": "default",
           "description": "The key's label"
         }
+      ],
+      "class": "lc-kbd",
+      "cssProperties": [
+        "--lc-kbd-background",
+        "--lc-kbd-border-color",
+        "--lc-kbd-border-radius",
+        "--lc-kbd-border-width",
+        "--lc-kbd-color",
+        "--lc-kbd-font-family",
+        "--lc-kbd-font-size",
+        "--lc-kbd-font-weight",
+        "--lc-kbd-padding-x",
+        "--lc-kbd-shadow"
       ]
     }
   },
@@ -1337,7 +2390,17 @@
     "doc": {
       "description": "Label Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-label",
+      "cssProperties": [
+        "--lc-label-color",
+        "--lc-label-font-size",
+        "--lc-label-font-weight",
+        "--lc-label-letter-spacing",
+        "--lc-label-line-height",
+        "--lc-label-margin",
+        "--lc-label-text-transform"
+      ]
     }
   },
   "lc-language-switcher": {
@@ -1348,8 +2411,38 @@
     "loads": [],
     "doc": {
       "description": "Language Switcher Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-language-switcher-label",
+          "description": ""
+        },
+        {
+          "name": "lc-language-switcher-select",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-language-switcher",
+      "cssProperties": [
+        "--lc-language-switcher-background",
+        "--lc-language-switcher-border-color",
+        "--lc-language-switcher-border-radius",
+        "--lc-language-switcher-border-width",
+        "--lc-language-switcher-color",
+        "--lc-language-switcher-focus-border-color",
+        "--lc-language-switcher-focus-shadow",
+        "--lc-language-switcher-font-size",
+        "--lc-language-switcher-font-weight",
+        "--lc-language-switcher-gap",
+        "--lc-language-switcher-hover-border-color",
+        "--lc-language-switcher-label-color",
+        "--lc-language-switcher-label-font-size",
+        "--lc-language-switcher-label-font-weight",
+        "--lc-language-switcher-label-letter-spacing",
+        "--lc-language-switcher-letter-spacing",
+        "--lc-language-switcher-padding",
+        "--lc-language-switcher-shadow"
+      ]
     }
   },
   "lc-line-chart": {
@@ -1361,7 +2454,13 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-line-chart",
+      "cssProperties": [
+        "--lc-line-chart-area-opacity-top",
+        "--lc-line-chart-color",
+        "--lc-line-chart-reference-color"
+      ]
     }
   },
   "lc-link": {
@@ -1375,8 +2474,44 @@
     "loads": [],
     "doc": {
       "description": "",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-link-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-link-anchor",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-link",
+      "cssProperties": [
+        "--lc-link-active-color",
+        "--lc-link-active-transform",
+        "--lc-link-color",
+        "--lc-link-current-background",
+        "--lc-link-current-color",
+        "--lc-link-current-font-weight",
+        "--lc-link-direction",
+        "--lc-link-disabled-opacity",
+        "--lc-link-font-size",
+        "--lc-link-font-weight",
+        "--lc-link-gap",
+        "--lc-link-hover-color",
+        "--lc-link-hover-opacity",
+        "--lc-link-hover-text-decoration",
+        "--lc-link-icon-color",
+        "--lc-link-icon-size",
+        "--lc-link-justify-content",
+        "--lc-link-line-height",
+        "--lc-link-padding-x",
+        "--lc-link-padding-y",
+        "--lc-link-text-decoration",
+        "--lc-link-transition",
+        "--lc-link-visited-color",
+        "--lc-link-width"
+      ]
     }
   },
   "lc-link-preview": {
@@ -1390,7 +2525,26 @@
     "doc": {
       "description": "Link Preview Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-link-preview",
+      "cssProperties": [
+        "--lc-link-preview-clamp",
+        "--lc-link-preview-description-color",
+        "--lc-link-preview-description-size",
+        "--lc-link-preview-domain-color",
+        "--lc-link-preview-domain-font-weight",
+        "--lc-link-preview-domain-gap",
+        "--lc-link-preview-domain-size",
+        "--lc-link-preview-favicon-size",
+        "--lc-link-preview-gap",
+        "--lc-link-preview-padding",
+        "--lc-link-preview-thumb-background",
+        "--lc-link-preview-thumb-height",
+        "--lc-link-preview-thumb-width",
+        "--lc-link-preview-title-color",
+        "--lc-link-preview-title-font-weight",
+        "--lc-link-preview-title-size"
+      ]
     }
   },
   "lc-list": {
@@ -1402,7 +2556,13 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-list",
+      "cssProperties": [
+        "--lc-list-background",
+        "--lc-list-color",
+        "--lc-list-spacing"
+      ]
     }
   },
   "lc-list-item": {
@@ -1414,7 +2574,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": null,
+      "cssProperties": []
     }
   },
   "lc-list-row": {
@@ -1428,8 +2590,73 @@
     "loads": [],
     "doc": {
       "description": "List Row Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-list-row-badge",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-text",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-label",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-hint",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-meta",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-dot",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-chevron",
+          "description": ""
+        },
+        {
+          "name": "lc-list-row-row",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-list-row",
+      "cssProperties": [
+        "--lc-list-row-background",
+        "--lc-list-row-badge-background",
+        "--lc-list-row-badge-border-radius",
+        "--lc-list-row-badge-color",
+        "--lc-list-row-badge-size",
+        "--lc-list-row-border-color",
+        "--lc-list-row-border-radius",
+        "--lc-list-row-border-width",
+        "--lc-list-row-chevron-color",
+        "--lc-list-row-color",
+        "--lc-list-row-disabled-opacity",
+        "--lc-list-row-gap",
+        "--lc-list-row-hint-color",
+        "--lc-list-row-hint-font-weight",
+        "--lc-list-row-hint-size",
+        "--lc-list-row-hover-background",
+        "--lc-list-row-label-font-weight",
+        "--lc-list-row-label-size",
+        "--lc-list-row-lg-padding",
+        "--lc-list-row-meta-color",
+        "--lc-list-row-meta-font-weight",
+        "--lc-list-row-meta-size",
+        "--lc-list-row-padding",
+        "--lc-list-row-selected-background",
+        "--lc-list-row-selected-border-color",
+        "--lc-list-row-sm-padding",
+        "--lc-list-row-transition",
+        "--lc-list-row-unread-color",
+        "--lc-list-row-unread-font-weight"
+      ]
     }
   },
   "lc-live-tile": {
@@ -1459,6 +2686,12 @@
           "name": "back",
           "description": "The back"
         }
+      ],
+      "class": "lc-live-tile",
+      "cssProperties": [
+        "--lc-live-tile-duration",
+        "--lc-live-tile-easing",
+        "--lc-live-tile-perspective"
       ]
     }
   },
@@ -1473,7 +2706,30 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-markdown",
+      "cssProperties": [
+        "--lc-markdown-anchor-color",
+        "--lc-markdown-block-space",
+        "--lc-markdown-blockquote-border-color",
+        "--lc-markdown-blockquote-border-width",
+        "--lc-markdown-blockquote-color",
+        "--lc-markdown-code-background",
+        "--lc-markdown-color",
+        "--lc-markdown-h1-size",
+        "--lc-markdown-h2-size",
+        "--lc-markdown-h3-size",
+        "--lc-markdown-heading-border",
+        "--lc-markdown-heading-font",
+        "--lc-markdown-heading-font-weight",
+        "--lc-markdown-heading-leading",
+        "--lc-markdown-heading-space",
+        "--lc-markdown-leading",
+        "--lc-markdown-link-color",
+        "--lc-markdown-link-font-weight",
+        "--lc-markdown-pre-background",
+        "--lc-markdown-size"
+      ]
     }
   },
   "lc-media-card": {
@@ -1488,31 +2744,31 @@
       "description": "Media Card Component",
       "parts": [
         {
-          "name": "media",
+          "name": "lc-media-card-media",
           "description": "The image box"
         },
         {
-          "name": "image",
+          "name": "lc-media-card-image",
           "description": "The image"
         },
         {
-          "name": "scrim",
+          "name": "lc-media-card-scrim",
           "description": "The gradient over the image"
         },
         {
-          "name": "top",
+          "name": "lc-media-card-top",
           "description": "The top-left wrapper"
         },
         {
-          "name": "close",
+          "name": "lc-media-card-close",
           "description": "The close button, when `closable`"
         },
         {
-          "name": "bottom",
+          "name": "lc-media-card-bottom",
           "description": "The wrapper over the scrim"
         },
         {
-          "name": "body",
+          "name": "lc-media-card-body",
           "description": "The wrapper under the image"
         }
       ],
@@ -1529,6 +2785,22 @@
           "name": "default",
           "description": "Under the image (meta text); the space collapses when empty"
         }
+      ],
+      "class": "lc-media-card",
+      "cssProperties": [
+        "--lc-media-card-background",
+        "--lc-media-card-border-radius",
+        "--lc-media-card-bottom-color",
+        "--lc-media-card-close-background",
+        "--lc-media-card-close-border-radius",
+        "--lc-media-card-close-color",
+        "--lc-media-card-close-hover-background",
+        "--lc-media-card-close-padding",
+        "--lc-media-card-color",
+        "--lc-media-card-gap",
+        "--lc-media-card-inset",
+        "--lc-media-card-scrim",
+        "--lc-media-card-shadow"
       ]
     }
   },
@@ -1541,7 +2813,32 @@
     "doc": {
       "description": "Menu Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-menu",
+      "cssProperties": [
+        "--lc-menu-active-background",
+        "--lc-menu-active-color",
+        "--lc-menu-item-font-size",
+        "--lc-menu-item-padding",
+        "--lc-menu-shadow",
+        "--lc-sidebar-border-color",
+        "--lc-sidebar-item-active-background",
+        "--lc-sidebar-item-active-color",
+        "--lc-sidebar-item-active-font-weight",
+        "--lc-sidebar-item-border-radius",
+        "--lc-sidebar-item-color",
+        "--lc-sidebar-item-font-weight",
+        "--lc-sidebar-item-gap",
+        "--lc-sidebar-item-hover-background",
+        "--lc-sidebar-item-hover-color",
+        "--lc-sidebar-item-padding",
+        "--lc-sidebar-nav-gap",
+        "--lc-sidebar-nav-padding",
+        "--lc-sidebar-nested-item-font-size",
+        "--lc-sidebar-nested-item-padding",
+        "--lc-sidebar-section-margin",
+        "--lc-sidebar-section-padding"
+      ]
     }
   },
   "lc-modal": {
@@ -1552,8 +2849,76 @@
     "loads": [],
     "doc": {
       "description": "Modal Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-modal-dialog",
+          "description": ""
+        },
+        {
+          "name": "lc-modal-header",
+          "description": ""
+        },
+        {
+          "name": "lc-modal-close-button",
+          "description": ""
+        },
+        {
+          "name": "lc-modal-body",
+          "description": ""
+        },
+        {
+          "name": "lc-modal-footer",
+          "description": ""
+        },
+        {
+          "name": "lc-modal-caption",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-modal",
+      "cssProperties": [
+        "--lc-modal-background",
+        "--lc-modal-body-color",
+        "--lc-modal-body-padding",
+        "--lc-modal-border-color",
+        "--lc-modal-border-radius",
+        "--lc-modal-border-width",
+        "--lc-modal-caption-color",
+        "--lc-modal-caption-font-weight",
+        "--lc-modal-caption-padding",
+        "--lc-modal-caption-size",
+        "--lc-modal-close-color",
+        "--lc-modal-close-hover-background-color",
+        "--lc-modal-close-hover-color",
+        "--lc-modal-color",
+        "--lc-modal-footer-background",
+        "--lc-modal-footer-border-width",
+        "--lc-modal-footer-padding",
+        "--lc-modal-header-background",
+        "--lc-modal-header-border-width",
+        "--lc-modal-header-color",
+        "--lc-modal-header-font-size",
+        "--lc-modal-header-font-weight",
+        "--lc-modal-header-padding",
+        "--lc-modal-max-width",
+        "--lc-modal-media-background",
+        "--lc-modal-media-border-radius",
+        "--lc-modal-media-button-background",
+        "--lc-modal-media-button-hover-background",
+        "--lc-modal-media-button-size",
+        "--lc-modal-media-caption-color",
+        "--lc-modal-media-color",
+        "--lc-modal-media-header-padding",
+        "--lc-modal-overlay",
+        "--lc-modal-shadow",
+        "--lc-modal-sheet-body-padding",
+        "--lc-modal-sheet-button-background",
+        "--lc-modal-sheet-button-size",
+        "--lc-modal-sheet-header-padding",
+        "--lc-modal-sheet-radius",
+        "--lc-modal-width"
+      ]
     }
   },
   "lc-month-picker": {
@@ -1567,7 +2932,38 @@
     "doc": {
       "description": "Month picker",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-month-picker",
+      "cssProperties": [
+        "--lc-month-picker-color",
+        "--lc-month-picker-day-border-radius",
+        "--lc-month-picker-day-height",
+        "--lc-month-picker-disabled-opacity",
+        "--lc-month-picker-dot-color",
+        "--lc-month-picker-dot-size",
+        "--lc-month-picker-font-size",
+        "--lc-month-picker-font-weight",
+        "--lc-month-picker-head-gap",
+        "--lc-month-picker-hover-background",
+        "--lc-month-picker-nav-background",
+        "--lc-month-picker-nav-color",
+        "--lc-month-picker-nav-size",
+        "--lc-month-picker-outside-color",
+        "--lc-month-picker-outside-opacity",
+        "--lc-month-picker-range-background",
+        "--lc-month-picker-range-color",
+        "--lc-month-picker-row-gap",
+        "--lc-month-picker-selected-background",
+        "--lc-month-picker-selected-color",
+        "--lc-month-picker-selected-font-weight",
+        "--lc-month-picker-title-color",
+        "--lc-month-picker-title-font-size",
+        "--lc-month-picker-title-font-weight",
+        "--lc-month-picker-today-color",
+        "--lc-month-picker-weekday-color",
+        "--lc-month-picker-weekday-font-size",
+        "--lc-month-picker-weekday-font-weight"
+      ]
     }
   },
   "lc-nav-item": {
@@ -1583,27 +2979,82 @@
       "description": "",
       "parts": [
         {
-          "name": "container",
+          "name": "lc-nav-item-container",
           "description": "The main container element (button or anchor)"
         },
         {
-          "name": "icon",
+          "name": "lc-nav-item-icon",
           "description": "The icon wrapper"
         },
         {
-          "name": "label",
+          "name": "lc-nav-item-label",
           "description": "The label wrapper"
         },
         {
-          "name": "badge",
+          "name": "lc-nav-item-badge",
           "description": "The badge wrapper"
         },
         {
-          "name": "dot",
+          "name": "lc-nav-item-dot",
           "description": "The dot on the icon's corner"
+        },
+        {
+          "name": "lc-nav-item-count",
+          "description": ""
+        },
+        {
+          "name": "lc-nav-item-text",
+          "description": ""
         }
       ],
-      "slots": []
+      "slots": [],
+      "class": "lc-nav-item",
+      "cssProperties": [
+        "--lc-nav-item-active-background",
+        "--lc-nav-item-active-bar-color",
+        "--lc-nav-item-active-bar-width",
+        "--lc-nav-item-active-color",
+        "--lc-nav-item-active-font-weight",
+        "--lc-nav-item-background",
+        "--lc-nav-item-badge-background",
+        "--lc-nav-item-badge-border-radius",
+        "--lc-nav-item-badge-color",
+        "--lc-nav-item-badge-font-size",
+        "--lc-nav-item-badge-padding",
+        "--lc-nav-item-border-radius",
+        "--lc-nav-item-color",
+        "--lc-nav-item-count-background",
+        "--lc-nav-item-count-color",
+        "--lc-nav-item-count-font-size",
+        "--lc-nav-item-count-font-weight",
+        "--lc-nav-item-count-offset-x",
+        "--lc-nav-item-count-offset-y",
+        "--lc-nav-item-count-ring-color",
+        "--lc-nav-item-count-ring-width",
+        "--lc-nav-item-count-room",
+        "--lc-nav-item-count-size",
+        "--lc-nav-item-disabled-opacity",
+        "--lc-nav-item-dot-color",
+        "--lc-nav-item-dot-offset-x",
+        "--lc-nav-item-dot-offset-y",
+        "--lc-nav-item-dot-ring-color",
+        "--lc-nav-item-dot-ring-width",
+        "--lc-nav-item-dot-size",
+        "--lc-nav-item-font-size",
+        "--lc-nav-item-gap",
+        "--lc-nav-item-hover-background",
+        "--lc-nav-item-hover-color",
+        "--lc-nav-item-indicator-color",
+        "--lc-nav-item-indicator-length",
+        "--lc-nav-item-indicator-width",
+        "--lc-nav-item-line-height",
+        "--lc-nav-item-padding-x",
+        "--lc-nav-item-padding-y",
+        "--lc-nav-item-stacked-font-size",
+        "--lc-nav-item-stacked-gap",
+        "--lc-nav-item-stacked-padding-x",
+        "--lc-nav-item-stacked-padding-y"
+      ]
     }
   },
   "lc-nav-tree": {
@@ -1618,7 +3069,18 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-nav-tree",
+      "cssProperties": [
+        "--lc-nav-tree-active-background",
+        "--lc-nav-tree-active-color",
+        "--lc-nav-tree-border-radius",
+        "--lc-nav-tree-color",
+        "--lc-nav-tree-font-size",
+        "--lc-nav-tree-group-color",
+        "--lc-nav-tree-hover-background",
+        "--lc-nav-tree-indent"
+      ]
     }
   },
   "lc-navbar": {
@@ -1631,7 +3093,40 @@
     "loads": [],
     "doc": {
       "description": "Navbar Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-navbar-container",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-inner",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-brand",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-toggle",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-menu",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-start",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-center",
+          "description": ""
+        },
+        {
+          "name": "lc-navbar-end",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "brand",
@@ -1649,6 +3144,27 @@
           "name": "end",
           "description": "Navigation items (right side on desktop)"
         }
+      ],
+      "class": "lc-navbar",
+      "cssProperties": [
+        "--lc-navbar-background",
+        "--lc-navbar-border-color",
+        "--lc-navbar-brand-color",
+        "--lc-navbar-brand-font-size",
+        "--lc-navbar-brand-font-weight",
+        "--lc-navbar-brand-gap",
+        "--lc-navbar-collapsed-padding",
+        "--lc-navbar-collapsed-width",
+        "--lc-navbar-height",
+        "--lc-navbar-items-gap",
+        "--lc-navbar-max-width",
+        "--lc-navbar-menu-gap",
+        "--lc-navbar-padding",
+        "--lc-navbar-shadow",
+        "--lc-navbar-start-margin",
+        "--lc-navbar-toggle-color",
+        "--lc-navbar-toggle-hover-background",
+        "--lc-navbar-width"
       ]
     }
   },
@@ -1663,7 +3179,49 @@
     "doc": {
       "description": "Number Input Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-number-input",
+      "cssProperties": [
+        "--lc-input-background-color",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-color",
+        "--lc-input-disabled-background-color",
+        "--lc-input-disabled-color",
+        "--lc-input-focus-border-color",
+        "--lc-input-focus-shadow",
+        "--lc-input-font-size",
+        "--lc-input-hover-border-color",
+        "--lc-input-line-height",
+        "--lc-input-padding-x",
+        "--lc-input-padding-y",
+        "--lc-input-readonly-background-color",
+        "--lc-number-input-button-background",
+        "--lc-number-input-button-color",
+        "--lc-number-input-button-hover-background",
+        "--lc-number-input-button-hover-color",
+        "--lc-number-input-controls-gap",
+        "--lc-number-input-label-color",
+        "--lc-number-input-label-font-weight",
+        "--lc-number-input-label-size",
+        "--lc-number-input-label-tracking",
+        "--lc-number-input-label-transform",
+        "--lc-number-input-padding-right",
+        "--lc-number-input-stepper-button-background",
+        "--lc-number-input-stepper-button-border-color",
+        "--lc-number-input-stepper-button-border-radius",
+        "--lc-number-input-stepper-button-border-width",
+        "--lc-number-input-stepper-button-color",
+        "--lc-number-input-stepper-button-hover-background",
+        "--lc-number-input-stepper-button-size",
+        "--lc-number-input-stepper-disabled-opacity",
+        "--lc-number-input-stepper-gap",
+        "--lc-number-input-unit-color",
+        "--lc-number-input-value-color",
+        "--lc-number-input-value-font-weight",
+        "--lc-number-input-value-size",
+        "--lc-number-input-value-width"
+      ]
     }
   },
   "lc-page": {
@@ -1675,7 +3233,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-page",
+      "cssProperties": []
     }
   },
   "lc-page-header": {
@@ -1690,36 +3250,44 @@
       "description": "Page Header Component",
       "parts": [
         {
-          "name": "row",
+          "name": "lc-page-header-row",
           "description": "The row"
         },
         {
-          "name": "heading",
+          "name": "lc-page-header-heading",
           "description": "Crumbs, title and subtitle"
         },
         {
-          "name": "crumbs",
+          "name": "lc-page-header-crumbs",
           "description": "The breadcrumbs"
         },
         {
-          "name": "title",
+          "name": "lc-page-header-title",
           "description": "The title"
         },
         {
-          "name": "subtitle",
+          "name": "lc-page-header-subtitle",
           "description": "The subtitle"
         },
         {
-          "name": "controls",
+          "name": "lc-page-header-controls",
           "description": "The controls wrapper"
         },
         {
-          "name": "divider",
+          "name": "lc-page-header-divider",
           "description": "The rule between controls and tools, drawn only when tools are slotted"
         },
         {
-          "name": "tools",
+          "name": "lc-page-header-tools",
           "description": "The tools wrapper"
+        },
+        {
+          "name": "lc-page-header-crumb-separator",
+          "description": ""
+        },
+        {
+          "name": "lc-page-header-spacer",
+          "description": ""
         }
       ],
       "slots": [
@@ -1739,6 +3307,16 @@
           "name": "tools",
           "description": "After the divider (icon buttons, the primary action)"
         }
+      ],
+      "class": "lc-page-header",
+      "cssProperties": [
+        "--lc-page-header-background",
+        "--lc-page-header-border-color",
+        "--lc-page-header-crumb-color",
+        "--lc-page-header-height",
+        "--lc-page-header-padding",
+        "--lc-page-header-title-color",
+        "--lc-page-header-title-font-size"
       ]
     }
   },
@@ -1754,7 +3332,29 @@
     "doc": {
       "description": "Pagination Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pagination",
+      "cssProperties": [
+        "--lc-pagination-active-background",
+        "--lc-pagination-active-border-color",
+        "--lc-pagination-active-color",
+        "--lc-pagination-active-font-weight",
+        "--lc-pagination-active-shadow",
+        "--lc-pagination-background",
+        "--lc-pagination-border-color",
+        "--lc-pagination-border-radius",
+        "--lc-pagination-border-width",
+        "--lc-pagination-button-padding",
+        "--lc-pagination-button-size",
+        "--lc-pagination-color",
+        "--lc-pagination-font-size",
+        "--lc-pagination-font-weight",
+        "--lc-pagination-gap",
+        "--lc-pagination-hover-background",
+        "--lc-pagination-hover-border-color",
+        "--lc-pagination-hover-shadow",
+        "--lc-pagination-shadow"
+      ]
     }
   },
   "lc-palette": {
@@ -1767,27 +3367,40 @@
       "description": "Palette Component",
       "parts": [
         {
-          "name": "stripes",
+          "name": "lc-palette-stripes",
           "description": "The rounded row"
         },
         {
-          "name": "stripe",
+          "name": "lc-palette-stripe",
           "description": "One colour"
         },
         {
-          "name": "line",
+          "name": "lc-palette-line",
           "description": "The label and meta line"
         },
         {
-          "name": "label",
+          "name": "lc-palette-label",
           "description": "The text on the left"
         },
         {
-          "name": "meta",
+          "name": "lc-palette-meta",
           "description": "The text on the right"
         }
       ],
-      "slots": []
+      "slots": [],
+      "class": "lc-palette",
+      "cssProperties": [
+        "--lc-palette-background",
+        "--lc-palette-border-radius",
+        "--lc-palette-color",
+        "--lc-palette-font-size",
+        "--lc-palette-gap",
+        "--lc-palette-height",
+        "--lc-palette-hover-color",
+        "--lc-palette-ring-color",
+        "--lc-palette-selected-color",
+        "--lc-palette-sm-height"
+      ]
     }
   },
   "lc-panel": {
@@ -1798,7 +3411,24 @@
     "loads": [],
     "doc": {
       "description": "Panel Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-panel-container",
+          "description": ""
+        },
+        {
+          "name": "lc-panel-header",
+          "description": ""
+        },
+        {
+          "name": "lc-panel-body",
+          "description": ""
+        },
+        {
+          "name": "lc-panel-footer",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "header",
@@ -1812,6 +3442,21 @@
           "name": "footer",
           "description": "Panel footer content"
         }
+      ],
+      "class": "lc-panel",
+      "cssProperties": [
+        "--lc-panel-background",
+        "--lc-panel-body-padding",
+        "--lc-panel-border-color",
+        "--lc-panel-border-radius",
+        "--lc-panel-elevated-shadow",
+        "--lc-panel-footer-background",
+        "--lc-panel-footer-border-color",
+        "--lc-panel-footer-padding",
+        "--lc-panel-header-background",
+        "--lc-panel-header-border-color",
+        "--lc-panel-header-color",
+        "--lc-panel-header-padding"
       ]
     }
   },
@@ -1824,7 +3469,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pattern",
+      "cssProperties": []
     }
   },
   "lc-pie-chart": {
@@ -1836,7 +3483,15 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pie-chart",
+      "cssProperties": [
+        "--lc-pie-chart-center-label-color",
+        "--lc-pie-chart-center-label-font-size",
+        "--lc-pie-chart-center-label-font-weight",
+        "--lc-pie-chart-center-sub-color",
+        "--lc-pie-chart-center-sub-font-size"
+      ]
     }
   },
   "lc-popover": {
@@ -1853,6 +3508,20 @@
           "name": "default",
           "description": "Default slot for popover content"
         }
+      ],
+      "class": "lc-popover",
+      "cssProperties": [
+        "--lc-popover-backdrop",
+        "--lc-popover-background",
+        "--lc-popover-border-color",
+        "--lc-popover-border-radius",
+        "--lc-popover-border-width",
+        "--lc-popover-color",
+        "--lc-popover-max-width",
+        "--lc-popover-min-width",
+        "--lc-popover-padding",
+        "--lc-popover-shadow",
+        "--lc-popover-z"
       ]
     }
   },
@@ -1867,7 +3536,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pricing-card",
+      "cssProperties": []
     }
   },
   "lc-pricing-table": {
@@ -1881,7 +3552,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pricing-table",
+      "cssProperties": []
     }
   },
   "lc-progress-bar": {
@@ -1892,8 +3565,37 @@
     "loads": [],
     "doc": {
       "description": "Progress Bar Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-progress-bar-container",
+          "description": ""
+        },
+        {
+          "name": "lc-progress-bar-bar",
+          "description": ""
+        },
+        {
+          "name": "lc-progress-bar-fill",
+          "description": ""
+        },
+        {
+          "name": "lc-progress-bar-label",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-progress-bar",
+      "cssProperties": [
+        "--lc-progress-bar-background",
+        "--lc-progress-bar-border-color",
+        "--lc-progress-bar-border-radius",
+        "--lc-progress-bar-border-width",
+        "--lc-progress-bar-fill-background",
+        "--lc-progress-bar-height",
+        "--lc-progress-bar-lg-height",
+        "--lc-progress-bar-shadow",
+        "--lc-progress-bar-sm-height"
+      ]
     }
   },
   "lc-prose": {
@@ -1905,7 +3607,13 @@
     "doc": {
       "description": "Prose Component\nReading container: caps the line measure, centers it, and sets the\nlong-form typography scale (defaults to the lg reading size) that\ncascades into any contained lc-markdown.",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-prose",
+      "cssProperties": [
+        "--lc-prose-leading",
+        "--lc-prose-measure",
+        "--lc-prose-size"
+      ]
     }
   },
   "lc-pull-indicator": {
@@ -1920,7 +3628,25 @@
     "doc": {
       "description": "The hint a pull to refresh draws above the list. It holds no gesture; a\nhost with `withPullToRefresh` hands it `pull` and `refreshing`, and moves\nitself with a transform. Nothing here changes height per frame: the default\nlook reveals a spinner knob with a transform, and `variant=\"line\"` grows a\nthin line from the centre with `scaleX`, in the text colour, turning the\naccent once a release would refresh. While refreshing the line becomes five\ntravelling dots. `prefers-reduced-motion` keeps the line at full width and\ngives it a quiet pulse instead.\n\n<lc-pull-indicator variant=\"line\" .pull=${this.pullY} ?refreshing=${this.refreshing}></lc-pull-indicator>\n\nThe look reads `--lc-pull-color`, `--lc-pull-ready-color`,\n`--lc-pull-thickness` and `--lc-pull-dot-size`.",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-pull-indicator",
+      "cssProperties": [
+        "--lc-pull-color",
+        "--lc-pull-dot-duration",
+        "--lc-pull-dot-index",
+        "--lc-pull-dot-size",
+        "--lc-pull-indicator-background",
+        "--lc-pull-indicator-color",
+        "--lc-pull-indicator-height",
+        "--lc-pull-indicator-progress",
+        "--lc-pull-indicator-pull",
+        "--lc-pull-indicator-ready-color",
+        "--lc-pull-indicator-shadow",
+        "--lc-pull-indicator-size",
+        "--lc-pull-indicator-transition-duration",
+        "--lc-pull-ready-color",
+        "--lc-pull-thickness"
+      ]
     }
   },
   "lc-radio": {
@@ -1932,7 +3658,21 @@
     "doc": {
       "description": "Radio Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-radio",
+      "cssProperties": [
+        "--lc-radio-background-color",
+        "--lc-radio-border-color",
+        "--lc-radio-checked-background-color",
+        "--lc-radio-checked-border-color",
+        "--lc-radio-disabled-background-color",
+        "--lc-radio-focus-outline-color",
+        "--lc-radio-gap",
+        "--lc-radio-hover-border-color",
+        "--lc-radio-label-color",
+        "--lc-radio-label-font-size",
+        "--lc-radio-size"
+      ]
     }
   },
   "lc-radio-group": {
@@ -1943,8 +3683,17 @@
     "loads": [],
     "doc": {
       "description": "Radio Group Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-radio-group-container",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-radio-group",
+      "cssProperties": [
+        "--lc-radio-group-gap"
+      ]
     }
   },
   "lc-rating": {
@@ -1958,7 +3707,12 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-rating",
+      "cssProperties": [
+        "--lc-rating-color",
+        "--lc-rating-empty-color"
+      ]
     }
   },
   "lc-ruler": {
@@ -1969,8 +3723,55 @@
     "loads": [],
     "doc": {
       "description": "Ruler",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-ruler-label",
+          "description": ""
+        },
+        {
+          "name": "lc-ruler-tick",
+          "description": ""
+        },
+        {
+          "name": "lc-ruler-text",
+          "description": ""
+        },
+        {
+          "name": "lc-ruler-track",
+          "description": ""
+        },
+        {
+          "name": "lc-ruler-mark",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-ruler",
+      "cssProperties": [
+        "--lc-ruler-active-color",
+        "--lc-ruler-active-font-size",
+        "--lc-ruler-active-font-weight",
+        "--lc-ruler-fade",
+        "--lc-ruler-focus-color",
+        "--lc-ruler-font-size",
+        "--lc-ruler-font-weight",
+        "--lc-ruler-height",
+        "--lc-ruler-major-color",
+        "--lc-ruler-major-height",
+        "--lc-ruler-major-top",
+        "--lc-ruler-mark-color",
+        "--lc-ruler-mark-height",
+        "--lc-ruler-mark-width",
+        "--lc-ruler-offset",
+        "--lc-ruler-step",
+        "--lc-ruler-text-color",
+        "--lc-ruler-text-top",
+        "--lc-ruler-tick-color",
+        "--lc-ruler-tick-height",
+        "--lc-ruler-tick-top",
+        "--lc-ruler-tick-width",
+        "--lc-ruler-transition"
+      ]
     }
   },
   "lc-scrim": {
@@ -1982,7 +3783,14 @@
     "doc": {
       "description": "Scrim Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-scrim",
+      "cssProperties": [
+        "--lc-scrim-background",
+        "--lc-scrim-blur",
+        "--lc-scrim-transition-duration",
+        "--lc-scrim-z-index"
+      ]
     }
   },
   "lc-scroller": {
@@ -1997,12 +3805,20 @@
       "description": "Horizontal scroller",
       "parts": [
         {
-          "name": "track",
+          "name": "lc-scroller-track",
           "description": "The scrolling container."
         },
         {
-          "name": "nav",
+          "name": "lc-scroller-nav",
           "description": "Either chevron button."
+        },
+        {
+          "name": "lc-scroller-prev",
+          "description": ""
+        },
+        {
+          "name": "lc-scroller-next",
+          "description": ""
         }
       ],
       "slots": [
@@ -2010,6 +3826,19 @@
           "name": "default",
           "description": "The row items (each should be `shrink-0`)."
         }
+      ],
+      "class": "lc-scroller",
+      "cssProperties": [
+        "--lc-scroller-align",
+        "--lc-scroller-gap",
+        "--lc-scroller-height",
+        "--lc-scroller-nav-background",
+        "--lc-scroller-nav-color",
+        "--lc-scroller-nav-inset",
+        "--lc-scroller-nav-shadow",
+        "--lc-scroller-nav-size",
+        "--lc-scroller-pad",
+        "--lc-scroller-pad-block"
       ]
     }
   },
@@ -2024,8 +3853,82 @@
     "loads": [],
     "doc": {
       "description": "Search Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-search-trigger",
+          "description": ""
+        },
+        {
+          "name": "lc-search-field",
+          "description": ""
+        },
+        {
+          "name": "lc-search-clear",
+          "description": ""
+        },
+        {
+          "name": "lc-search-leading",
+          "description": ""
+        },
+        {
+          "name": "lc-search-trailing",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-search",
+      "cssProperties": [
+        "--lc-input-background",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-color",
+        "--lc-input-font-size",
+        "--lc-input-height",
+        "--lc-input-padding-x",
+        "--lc-input-placeholder",
+        "--lc-search-active-result-background",
+        "--lc-search-aside-padding-x",
+        "--lc-search-background",
+        "--lc-search-border-color",
+        "--lc-search-border-radius",
+        "--lc-search-border-width",
+        "--lc-search-collapsed-width",
+        "--lc-search-color",
+        "--lc-search-dropdown-background",
+        "--lc-search-dropdown-border-color",
+        "--lc-search-dropdown-border-radius",
+        "--lc-search-dropdown-max-height",
+        "--lc-search-dropdown-min-width",
+        "--lc-search-dropdown-offset",
+        "--lc-search-dropdown-padding",
+        "--lc-search-dropdown-shadow",
+        "--lc-search-dropdown-z",
+        "--lc-search-empty-color",
+        "--lc-search-empty-padding",
+        "--lc-search-empty-size",
+        "--lc-search-focus-border-color",
+        "--lc-search-font-size",
+        "--lc-search-group-color",
+        "--lc-search-group-font-weight",
+        "--lc-search-group-padding",
+        "--lc-search-group-size",
+        "--lc-search-height",
+        "--lc-search-hint-color",
+        "--lc-search-hint-size",
+        "--lc-search-icon-color",
+        "--lc-search-icon-offset",
+        "--lc-search-inline-max-height",
+        "--lc-search-line-height",
+        "--lc-search-padding-x",
+        "--lc-search-placeholder",
+        "--lc-search-result-border-radius",
+        "--lc-search-result-gap",
+        "--lc-search-result-padding",
+        "--lc-search-title-color",
+        "--lc-search-title-font-weight",
+        "--lc-search-title-size",
+        "--lc-search-transition"
+      ]
     }
   },
   "lc-section": {
@@ -2036,8 +3939,22 @@
     "loads": [],
     "doc": {
       "description": "Section Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-section-container",
+          "description": ""
+        },
+        {
+          "name": "lc-section-inner",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-section",
+      "cssProperties": [
+        "--lc-section-max-width",
+        "--lc-section-padding"
+      ]
     }
   },
   "lc-segmented": {
@@ -2051,7 +3968,35 @@
     "doc": {
       "description": "Segmented Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-segmented",
+      "cssProperties": [
+        "--lc-segmented-border-radius",
+        "--lc-segmented-color",
+        "--lc-segmented-count-color",
+        "--lc-segmented-count-opacity",
+        "--lc-segmented-count-weight",
+        "--lc-segmented-font-size",
+        "--lc-segmented-font-weight",
+        "--lc-segmented-gap",
+        "--lc-segmented-hover-background",
+        "--lc-segmented-hover-color",
+        "--lc-segmented-letter-spacing",
+        "--lc-segmented-line-height",
+        "--lc-segmented-option-flex",
+        "--lc-segmented-option-min-height",
+        "--lc-segmented-option-padding",
+        "--lc-segmented-selected-background",
+        "--lc-segmented-selected-color",
+        "--lc-segmented-selected-font-weight",
+        "--lc-segmented-text-transform",
+        "--lc-segmented-track-backdrop",
+        "--lc-segmented-track-background",
+        "--lc-segmented-track-border-color",
+        "--lc-segmented-track-border-width",
+        "--lc-segmented-track-padding",
+        "--lc-segmented-track-shadow"
+      ]
     }
   },
   "lc-select": {
@@ -2067,7 +4012,80 @@
     "doc": {
       "description": "Copyright (c) Alan Carlos Meira Leal\n\nSelect Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-select",
+      "cssProperties": [
+        "--lc-input-background",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-border-width",
+        "--lc-input-color",
+        "--lc-input-disabled-background",
+        "--lc-input-error-border-color",
+        "--lc-input-focus-border-color",
+        "--lc-input-focus-shadow",
+        "--lc-input-font-size",
+        "--lc-input-font-weight",
+        "--lc-input-height",
+        "--lc-input-hover-border-color",
+        "--lc-input-icon",
+        "--lc-input-label-color",
+        "--lc-input-label-font-size",
+        "--lc-input-label-font-weight",
+        "--lc-input-label-letter-spacing",
+        "--lc-input-label-margin",
+        "--lc-input-label-text-transform",
+        "--lc-input-padding-x",
+        "--lc-input-padding-y",
+        "--lc-input-placeholder",
+        "--lc-input-shadow",
+        "--lc-select-arrow-color",
+        "--lc-select-arrow-size",
+        "--lc-select-background",
+        "--lc-select-border-color",
+        "--lc-select-border-radius",
+        "--lc-select-border-width",
+        "--lc-select-check-color",
+        "--lc-select-color",
+        "--lc-select-count-color",
+        "--lc-select-count-font-size",
+        "--lc-select-count-font-weight",
+        "--lc-select-disabled-background",
+        "--lc-select-disabled-color",
+        "--lc-select-disabled-opacity",
+        "--lc-select-dropdown-background",
+        "--lc-select-dropdown-border-color",
+        "--lc-select-dropdown-border-radius",
+        "--lc-select-dropdown-max-height",
+        "--lc-select-dropdown-offset",
+        "--lc-select-dropdown-padding",
+        "--lc-select-dropdown-scroll-margin",
+        "--lc-select-focus-border-color",
+        "--lc-select-focus-shadow",
+        "--lc-select-font-size",
+        "--lc-select-font-weight",
+        "--lc-select-height",
+        "--lc-select-hover-border-color",
+        "--lc-select-hover-option-background",
+        "--lc-select-line-height",
+        "--lc-select-option-background",
+        "--lc-select-option-border-radius",
+        "--lc-select-option-checked-background",
+        "--lc-select-option-checked-color",
+        "--lc-select-option-color",
+        "--lc-select-option-gap",
+        "--lc-select-padding-x",
+        "--lc-select-padding-y",
+        "--lc-select-placeholder",
+        "--lc-select-required-color",
+        "--lc-select-shadow",
+        "--lc-select-tags-gap",
+        "--lc-select-tags-input-height",
+        "--lc-select-tags-input-padding-x",
+        "--lc-select-tags-padding",
+        "--lc-select-transition",
+        "--lc-select-width"
+      ]
     }
   },
   "lc-setting-row": {
@@ -2080,7 +4098,32 @@
     "loads": [],
     "doc": {
       "description": "Setting Row Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-setting-row-row",
+          "description": ""
+        },
+        {
+          "name": "lc-setting-row-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-setting-row-text",
+          "description": ""
+        },
+        {
+          "name": "lc-setting-row-label",
+          "description": ""
+        },
+        {
+          "name": "lc-setting-row-description",
+          "description": ""
+        },
+        {
+          "name": "lc-setting-row-control",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "default",
@@ -2094,6 +4137,27 @@
           "name": "description",
           "description": "Rich content in place of `description`"
         }
+      ],
+      "class": "lc-setting-row",
+      "cssProperties": [
+        "--lc-setting-row-background",
+        "--lc-setting-row-border-color",
+        "--lc-setting-row-border-width",
+        "--lc-setting-row-control-gap",
+        "--lc-setting-row-control-min-width",
+        "--lc-setting-row-description-color",
+        "--lc-setting-row-description-font-size",
+        "--lc-setting-row-description-line-height",
+        "--lc-setting-row-gap",
+        "--lc-setting-row-icon-color",
+        "--lc-setting-row-icon-size",
+        "--lc-setting-row-label-color",
+        "--lc-setting-row-label-font-size",
+        "--lc-setting-row-label-font-weight",
+        "--lc-setting-row-label-line-height",
+        "--lc-setting-row-min-height",
+        "--lc-setting-row-padding",
+        "--lc-setting-row-text-gap"
       ]
     }
   },
@@ -2108,7 +4172,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-showcase-section",
+      "cssProperties": []
     }
   },
   "lc-sidebar": {
@@ -2121,7 +4187,24 @@
     "loads": [],
     "doc": {
       "description": "Sidebar Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-sidebar-header",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-toggle",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-content",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-footer",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "header",
@@ -2135,6 +4218,49 @@
           "name": "footer",
           "description": "Content for the sidebar footer (user info, settings)"
         }
+      ],
+      "class": "lc-sidebar",
+      "cssProperties": [
+        "--lc-sidebar-background",
+        "--lc-sidebar-border-color",
+        "--lc-sidebar-border-radius",
+        "--lc-sidebar-border-width",
+        "--lc-sidebar-collapsed-width",
+        "--lc-sidebar-content-padding",
+        "--lc-sidebar-footer-background",
+        "--lc-sidebar-footer-border-width",
+        "--lc-sidebar-footer-padding",
+        "--lc-sidebar-header-background",
+        "--lc-sidebar-header-border-width",
+        "--lc-sidebar-header-font-weight",
+        "--lc-sidebar-header-min-height",
+        "--lc-sidebar-header-padding",
+        "--lc-sidebar-item-active-background",
+        "--lc-sidebar-item-active-color",
+        "--lc-sidebar-item-active-font-weight",
+        "--lc-sidebar-item-border-radius",
+        "--lc-sidebar-item-color",
+        "--lc-sidebar-item-font-weight",
+        "--lc-sidebar-item-gap",
+        "--lc-sidebar-item-hover-background",
+        "--lc-sidebar-item-hover-color",
+        "--lc-sidebar-item-padding",
+        "--lc-sidebar-nav-gap",
+        "--lc-sidebar-nav-padding",
+        "--lc-sidebar-nested-indent",
+        "--lc-sidebar-nested-item-font-size",
+        "--lc-sidebar-nested-item-padding",
+        "--lc-sidebar-section-margin",
+        "--lc-sidebar-section-padding",
+        "--lc-sidebar-section-title-font-weight",
+        "--lc-sidebar-section-title-padding",
+        "--lc-sidebar-shadow",
+        "--lc-sidebar-toggle-background",
+        "--lc-sidebar-toggle-border-radius",
+        "--lc-sidebar-toggle-color",
+        "--lc-sidebar-toggle-hover-background",
+        "--lc-sidebar-toggle-hover-color",
+        "--lc-sidebar-width"
       ]
     }
   },
@@ -2149,8 +4275,49 @@
     "loads": [],
     "doc": {
       "description": "",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-sidebar-section-label",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-header",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-heading",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-toggle",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-chevron",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-actions",
+          "description": ""
+        },
+        {
+          "name": "lc-sidebar-section-body",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-sidebar-section",
+      "cssProperties": [
+        "--lc-sidebar-section-body-max-height",
+        "--lc-sidebar-section-body-padding",
+        "--lc-sidebar-section-border-color",
+        "--lc-sidebar-section-header-color",
+        "--lc-sidebar-section-header-font-size",
+        "--lc-sidebar-section-header-font-weight",
+        "--lc-sidebar-section-header-letter-spacing",
+        "--lc-sidebar-section-header-padding",
+        "--lc-sidebar-section-header-transform"
+      ]
     }
   },
   "lc-site-header": {
@@ -2162,7 +4329,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-site-header",
+      "cssProperties": []
     }
   },
   "lc-skeleton": {
@@ -2174,7 +4343,15 @@
     "doc": {
       "description": "Skeleton Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-skeleton",
+      "cssProperties": [
+        "--lc-skeleton-background",
+        "--lc-skeleton-border-radius",
+        "--lc-skeleton-gap",
+        "--lc-skeleton-rounded-border-radius",
+        "--lc-skeleton-shimmer-color"
+      ]
     }
   },
   "lc-slider": {
@@ -2186,7 +4363,22 @@
     "doc": {
       "description": "Slider Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-slider",
+      "cssProperties": [
+        "--lc-slider-border-radius",
+        "--lc-slider-fill",
+        "--lc-slider-fill-color",
+        "--lc-slider-height",
+        "--lc-slider-step-background",
+        "--lc-slider-thumb-background",
+        "--lc-slider-thumb-border-radius",
+        "--lc-slider-thumb-border-width",
+        "--lc-slider-thumb-shadow",
+        "--lc-slider-thumb-size",
+        "--lc-slider-track-background",
+        "--lc-slider-track-h"
+      ]
     }
   },
   "lc-sparkline": {
@@ -2198,7 +4390,14 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-sparkline",
+      "cssProperties": [
+        "--lc-sparkline-area-opacity-top",
+        "--lc-sparkline-color",
+        "--lc-sparkline-variant-color",
+        "--lc-sparkline-width"
+      ]
     }
   },
   "lc-spinner": {
@@ -2210,7 +4409,12 @@
     "doc": {
       "description": "Spinner Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-spinner",
+      "cssProperties": [
+        "--lc-spinner-color",
+        "--lc-spinner-size"
+      ]
     }
   },
   "lc-split-pane": {
@@ -2223,15 +4427,15 @@
       "description": "Copyright (c) Alan Carlos Meira Leal\n\nSplit Pane Component",
       "parts": [
         {
-          "name": "primary",
+          "name": "lc-split-pane-primary",
           "description": "Primary panel container"
         },
         {
-          "name": "divider",
+          "name": "lc-split-pane-divider",
           "description": "Divider between panels"
         },
         {
-          "name": "secondary",
+          "name": "lc-split-pane-secondary",
           "description": "Secondary panel container"
         }
       ],
@@ -2244,6 +4448,14 @@
           "name": "secondary",
           "description": "Secondary (right/bottom) panel content"
         }
+      ],
+      "class": "lc-split-pane",
+      "cssProperties": [
+        "--lc-split-pane-divider-active-background",
+        "--lc-split-pane-divider-background",
+        "--lc-split-pane-divider-hover-background",
+        "--lc-split-pane-divider-size",
+        "--lc-split-pane-panel-background"
       ]
     }
   },
@@ -2259,31 +4471,31 @@
       "description": "Stat Component",
       "parts": [
         {
-          "name": "figure",
+          "name": "lc-stat-figure",
           "description": "Container for the figure slot"
         },
         {
-          "name": "body",
+          "name": "lc-stat-body",
           "description": "Container for title, value, and description"
         },
         {
-          "name": "title",
+          "name": "lc-stat-title",
           "description": "The stat title/label"
         },
         {
-          "name": "value",
+          "name": "lc-stat-value",
           "description": "The main stat value (hero element)"
         },
         {
-          "name": "desc",
+          "name": "lc-stat-desc",
           "description": "Description text below the value"
         },
         {
-          "name": "headline",
+          "name": "lc-stat-headline",
           "description": "The row holding the value and the delta pill, when `delta` is set"
         },
         {
-          "name": "delta",
+          "name": "lc-stat-delta",
           "description": "The delta pill; also `delta-up`, `delta-down` or `delta-flat` by `trend`"
         }
       ],
@@ -2296,6 +4508,43 @@
           "name": "figure",
           "description": "Icon, avatar, or image to display alongside the stat"
         }
+      ],
+      "class": "lc-stat",
+      "cssProperties": [
+        "--lc-stat-background",
+        "--lc-stat-border-color",
+        "--lc-stat-border-radius",
+        "--lc-stat-border-width",
+        "--lc-stat-delta-background",
+        "--lc-stat-delta-border-radius",
+        "--lc-stat-delta-color",
+        "--lc-stat-delta-down-background",
+        "--lc-stat-delta-down-color",
+        "--lc-stat-delta-font-size",
+        "--lc-stat-delta-font-weight",
+        "--lc-stat-delta-padding",
+        "--lc-stat-delta-up-background",
+        "--lc-stat-delta-up-color",
+        "--lc-stat-desc-color",
+        "--lc-stat-desc-font-size",
+        "--lc-stat-desc-font-weight",
+        "--lc-stat-desc-letter-spacing",
+        "--lc-stat-desc-opacity",
+        "--lc-stat-desc-transform",
+        "--lc-stat-figure-size",
+        "--lc-stat-gap",
+        "--lc-stat-headline-gap",
+        "--lc-stat-padding",
+        "--lc-stat-shadow",
+        "--lc-stat-title-color",
+        "--lc-stat-title-font-size",
+        "--lc-stat-title-font-weight",
+        "--lc-stat-title-letter-spacing",
+        "--lc-stat-title-opacity",
+        "--lc-stat-title-transform",
+        "--lc-stat-value-color",
+        "--lc-stat-value-font-size",
+        "--lc-stat-value-font-weight"
       ]
     }
   },
@@ -2310,7 +4559,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-stats-section",
+      "cssProperties": []
     }
   },
   "lc-stepper": {
@@ -2324,8 +4575,76 @@
     "loads": [],
     "doc": {
       "description": "Stepper Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-stepper-steps",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-step",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-dot",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-text",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-label",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-description",
+          "description": ""
+        },
+        {
+          "name": "lc-stepper-error",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-stepper",
+      "cssProperties": [
+        "--lc-stepper-active-border-color",
+        "--lc-stepper-active-color",
+        "--lc-stepper-active-label-color",
+        "--lc-stepper-connector-background",
+        "--lc-stepper-connector-height",
+        "--lc-stepper-connector-inset",
+        "--lc-stepper-description-color",
+        "--lc-stepper-description-font-size",
+        "--lc-stepper-done-background",
+        "--lc-stepper-done-border-color",
+        "--lc-stepper-done-color",
+        "--lc-stepper-done-label-color",
+        "--lc-stepper-dot-background",
+        "--lc-stepper-dot-border-color",
+        "--lc-stepper-dot-border-radius",
+        "--lc-stepper-dot-border-width",
+        "--lc-stepper-dot-color",
+        "--lc-stepper-dot-font-size",
+        "--lc-stepper-dot-size",
+        "--lc-stepper-error-color",
+        "--lc-stepper-error-font-size",
+        "--lc-stepper-error-margin",
+        "--lc-stepper-failed-background",
+        "--lc-stepper-failed-border-color",
+        "--lc-stepper-failed-color",
+        "--lc-stepper-failed-label-color",
+        "--lc-stepper-gap",
+        "--lc-stepper-label-color",
+        "--lc-stepper-label-font-size",
+        "--lc-stepper-pending-border-color",
+        "--lc-stepper-reached-connector-background",
+        "--lc-stepper-vertical-current-border-color",
+        "--lc-stepper-vertical-done-background",
+        "--lc-stepper-vertical-done-color",
+        "--lc-stepper-vertical-dot-size",
+        "--lc-stepper-vertical-gap"
+      ]
     }
   },
   "lc-steps-section": {
@@ -2339,7 +4658,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-steps-section",
+      "cssProperties": []
     }
   },
   "lc-stories": {
@@ -2353,7 +4674,9 @@
     "doc": {
       "description": "Fullscreen story viewer",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-stories",
+      "cssProperties": []
     }
   },
   "lc-story-circle": {
@@ -2367,8 +4690,55 @@
     "loads": [],
     "doc": {
       "description": "Story circle",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-story-circle-badge",
+          "description": ""
+        },
+        {
+          "name": "lc-story-circle-media",
+          "description": ""
+        },
+        {
+          "name": "lc-story-circle-label",
+          "description": ""
+        },
+        {
+          "name": "lc-story-circle-sub",
+          "description": ""
+        },
+        {
+          "name": "lc-story-circle-hit",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-story-circle",
+      "cssProperties": [
+        "--lc-story-circle-background",
+        "--lc-story-circle-badge-background",
+        "--lc-story-circle-badge-color",
+        "--lc-story-circle-badge-font-size",
+        "--lc-story-circle-badge-font-weight",
+        "--lc-story-circle-badge-size",
+        "--lc-story-circle-border-radius",
+        "--lc-story-circle-gap",
+        "--lc-story-circle-label-color",
+        "--lc-story-circle-label-font-size",
+        "--lc-story-circle-label-font-weight",
+        "--lc-story-circle-masked-background",
+        "--lc-story-circle-masked-color",
+        "--lc-story-circle-masked-ring-color",
+        "--lc-story-circle-masked-ring-width",
+        "--lc-story-circle-media-border",
+        "--lc-story-circle-ring-gap",
+        "--lc-story-circle-ring-width",
+        "--lc-story-circle-size",
+        "--lc-story-circle-sub-color",
+        "--lc-story-circle-sub-font-size",
+        "--lc-story-circle-sub-font-weight",
+        "--lc-story-circle-width"
+      ]
     }
   },
   "lc-swipe-deck": {
@@ -2381,8 +4751,75 @@
     "loads": [],
     "doc": {
       "description": "Swipe deck",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-swipe-deck-empty",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-card",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-tint",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-stage",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-footer",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-actions",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-action",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-skip",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-counter",
+          "description": ""
+        },
+        {
+          "name": "lc-swipe-deck-save",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-swipe-deck",
+      "cssProperties": [
+        "--lc-swipe-deck-action-background",
+        "--lc-swipe-deck-action-border-color",
+        "--lc-swipe-deck-action-gap",
+        "--lc-swipe-deck-action-shadow",
+        "--lc-swipe-deck-action-size",
+        "--lc-swipe-deck-border-radius",
+        "--lc-swipe-deck-card-background",
+        "--lc-swipe-deck-card-border-color",
+        "--lc-swipe-deck-card-border-width",
+        "--lc-swipe-deck-card-shadow",
+        "--lc-swipe-deck-counter-color",
+        "--lc-swipe-deck-depth",
+        "--lc-swipe-deck-gap",
+        "--lc-swipe-deck-height",
+        "--lc-swipe-deck-p",
+        "--lc-swipe-deck-peek-offset",
+        "--lc-swipe-deck-peek-scale",
+        "--lc-swipe-deck-save-color",
+        "--lc-swipe-deck-skip-color",
+        "--lc-swipe-deck-spring-duration",
+        "--lc-swipe-deck-throw-duration",
+        "--lc-swipe-deck-tint-save",
+        "--lc-swipe-deck-tint-skip"
+      ]
     }
   },
   "lc-switch": {
@@ -2394,7 +4831,21 @@
     "doc": {
       "description": "Switch Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-switch",
+      "cssProperties": [
+        "--lc-switch-border-radius",
+        "--lc-switch-checked-track-background",
+        "--lc-switch-height",
+        "--lc-switch-padding",
+        "--lc-switch-thumb-background",
+        "--lc-switch-thumb-border-radius",
+        "--lc-switch-thumb-checked-background",
+        "--lc-switch-thumb-shadow",
+        "--lc-switch-thumb-size",
+        "--lc-switch-track-background",
+        "--lc-switch-width"
+      ]
     }
   },
   "lc-table": {
@@ -2408,7 +4859,34 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-table",
+      "cssProperties": [
+        "--lc-table-border-color",
+        "--lc-table-border-radius",
+        "--lc-table-border-width",
+        "--lc-table-cell-color",
+        "--lc-table-cell-font-size",
+        "--lc-table-cell-padding",
+        "--lc-table-cell-padding-x",
+        "--lc-table-cell-padding-y",
+        "--lc-table-empty-color",
+        "--lc-table-empty-padding",
+        "--lc-table-header-background",
+        "--lc-table-header-color",
+        "--lc-table-header-font-size",
+        "--lc-table-header-font-weight",
+        "--lc-table-header-text-transform",
+        "--lc-table-link-color",
+        "--lc-table-link-hover-color",
+        "--lc-table-link-max-width",
+        "--lc-table-row-background",
+        "--lc-table-row-hover-background",
+        "--lc-table-row-selected-background",
+        "--lc-table-row-selected-edge",
+        "--lc-table-shadow",
+        "--lc-table-zebra-background"
+      ]
     }
   },
   "lc-tabs": {
@@ -2421,8 +4899,73 @@
     "loads": [],
     "doc": {
       "description": "Tabs Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-tabs-item",
+          "description": ""
+        },
+        {
+          "name": "lc-tabs-tab",
+          "description": ""
+        },
+        {
+          "name": "lc-tabs-badge",
+          "description": ""
+        },
+        {
+          "name": "lc-tabs-close",
+          "description": ""
+        },
+        {
+          "name": "lc-tabs-tab-list",
+          "description": ""
+        },
+        {
+          "name": "lc-tabs-panel",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-tabs",
+      "cssProperties": [
+        "--lc-tabs-active-background",
+        "--lc-tabs-active-border-color",
+        "--lc-tabs-active-color",
+        "--lc-tabs-background",
+        "--lc-tabs-badge-background",
+        "--lc-tabs-badge-border-radius",
+        "--lc-tabs-badge-color",
+        "--lc-tabs-badge-font-size",
+        "--lc-tabs-badge-font-weight",
+        "--lc-tabs-badge-padding",
+        "--lc-tabs-border-color",
+        "--lc-tabs-border-radius",
+        "--lc-tabs-border-width",
+        "--lc-tabs-close-border-radius",
+        "--lc-tabs-close-hover-background",
+        "--lc-tabs-close-inset",
+        "--lc-tabs-close-padding",
+        "--lc-tabs-close-space",
+        "--lc-tabs-color",
+        "--lc-tabs-drag-over-color",
+        "--lc-tabs-drag-over-width",
+        "--lc-tabs-dragging-opacity",
+        "--lc-tabs-font-size",
+        "--lc-tabs-font-weight",
+        "--lc-tabs-gap",
+        "--lc-tabs-hover-background",
+        "--lc-tabs-hover-color",
+        "--lc-tabs-item-border-radius",
+        "--lc-tabs-letter-spacing",
+        "--lc-tabs-list-background",
+        "--lc-tabs-list-border-color",
+        "--lc-tabs-list-border-radius",
+        "--lc-tabs-padding",
+        "--lc-tabs-panel-padding",
+        "--lc-tabs-shadow",
+        "--lc-tabs-sticky-top",
+        "--lc-tabs-text-transform"
+      ]
     }
   },
   "lc-tag": {
@@ -2435,7 +4978,24 @@
     "loads": [],
     "doc": {
       "description": "Tag Component",
-      "parts": [],
+      "parts": [
+        {
+          "name": "lc-tag-container",
+          "description": ""
+        },
+        {
+          "name": "lc-tag-label",
+          "description": ""
+        },
+        {
+          "name": "lc-tag-count",
+          "description": ""
+        },
+        {
+          "name": "lc-tag-close",
+          "description": ""
+        }
+      ],
       "slots": [
         {
           "name": "icon",
@@ -2445,6 +5005,44 @@
           "name": "default",
           "description": "Tag label content"
         }
+      ],
+      "class": "lc-tag",
+      "cssProperties": [
+        "--lc-button-primary-color",
+        "--lc-tag-backdrop",
+        "--lc-tag-background",
+        "--lc-tag-border-color",
+        "--lc-tag-border-radius",
+        "--lc-tag-border-width",
+        "--lc-tag-color",
+        "--lc-tag-count-font-weight",
+        "--lc-tag-count-opacity",
+        "--lc-tag-count-size",
+        "--lc-tag-error-background",
+        "--lc-tag-error-color",
+        "--lc-tag-font-size",
+        "--lc-tag-font-weight",
+        "--lc-tag-gap",
+        "--lc-tag-hover-filter",
+        "--lc-tag-hover-shadow",
+        "--lc-tag-hover-transform",
+        "--lc-tag-info-background",
+        "--lc-tag-info-color",
+        "--lc-tag-padding-x",
+        "--lc-tag-padding-y",
+        "--lc-tag-primary-background",
+        "--lc-tag-primary-color",
+        "--lc-tag-rounded-border-radius",
+        "--lc-tag-secondary-background",
+        "--lc-tag-secondary-color",
+        "--lc-tag-selected-background",
+        "--lc-tag-selected-border-color",
+        "--lc-tag-selected-color",
+        "--lc-tag-shadow",
+        "--lc-tag-success-background",
+        "--lc-tag-success-color",
+        "--lc-tag-warning-background",
+        "--lc-tag-warning-color"
       ]
     }
   },
@@ -2459,7 +5057,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-testimonial-section",
+      "cssProperties": []
     }
   },
   "lc-text": {
@@ -2471,7 +5071,23 @@
     "doc": {
       "description": "Text Component\n\nThe one text primitive: inline text, headings (`level`) and section labels\n(`eyebrow`). Light DOM with no render: the children are already the content,\nso there is nothing to wrap. Styling lands on the host, the way `lc-badge`\ndoes it, which also means a class on the call site still wins.",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-text",
+      "cssProperties": [
+        "--lc-text-align",
+        "--lc-text-color",
+        "--lc-text-display",
+        "--lc-text-eyebrow-color",
+        "--lc-text-eyebrow-font-weight",
+        "--lc-text-eyebrow-size",
+        "--lc-text-eyebrow-tracking",
+        "--lc-text-font-family",
+        "--lc-text-font-weight",
+        "--lc-text-line-height",
+        "--lc-text-size",
+        "--lc-text-tracking",
+        "--lc-text-transform"
+      ]
     }
   },
   "lc-textarea": {
@@ -2485,7 +5101,49 @@
     "doc": {
       "description": "Textarea Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-textarea",
+      "cssProperties": [
+        "--lc-input-background",
+        "--lc-input-border-color",
+        "--lc-input-border-radius",
+        "--lc-input-border-width",
+        "--lc-input-color",
+        "--lc-input-disabled-background",
+        "--lc-input-disabled-color",
+        "--lc-input-disabled-opacity",
+        "--lc-input-focus-background",
+        "--lc-input-focus-border-color",
+        "--lc-input-focus-shadow",
+        "--lc-input-font-size",
+        "--lc-input-font-weight",
+        "--lc-input-hover-border-color",
+        "--lc-input-label-color",
+        "--lc-input-label-font-size",
+        "--lc-input-label-font-weight",
+        "--lc-input-label-letter-spacing",
+        "--lc-input-label-margin",
+        "--lc-input-label-text-transform",
+        "--lc-input-padding-x",
+        "--lc-input-padding-y",
+        "--lc-input-placeholder-color",
+        "--lc-input-readonly-background",
+        "--lc-input-required-color",
+        "--lc-input-shadow",
+        "--lc-input-transition",
+        "--lc-textarea-background",
+        "--lc-textarea-border-color",
+        "--lc-textarea-border-radius",
+        "--lc-textarea-border-width",
+        "--lc-textarea-color",
+        "--lc-textarea-focus-background",
+        "--lc-textarea-focus-shadow",
+        "--lc-textarea-line-height",
+        "--lc-textarea-min-height",
+        "--lc-textarea-resize",
+        "--lc-textarea-shadow",
+        "--lc-textarea-width"
+      ]
     }
   },
   "lc-tile": {
@@ -2498,8 +5156,75 @@
     "loads": [],
     "doc": {
       "description": "Tile Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-tile-shimmer",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-image",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-media",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-badge",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-actions",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-close",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-footer",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-label",
+          "description": ""
+        },
+        {
+          "name": "lc-tile-meta",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-tile",
+      "cssProperties": [
+        "--lc-tile-aspect",
+        "--lc-tile-badge-background",
+        "--lc-tile-badge-color",
+        "--lc-tile-border-color",
+        "--lc-tile-border-radius",
+        "--lc-tile-border-width",
+        "--lc-tile-close-background",
+        "--lc-tile-close-border-radius",
+        "--lc-tile-close-color",
+        "--lc-tile-close-hover-background",
+        "--lc-tile-close-padding",
+        "--lc-tile-color",
+        "--lc-tile-gap",
+        "--lc-tile-hover-border-color",
+        "--lc-tile-icon-color",
+        "--lc-tile-label-font-weight",
+        "--lc-tile-label-size",
+        "--lc-tile-media-background",
+        "--lc-tile-meta-color",
+        "--lc-tile-meta-size",
+        "--lc-tile-selected-color",
+        "--lc-tile-shimmer",
+        "--lc-tile-width"
+      ]
     }
   },
   "lc-tile-grid": {
@@ -2525,7 +5250,9 @@
           "name": "dock",
           "description": "What spans the last rows: a search field, a row of actions"
         }
-      ]
+      ],
+      "class": "lc-tile-grid",
+      "cssProperties": []
     }
   },
   "lc-time": {
@@ -2537,7 +5264,9 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": null,
+      "cssProperties": []
     }
   },
   "lc-timeline": {
@@ -2551,8 +5280,83 @@
     "loads": [],
     "doc": {
       "description": "",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-timeline-entry",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-marker",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-main",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-time",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-title",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-body",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-extra",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-day",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-day-title",
+          "description": ""
+        },
+        {
+          "name": "lc-timeline-list",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-timeline",
+      "cssProperties": [
+        "--lc-timeline-body-color",
+        "--lc-timeline-body-font-size",
+        "--lc-timeline-color",
+        "--lc-timeline-danger-background",
+        "--lc-timeline-day-gap",
+        "--lc-timeline-day-title-color",
+        "--lc-timeline-day-title-font-size",
+        "--lc-timeline-day-title-font-weight",
+        "--lc-timeline-day-title-margin-bottom",
+        "--lc-timeline-entry-gap",
+        "--lc-timeline-extra-gap",
+        "--lc-timeline-gap",
+        "--lc-timeline-info-background",
+        "--lc-timeline-line-color",
+        "--lc-timeline-line-width",
+        "--lc-timeline-main-gap",
+        "--lc-timeline-marker-background",
+        "--lc-timeline-marker-border-color",
+        "--lc-timeline-marker-border-radius",
+        "--lc-timeline-marker-border-width",
+        "--lc-timeline-marker-offset",
+        "--lc-timeline-marker-size",
+        "--lc-timeline-primary-background",
+        "--lc-timeline-secondary-background",
+        "--lc-timeline-success-background",
+        "--lc-timeline-time-color",
+        "--lc-timeline-time-font-size",
+        "--lc-timeline-title-color",
+        "--lc-timeline-title-font-size",
+        "--lc-timeline-title-font-weight",
+        "--lc-timeline-warning-background"
+      ]
     }
   },
   "lc-title-bar": {
@@ -2565,39 +5369,39 @@
       "description": "Title Bar Component",
       "parts": [
         {
-          "name": "titlebar",
+          "name": "lc-title-bar-titlebar",
           "description": "The title bar container"
         },
         {
-          "name": "left",
+          "name": "lc-title-bar-left",
           "description": "The left section"
         },
         {
-          "name": "center",
+          "name": "lc-title-bar-center",
           "description": "The center section"
         },
         {
-          "name": "right",
+          "name": "lc-title-bar-right",
           "description": "The right section"
         },
         {
-          "name": "title",
+          "name": "lc-title-bar-title",
           "description": "The title text"
         },
         {
-          "name": "controls",
+          "name": "lc-title-bar-controls",
           "description": "The window controls container"
         },
         {
-          "name": "minimize",
+          "name": "lc-title-bar-minimize",
           "description": "The minimize button"
         },
         {
-          "name": "maximize",
+          "name": "lc-title-bar-maximize",
           "description": "The maximize button"
         },
         {
-          "name": "close",
+          "name": "lc-title-bar-close",
           "description": "The close button"
         }
       ],
@@ -2614,6 +5418,15 @@
           "name": "right",
           "description": "Right side content (before window controls)"
         }
+      ],
+      "class": "lc-title-bar",
+      "cssProperties": [
+        "--lc-title-bar-background",
+        "--lc-title-bar-border",
+        "--lc-title-bar-control-gap",
+        "--lc-title-bar-control-size",
+        "--lc-title-bar-height",
+        "--lc-title-bar-inset"
       ]
     }
   },
@@ -2627,8 +5440,69 @@
     "loads": [],
     "doc": {
       "description": "Toast Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-toast-icon",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-content",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-title",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-message",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-container",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-toast",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-body",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-tap",
+          "description": ""
+        },
+        {
+          "name": "lc-toast-close",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-toast",
+      "cssProperties": [
+        "--lc-toast-background",
+        "--lc-toast-border-color",
+        "--lc-toast-border-radius",
+        "--lc-toast-bottom",
+        "--lc-toast-close-color",
+        "--lc-toast-close-hover-background",
+        "--lc-toast-close-hover-color",
+        "--lc-toast-container-padding",
+        "--lc-toast-content-gap",
+        "--lc-toast-gap",
+        "--lc-toast-icon-color",
+        "--lc-toast-max-width",
+        "--lc-toast-message-color",
+        "--lc-toast-message-font-size",
+        "--lc-toast-min-width",
+        "--lc-toast-padding",
+        "--lc-toast-shadow",
+        "--lc-toast-title-color",
+        "--lc-toast-title-font-size",
+        "--lc-toast-title-font-weight",
+        "--lc-toast-top"
+      ]
     }
   },
   "lc-toc": {
@@ -2640,7 +5514,18 @@
     "doc": {
       "description": "",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-toc",
+      "cssProperties": [
+        "--lc-toc-active-border-color",
+        "--lc-toc-active-color",
+        "--lc-toc-border-color",
+        "--lc-toc-color",
+        "--lc-toc-font-size",
+        "--lc-toc-hover-color",
+        "--lc-toc-indent",
+        "--lc-toc-title-color"
+      ]
     }
   },
   "lc-toolbar": {
@@ -2652,7 +5537,24 @@
     "doc": {
       "description": "Toolbar Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-toolbar",
+      "cssProperties": [
+        "--lc-divider-margin",
+        "--lc-toolbar-background",
+        "--lc-toolbar-border-color",
+        "--lc-toolbar-border-radius",
+        "--lc-toolbar-border-width",
+        "--lc-toolbar-control-font-size",
+        "--lc-toolbar-control-height",
+        "--lc-toolbar-control-padding-x",
+        "--lc-toolbar-floating-background",
+        "--lc-toolbar-gap",
+        "--lc-toolbar-height",
+        "--lc-toolbar-padding",
+        "--lc-toolbar-shadow",
+        "--lc-toolbar-vertical-padding"
+      ]
     }
   },
   "lc-tooltip": {
@@ -2669,6 +5571,19 @@
           "name": "default",
           "description": "Tooltip content text"
         }
+      ],
+      "class": "lc-tooltip",
+      "cssProperties": [
+        "--lc-tooltip-background",
+        "--lc-tooltip-border-radius",
+        "--lc-tooltip-color",
+        "--lc-tooltip-font-size",
+        "--lc-tooltip-font-weight",
+        "--lc-tooltip-line-height",
+        "--lc-tooltip-max-width",
+        "--lc-tooltip-padding-x",
+        "--lc-tooltip-padding-y",
+        "--lc-tooltip-shadow"
       ]
     }
   },
@@ -2681,7 +5596,12 @@
     "doc": {
       "description": "Tree Component",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-tree",
+      "cssProperties": [
+        "--lc-tree-background",
+        "--lc-tree-color"
+      ]
     }
   },
   "lc-tree-item": {
@@ -2694,8 +5614,31 @@
     "loads": [],
     "doc": {
       "description": "Tree Item Component",
-      "parts": [],
-      "slots": []
+      "parts": [
+        {
+          "name": "lc-tree-item-item-content",
+          "description": ""
+        },
+        {
+          "name": "lc-tree-item-children",
+          "description": ""
+        }
+      ],
+      "slots": [],
+      "class": "lc-tree-item",
+      "cssProperties": [
+        "--lc-tree-item-active-background",
+        "--lc-tree-item-active-color",
+        "--lc-tree-item-border-radius",
+        "--lc-tree-item-font-size",
+        "--lc-tree-item-gap",
+        "--lc-tree-item-hover-background",
+        "--lc-tree-item-icon-color",
+        "--lc-tree-item-icon-size",
+        "--lc-tree-item-indent",
+        "--lc-tree-item-marker-color",
+        "--lc-tree-item-padding"
+      ]
     }
   },
   "lc-week-hours": {
@@ -2709,7 +5652,35 @@
     "doc": {
       "description": "Week hours",
       "parts": [],
-      "slots": []
+      "slots": [],
+      "class": "lc-week-hours",
+      "cssProperties": [
+        "--lc-week-hours-background",
+        "--lc-week-hours-border-color",
+        "--lc-week-hours-border-radius",
+        "--lc-week-hours-border-width",
+        "--lc-week-hours-color",
+        "--lc-week-hours-focus-color",
+        "--lc-week-hours-font-size",
+        "--lc-week-hours-label-color",
+        "--lc-week-hours-label-font-size",
+        "--lc-week-hours-label-font-weight",
+        "--lc-week-hours-label-gap",
+        "--lc-week-hours-muted-color",
+        "--lc-week-hours-next-font-size",
+        "--lc-week-hours-padding-x",
+        "--lc-week-hours-padding-y",
+        "--lc-week-hours-row-gap",
+        "--lc-week-hours-row-height",
+        "--lc-week-hours-time-background",
+        "--lc-week-hours-time-border-color",
+        "--lc-week-hours-time-border-radius",
+        "--lc-week-hours-time-max-width",
+        "--lc-week-hours-time-padding-x",
+        "--lc-week-hours-time-padding-y",
+        "--lc-week-hours-times-basis",
+        "--lc-week-hours-times-gap"
+      ]
     }
   },
   "lc-wizard": {
@@ -2722,43 +5693,43 @@
       "description": "Wizard Component",
       "parts": [
         {
-          "name": "overlay",
+          "name": "lc-wizard-overlay",
           "description": "Modal backdrop (when modal=true)"
         },
         {
-          "name": "container",
+          "name": "lc-wizard-container",
           "description": "Main wizard container"
         },
         {
-          "name": "header",
+          "name": "lc-wizard-header",
           "description": "Header with back button and step counter"
         },
         {
-          "name": "btn-back",
+          "name": "lc-wizard-btn-back",
           "description": "Back/cancel button"
         },
         {
-          "name": "step-counter",
+          "name": "lc-wizard-step-counter",
           "description": "Step X/Y indicator"
         },
         {
-          "name": "progress",
+          "name": "lc-wizard-progress",
           "description": "Progress bar container"
         },
         {
-          "name": "progress-fill",
+          "name": "lc-wizard-progress-fill",
           "description": "Progress bar fill element"
         },
         {
-          "name": "content",
+          "name": "lc-wizard-content",
           "description": "Step content area"
         },
         {
-          "name": "footer",
+          "name": "lc-wizard-footer",
           "description": "Footer with navigation button"
         },
         {
-          "name": "btn-next",
+          "name": "lc-wizard-btn-next",
           "description": "Next/finish button"
         }
       ],
@@ -2779,6 +5750,16 @@
           "name": "footer",
           "description": "Custom footer content (replaces default next button)"
         }
+      ],
+      "class": "lc-wizard",
+      "cssProperties": [
+        "--lc-wizard-border-color",
+        "--lc-wizard-border-radius",
+        "--lc-wizard-border-width",
+        "--lc-wizard-overlay-background",
+        "--lc-wizard-progress-fill",
+        "--lc-wizard-progress-height",
+        "--lc-wizard-shadow"
       ]
     }
   }

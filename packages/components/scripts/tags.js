@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 const PKG = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = join(PKG, "tags.json");
 const LOADERS = join(PKG, "loaders.js");
+const STYLING = join(PKG, "STYLING.md");
 const COMPONENT = /export default defineComponent\s*\(/;
 const TAG = /tag:\s*"([^"]+)"/;
 const EXTENDS = /\bextends:\s*"([^"]+)"/;
@@ -94,6 +95,195 @@ const extractSlots = (sourceCode) => {
 };
 
 /**
+ * The index just past the `}` closing the `${` at `start`, skipping braces
+ * inside nested quotes.
+ * @param {string} text
+ * @param {number} start
+ * @returns {number}
+ */
+const interpolationEnd = (text, start) => {
+  let depth = 1;
+  let j = start + 2;
+  let quote = "";
+  while (j < text.length && depth > 0) {
+    const c = text[j];
+    if (quote !== "") {
+      if (c === "\\") j += 1;
+      else if (c === quote) quote = "";
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth += 1;
+    else if (c === "}") depth -= 1;
+    j += 1;
+  }
+  return j;
+};
+
+/**
+ * Read a quoted or template literal from `start` (just after its opening
+ * quote), replacing each `${...}` interpolation with a sentinel so a name
+ * built from one is left out while static names beside it stay.
+ * @param {string} text
+ * @param {number} start
+ * @param {string} quote
+ * @returns {{ value: string, end: number }}
+ */
+const readLiteral = (text, start, quote) => {
+  let i = start;
+  let value = "";
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\\" && i + 1 < text.length) {
+      value += text.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (ch === "$" && text[i + 1] === "{") {
+      value += "\u0000";
+      i = interpolationEnd(text, i);
+      continue;
+    }
+    if (ch === quote) return { value, end: i + 1 };
+    value += ch;
+    i += 1;
+  }
+  return { value, end: i };
+};
+
+/** @param {string} value @returns {string[]} */
+const staticPartNames = (value) =>
+  value
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter((token) => token !== "" && !token.includes("\u0000"));
+
+/**
+ * Read every static `part="..."` name a module's template writes. Names built
+ * from `${...}` interpolation are skipped; static names beside them remain.
+ * @param {string} sourceCode
+ * @returns {string[]}
+ */
+const extractTemplateParts = (sourceCode) => {
+  const source = stripComments(sourceCode);
+  const names = [];
+  const seen = new Set();
+  const attribute = /\bpart\s*=/g;
+  let match;
+  while ((match = attribute.exec(source)) !== null) {
+    const at = match.index;
+    if (source[at - 1] === "[") continue;
+    let i = at + match[0].length;
+    while (i < source.length && /\s/.test(source[i])) i += 1;
+    let staticValue = "";
+    const ch = source[i];
+    if (ch === '"' || ch === "'" || ch === "`")
+      staticValue = readLiteral(source, i + 1, ch).value;
+     else if (ch === "$" && source[i + 1] === "{") {
+      const j = interpolationEnd(source, i);
+      const expression = source.slice(i + 2, j - 1).trim();
+      if (expression.startsWith("`") && expression.endsWith("`"))
+        staticValue = readLiteral(expression, 1, "`").value;
+      else if (
+        (expression.startsWith('"') && expression.endsWith('"')) ||
+        (expression.startsWith("'") && expression.endsWith("'"))
+      )
+        staticValue = readLiteral(expression, 1, expression[0]).value;
+    }
+    for (const name of staticPartNames(staticValue))
+      if (!seen.has(name)) {
+        seen.add(name);
+        names.push(name);
+      }
+  }
+  return names;
+};
+
+/**
+ * Merge the doc comment's parts with the names the template writes. A doc part
+ * written short (`header` for `lc-card-header`) takes the template's name, the
+ * one a selector matches; a name only in the template gets an empty description.
+ * @param {string} sourceCode
+ * @param {string} tag
+ * @returns {{ name: string, description: string }[]}
+ */
+const extractAllParts = (sourceCode, tag) => {
+  const written = extractTemplateParts(sourceCode);
+  const parts = extractParts(sourceCode).map((part) =>
+    !written.includes(part.name) && written.includes(`${tag}-${part.name}`) ? { ...part, name: `${tag}-${part.name}` } : part,
+  );
+  const seen = new Set(parts.map((part) => part.name));
+  for (const name of written)
+    if (!seen.has(name)) {
+      seen.add(name);
+      parts.push({ name, description: "" });
+    }
+  return parts;
+};
+
+/**
+ * The class a stylesheet scopes on, from `:where(.lc-x, lc-x)`, or null.
+ * @param {string | null} css
+ * @returns {string | null}
+ */
+const extractClass = (css) => {
+  if (css === null) return null;
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const match of clean.matchAll(/:where\(([^)]*)\)/g)) {
+    const found = /(?:^|[\s,>+~])\.([a-z0-9-]+)/.exec(match[1]);
+    if (found !== null) return found[1];
+  }
+  return null;
+};
+
+/**
+ * Every `--lc-*` custom property a stylesheet reads with `var(...)`, sorted,
+ * with the text after its first top-level comma trimmed, or null.
+ * @param {string | null} css
+ * @returns {{ name: string, fallback: string | null }[]}
+ */
+const extractCssProperties = (css) => {
+  if (css === null) return [];
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  /** @type {Map<string, string | null>} */
+  const found = new Map();
+  const varOpen = /\bvar\(/g;
+  let match;
+  while ((match = varOpen.exec(clean)) !== null) {
+    let i = match.index + match[0].length;
+    while (i < clean.length && /\s/.test(clean[i])) i += 1;
+    const name = /^--[a-zA-Z0-9_-]+/.exec(clean.slice(i))?.[0];
+    if (name === undefined || !name.startsWith("--lc-")) continue;
+    const open = match.index + match[0].length - 1;
+    let depth = 0;
+    let comma = -1;
+    let close = -1;
+    let quote = "";
+    for (let j = open; j < clean.length; j += 1) {
+      const c = clean[j];
+      if (quote !== "") {
+        if (c === "\\") j += 1;
+        else if (c === quote) quote = "";
+        continue;
+      }
+      if (c === '"' || c === "'") quote = c;
+      else if (c === "(") depth += 1;
+      else if (c === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          close = j;
+          break;
+        }
+      } else if (c === "," && depth === 1 && comma < 0) comma = j;
+    }
+    if (close < 0 || found.has(name)) continue;
+    const raw = comma < 0 ? "" : clean.slice(comma + 1, close).trim();
+    found.set(name, raw === "" ? null : raw);
+  }
+  return [...found.entries()]
+    .map(([name, fallback]) => ({ name, fallback }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+};
+
+/**
  * Whether the module's first comment carries `@tags-on-demand`: what it writes
  * is defined only when a component is about to draw it.
  * @param {string} text
@@ -144,10 +334,10 @@ const modules = (dir) =>
 
 /**
  * The components the sources declare, keyed by tag, in tag order.
- * @returns {Record<string, { module: string, style: string | null, extends: string | null, uses: string[], loads: string[], doc: { description: string, parts: { name: string, description: string }[], slots: { name: string, description: string }[] } }>}
+ * @returns {Record<string, { module: string, style: string | null, extends: string | null, uses: string[], loads: string[], doc: { description: string, parts: { name: string, description: string }[], slots: { name: string, description: string }[], class: string | null, cssProperties: string[] } }>}
  */
 export const buildTags = () => {
-  /** @type {Record<string, { module: string, style: string | null, extends: string | null, uses: string[], loads: string[], doc: { description: string, parts: { name: string, description: string }[], slots: { name: string, description: string }[] } }>} */
+  /** @type {Record<string, { module: string, style: string | null, extends: string | null, uses: string[], loads: string[], doc: { description: string, parts: { name: string, description: string }[], slots: { name: string, description: string }[], class: string | null, cssProperties: string[] } }>} */
   const tags = {};
   for (const file of modules(PKG).sort()) {
     const text = readFileSync(file, "utf8");
@@ -158,20 +348,24 @@ export const buildTags = () => {
     const tag = block.match(TAG)?.[1];
     if (tag === undefined) continue;
     const style = file.replace(/\.js$/, ".css");
+    const hasStyle = STYLE.test(block) && existsSync(style);
+    const css = hasStyle ? readFileSync(style, "utf8") : null;
     const found = writtenTags(file);
     found.uses.delete(tag);
     found.loads.delete(tag);
     for (const used of found.uses) found.loads.delete(used);
     tags[tag] = {
       module: relative(PKG, file).split(sep).join("/"),
-      style: STYLE.test(block) && existsSync(style) ? relative(PKG, style).split(sep).join("/") : null,
+      style: hasStyle ? relative(PKG, style).split(sep).join("/") : null,
       extends: block.match(EXTENDS)?.[1] ?? null,
       uses: [...found.uses].sort(),
       loads: [...found.loads].sort(),
       doc: {
         description: extractDescription(text),
-        parts: extractParts(text),
+        parts: extractAllParts(text, tag),
         slots: extractSlots(text),
+        class: extractClass(css),
+        cssProperties: extractCssProperties(css).map((property) => property.name),
       },
     };
   }
@@ -201,8 +395,46 @@ export const buildLoaders = (tags = buildTags()) => {
   ].join("\n");
 };
 
+/**
+ * The styling guide: a short intro and one compact section per tag, from the
+ * same data as `tags.json` plus each variable's fallback, which `tags.json`
+ * leaves out because the showcase bundles it into its page.
+ * @param {ReturnType<typeof buildTags>} tags
+ */
+export const buildStyling = (tags = buildTags()) => {
+  const cell = (/** @type {string} */ value) =>
+    value.replace(/\s+/g, " ").trim().replace(/\|/g, "\\|");
+  const code = (/** @type {string} */ value) => `\`${cell(value)}\``;
+  const lines = [
+    "# Styling components",
+    "",
+    "Restyle a component in this order: first the theme's tokens, then the theme's `lc` block for one component everywhere, and only then the app's own CSS on the component's class, parts and `--lc-*` variables for one screen or one instance. Component stylesheets sit in the `light-components` cascade layer after the theme's `light` layer, so an app's unlayered rule wins whatever its specificity. Never replace a component to change its look.",
+    "",
+  ];
+  for (const [tag, entry] of Object.entries(tags)) {
+    const { doc } = entry;
+    lines.push(`### ${tag}`, "");
+    lines.push(doc.class === null ? "Class: none" : `Class: ${code(doc.class)}`, "");
+    if (doc.parts.length > 0) {
+      lines.push("Parts:", "", "| Part | Description |", "|---|---|");
+      for (const part of doc.parts)
+        lines.push(`| ${code(part.name)} | ${part.description === "" ? "—" : cell(part.description)} |`);
+      lines.push("");
+    }
+    const properties = entry.style === null ? [] : extractCssProperties(readFileSync(join(PKG, entry.style), "utf8"));
+    if (properties.length > 0) {
+      lines.push("Variables:", "", "| Variable | Fallback |", "|---|---|");
+      for (const property of properties)
+        lines.push(`| ${code(property.name)} | ${property.fallback === null ? "—" : code(property.fallback)} |`);
+      lines.push("");
+    }
+  }
+  return `${lines.join("\n").trimEnd()}\n`;
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tags = buildTags();
   writeFileSync(OUTPUT, `${JSON.stringify(tags, null, 2)}\n`);
   writeFileSync(LOADERS, buildLoaders(tags));
+  writeFileSync(STYLING, buildStyling(tags));
 }
