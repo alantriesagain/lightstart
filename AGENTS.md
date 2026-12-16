@@ -118,7 +118,9 @@ A new module is its own scoped package, `@lightstart/<name>` in `packages/<name>
 A big change reaches `main` through an issue and a pull request on GitHub, so each one is visible and linked to why it was made. A change is big when it adds a package or a module, changes or removes a public API, moves code across packages, needs another repository to follow, or spans more than a few files. A small change (a typo, a doc fix, a fix confined to a file or two with its test) is committed on `main` directly.
 
 1. Open an issue first: what changes and why, and what is left for later.
-2. Branch from the latest `origin/main` (`git fetch origin && git switch -c <area>/<name> origin/main`). Commits keep the `<area>: <summary>` form.
+2. Branch from the latest `origin/main` in a worktree of its own (`git fetch origin && git worktree add -b <area>/<name> ../light-<name> origin/main`), never by switching the main checkout. Commits keep the `<area>: <summary>` form.
 3. Open the pull request with `Closes #<issue>` on its first line, an explanation of the implementation, and the gates that were run with their results: pass and fail counts, and any failure that predates the change, named.
 4. Before merging, rebase on the latest `main` (`git fetch origin && git rebase origin/main`), rerun the gates the rebase can affect, and push with `git push --force-with-lease`.
-5. Merge with "Rebase and merge", the repository's default, and delete the branch. Then reset the local `main` to `origin/main`: a rebase merge rewrites the commits, so a local copy of them no longer matches.
+5. Merge with "Rebase and merge", the repository's default, and delete the branch. Then reset the local `main` to `origin/main`: a rebase merge rewrites the commits, so a local copy of them no longer matches. Remove the worktree (`git worktree remove ../light-<name>`).
+
+The main checkout stays on `main`. Other projects link their light packages from it and build against it: carlOS pins one commit of Light and stops its build when the checkout is on another, and a project linked to a checkout on a branch picks up that branch's unmerged work. Work in progress lives in its worktree until it is merged; a project that needs it waits for the merge, then moves its pin.
