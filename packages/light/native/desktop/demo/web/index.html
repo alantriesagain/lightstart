@@ -4,8 +4,9 @@
     <meta charset="utf-8" />
     <title>light desktop demo</title>
     <!--importmap-->
-    <link rel="stylesheet" href="components/app/title-bar.css" />
     <style>
+      @layer light, light-components;
+      @import url("components/app/title-bar.css") layer(light-components);
       :root { --color-surface: #ececf3; --color-surface-light: #dcdce6; --color-surface-dark: #cbcbd8; --text-color: #1a1a2e; --border-color: #d0d0da; --spacing-xs: 4px; --spacing-sm: 8px; --radius-sm: 4px; }
       html, body { height: 100%; margin: 0; }
       body { font: 16px system-ui, sans-serif; color: #1a1a2e; background: #f7f7fb; display: flex; flex-direction: column; }

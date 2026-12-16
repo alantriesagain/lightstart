@@ -402,11 +402,11 @@ const moduleSource = (order: readonly string[], onDemand: readonly string[], tab
 const modulesFrom = (project: string, dir: string): string => relative(dir, join(project, "node_modules")).split("\\").join("/");
 
 const styleSource = (order: readonly string[], table: TagTable, icons: boolean, modules: string): string => {
-  const lines = [`@import "${modules}/@lightstart/light/theme/theme.css";`];
-  if (icons) lines.push('@import "./icons.css";');
+  const lines = ["@layer light, light-components;", `@import "${modules}/@lightstart/light/theme/theme.css";`];
+  if (icons) lines.push('@import "./icons.css" layer(light-components);');
   for (const tag of order) {
     const entry = table[tag];
-    if (entry !== undefined && entry.style !== null) lines.push(`@import "${modules}/${entry.package}/${entry.style}";`);
+    if (entry !== undefined && entry.style !== null) lines.push(`@import "${modules}/${entry.package}/${entry.style}" layer(light-components);`);
   }
   lines.push("");
   return lines.join("\n");

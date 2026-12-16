@@ -34,7 +34,7 @@ const inlineBase64Style = async (url, className) => {
   const sheet = styledSheet();
   if (!sheet) return;
   imageRules += `.${className} { background-image: url(${base64String}); }`;
-  sheet.replaceSync(imageRules);
+  sheet.replaceSync(`@layer light-components {\n${imageRules}\n}`);
 };
 
 /**

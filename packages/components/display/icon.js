@@ -16,6 +16,9 @@ const sized = new Set();
 let iconSheet = null;
 let iconRules = "";
 
+/** The runtime rules in the components' cascade layer. @param {string} rules @returns {string} */
+const inLayer = (rules) => `@layer light-components {\n${rules}\n}`;
+
 const devSheet = () => {
   const doc = globalThis.document;
   if (iconSheet || !doc || typeof CSSStyleSheet === "undefined") return iconSheet;
@@ -34,7 +37,7 @@ const drawSize = (size) => {
   if (!sheet) return;
   sized.add(size);
   iconRules += `${iconSizeRule(size)}\n`;
-  sheet.replaceSync(iconRules);
+  sheet.replaceSync(inLayer(iconRules));
 };
 
 /** @param {string} name */
@@ -88,7 +91,7 @@ const drawIcon = async (name, solid, bold) => {
   }
   if (!added) return;
   iconRules += added;
-  sheet.replaceSync(iconRules);
+  sheet.replaceSync(inLayer(iconRules));
 };
 
 export default defineComponent({

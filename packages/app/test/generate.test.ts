@@ -175,7 +175,7 @@ const main = async (): Promise<void> => {
     ok("it defines the used tag before the tag", module.indexOf('defineTag("lc-icon", lcIcon);') < module.indexOf('defineTag("lc-card", lcCard);'));
     eq("the order is topological with ties by tag", module, 'import { defineTag } from "@lightstart/app/web/tags.ts";\nimport lcContainer from "@lightstart/components/layout/container.js";\nimport lcIcon from "@lightstart/components/display/icon.js";\nimport lcCard from "@lightstart/components/layout/card.js";\nimport lcLabel from "@lightstart/components/form/label.js";\nimport lcForm from "@lightstart/components/form/form.js";\nimport lcText from "@lightstart/components/display/text.js";\nimport { configureOnDemand } from "@lightstart/components/utils/on-demand.js";\n\ndefineTag("lc-container", lcContainer);\ndefineTag("lc-icon", lcIcon);\ndefineTag("lc-card", lcCard);\ndefineTag("lc-label", lcLabel);\ndefineTag("lc-form", lcForm);\ndefineTag("lc-text", lcText);\n\nconfigureOnDemand((tag) => {\n  if (tag === "lc-accordion") return import("@lightstart/components/navigation/accordion.js").then((module) => defineTag("lc-accordion", module.default));\n  if (tag === "lc-button") return import("@lightstart/components/display/button.js").then((module) => defineTag("lc-button", module.default));\n  if (tag === "lc-checkbox") return import("@lightstart/components/form/checkbox.js").then((module) => defineTag("lc-checkbox", module.default));\n  if (tag === "lc-color-picker") return import("@lightstart/components/form/color-picker.js").then((module) => defineTag("lc-color-picker", module.default));\n  if (tag === "lc-file-upload") return import("@lightstart/components/form/file-upload.js").then((module) => defineTag("lc-file-upload", module.default));\n  if (tag === "lc-input") return import("@lightstart/components/form/input.js").then((module) => defineTag("lc-input", module.default));\n  if (tag === "lc-select") return import("@lightstart/components/form/select.js").then((module) => defineTag("lc-select", module.default));\n  if (tag === "lc-textarea") return import("@lightstart/components/form/textarea.js").then((module) => defineTag("lc-textarea", module.default));\n  if (tag === "lc-week-hours") return import("@lightstart/components/form/week-hours.js").then((module) => defineTag("lc-week-hours", module.default));\n  return Promise.resolve();\n});\n');
 
-    eq("the style module has the theme first, then each stylesheet", readFileSync(join(first.dir, "components.css"), "utf8"), '@import "../node_modules/@lightstart/light/theme/theme.css";\n@import "./icons.css";\n@import "../node_modules/@lightstart/components/navigation/accordion.css";\n@import "../node_modules/@lightstart/components/display/button.css";\n@import "../node_modules/@lightstart/components/layout/container.css";\n@import "../node_modules/@lightstart/components/display/icon.css";\n@import "../node_modules/@lightstart/components/layout/card.css";\n@import "../node_modules/@lightstart/components/form/color-picker.css";\n@import "../node_modules/@lightstart/components/form/file-upload.css";\n@import "../node_modules/@lightstart/components/form/label.css";\n@import "../node_modules/@lightstart/components/form/checkbox.css";\n@import "../node_modules/@lightstart/components/form/form.css";\n@import "../node_modules/@lightstart/components/form/input.css";\n@import "../node_modules/@lightstart/components/form/select.css";\n@import "../node_modules/@lightstart/components/display/text.css";\n@import "../node_modules/@lightstart/components/form/textarea.css";\n@import "../node_modules/@lightstart/components/form/week-hours.css";\n');
+    eq("the style module has the theme first, then each stylesheet", readFileSync(join(first.dir, "components.css"), "utf8"), '@layer light, light-components;\n@import "../node_modules/@lightstart/light/theme/theme.css";\n@import "./icons.css" layer(light-components);\n@import "../node_modules/@lightstart/components/navigation/accordion.css" layer(light-components);\n@import "../node_modules/@lightstart/components/display/button.css" layer(light-components);\n@import "../node_modules/@lightstart/components/layout/container.css" layer(light-components);\n@import "../node_modules/@lightstart/components/display/icon.css" layer(light-components);\n@import "../node_modules/@lightstart/components/layout/card.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/color-picker.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/file-upload.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/label.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/checkbox.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/form.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/input.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/select.css" layer(light-components);\n@import "../node_modules/@lightstart/components/display/text.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/textarea.css" layer(light-components);\n@import "../node_modules/@lightstart/components/form/week-hours.css" layer(light-components);\n');
 
     const manifest = readFileSync(first.manifest, "utf8");
     const importAt = manifest.indexOf('import "./components.ts";');
@@ -202,7 +202,7 @@ const main = async (): Promise<void> => {
       ok("the numeric size has its rule", icons.includes(':where(.lc-icon,lc-icon)[size="18"]{--lc-icon-size:18px}'));
       ok("an icon attribute is a name", icons.includes('[name="menu"]'));
       ok("a component's declared names are included", icons.includes('[name="copy"]') && icons.includes('[name="check"]'));
-      ok("components.css imports the icons", readFileSync(join(iconApp.dir, "components.css"), "utf8").includes('@import "./icons.css";'));
+      ok("components.css imports the icons", readFileSync(join(iconApp.dir, "components.css"), "utf8").includes('@import "./icons.css" layer(light-components);'));
     }
 
     const iconFolder = join(withComponents, "icons");
@@ -235,7 +235,7 @@ const main = async (): Promise<void> => {
       ok("the form and its label import statically", formModule.includes('import lcForm from "@lightstart/components/form/form.js";') && formModule.includes('import lcLabel from "@lightstart/components/form/label.js";'));
       ok("it configures the on-demand definer", formModule.includes('import { configureOnDemand } from "@lightstart/components/utils/on-demand.js";'));
       ok("the controls are on demand", formModule.includes('if (tag === "lc-input") return import("@lightstart/components/form/input.js")') && formModule.includes('if (tag === "lc-checkbox") return import("@lightstart/components/form/checkbox.js")'));
-      ok("the controls' styles are eager", readFileSync(join(onDemandApp.dir, "components.css"), "utf8").includes('@import "../node_modules/@lightstart/components/form/input.css";'));
+      ok("the controls' styles are eager", readFileSync(join(onDemandApp.dir, "components.css"), "utf8").includes('@import "../node_modules/@lightstart/components/form/input.css" layer(light-components);'));
     }
 
     writeFileSync(view, 'import View from "@lightstart/light";\nimport { html } from "@lightstart/light/html";\n\nclass AppHome extends View {\n  render() {\n    return html`<p>Home</p>`;\n  }\n}\n\nView.register("app-home", AppHome);\n');
@@ -262,8 +262,8 @@ const main = async (): Promise<void> => {
     ok("the package's tag is defined", module.includes('defineTag("cam-preview", camPreview);'));
 
     const style = readFileSync(join(first.dir, "components.css"), "utf8");
-    ok("a component's style is imported from its package", style.includes('@import "../node_modules/@lightstart/components/layout/card.css";'));
-    ok("the package's style is imported from its package", style.includes('@import "../node_modules/@acme/camera/cam-preview.css";'));
+    ok("a component's style is imported from its package", style.includes('@import "../node_modules/@lightstart/components/layout/card.css" layer(light-components);'));
+    ok("the package's style is imported from its package", style.includes('@import "../node_modules/@acme/camera/cam-preview.css" layer(light-components);'));
 
     const second = await generate(withTags);
     ok("a second tags run changes nothing", second !== null && !second.changed);
@@ -472,8 +472,8 @@ const main = async (): Promise<void> => {
     ok("the extension's tags are imported from its package", module.includes('import toolPanel from "@example/tool/tool-panel.js";') && module.includes('import toolPage from "@example/tool/tool-page.js";'));
 
     const style = readFileSync(join(first.dir, "components.css"), "utf8");
-    ok("the extension's stylesheets are imported", style.includes('@import "../node_modules/@example/tool/tool-panel.css";') && style.includes('@import "../node_modules/@example/tool/tool-page.css";'));
-    ok("the used tag's stylesheet is imported", style.includes('@import "../node_modules/@acme/widgets/wid-frame.css";'));
+    ok("the extension's stylesheets are imported", style.includes('@import "../node_modules/@example/tool/tool-panel.css" layer(light-components);') && style.includes('@import "../node_modules/@example/tool/tool-page.css" layer(light-components);'));
+    ok("the used tag's stylesheet is imported", style.includes('@import "../node_modules/@acme/widgets/wid-frame.css" layer(light-components);'));
     ok("the styles are in dependency order", style.indexOf("wid-frame.css") < style.indexOf("tool-panel.css"));
 
     const manifest = readFileSync(first.manifest, "utf8");
