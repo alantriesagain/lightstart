@@ -9,10 +9,12 @@
     "./*": "./*"
   },
   "dependencies": {
+    "@lightstart/highlight": "workspace:*",
     "@lightstart/kernel": "workspace:*",
     "@lightstart/lib": "workspace:*",
     "@lightstart/light": "workspace:*",
     "@lightstart/plugins": "workspace:*",
+    "@lightstart/pty": "workspace:*",
     "@lightstart/tui": "workspace:*",
     "@lightstart/tui-markdown": "workspace:*",
     "@lightstart/workspace": "workspace:*"
