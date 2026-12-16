@@ -33,9 +33,11 @@ specificity:
 ```
 
 A preset still wins over the static defaults inside the layer, because the
-preset is written later. The components' own rules and the utility classes the
-classes engine generates stay unlayered on purpose: an app's own rule beats the
-engine's defaults, and a utility class keeps beating a component's default.
+preset is written later. The components' own rules sit in a second layer,
+`light-components`, declared after `light`: a component beats the theme's base
+styles, and an app's own unlayered rule beats a component whatever its
+specificity. The utility classes the classes engine generates stay unlayered on
+purpose, so a utility class beats a component's default too.
 
 A web app pins its scheme with `defineApp({ scheme })`: `"dark"` or `"light"`
 puts or removes the `dark` class on `<html>` and stops following the reader's

@@ -158,7 +158,7 @@ Adding a string means adding it to **every** `locales/*.js`, not just `en.js`. `
 
 ## Theming
 
-Restyle through your project's `theme.js`, never by writing CSS around a component.
+Restyle through your project's `theme.js` first; for one screen or one instance, write the app's own CSS on the component's class, parts and `--lc-*` variables (each tag's are in [STYLING.md](./STYLING.md)). Every component stylesheet sits in the `light-components` cascade layer, after the theme's `light` layer, so an app's unlayered rule beats a component's whatever its specificity. Never replace a component to change its look.
 
 Nine shape tokens carry a whole look, so a restyle is usually a handful of lines rather than a block per component: `radius.field` for what a reader types into or presses, `radius.selector` for what they tick, `radius.box` for what things sit on, `shadow.field`, `shadow.box` and `shadow.focus`, `motion.lift` and `motion.press` for hover and press, and `control.weight`, `control.transform` and `control.tracking` for chrome type.
 

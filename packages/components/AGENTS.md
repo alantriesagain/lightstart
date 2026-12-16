@@ -29,6 +29,15 @@ A new component belongs to one of the nine categories in `@lightstart/showcase`'
 A sibling `.css` loads into the document. Every component renders into light DOM, and a
 `<slot>` in its template projects the host's children there.
 
+**Every stylesheet is in the `light-components` cascade layer**, declared after the theme's
+`light`: a component beats the theme's base rules, and an app's unlayered rule beats a
+component whatever its specificity. That is what lets an agent restyle a component on one
+screen instead of replacing it, so keep it true wherever a stylesheet reaches a page. An
+`!important` inverts it (a layered one beats the app's, `!important` or not): keep it to
+structure the component cannot work without, as `join.css` and `bottom-sheet.css` do.
+`STYLING.md` lists each tag's class, parts and `--lc-*` variables, written by
+`scripts/tags.js` from the sources.
+
 **Colour goes through one name per concept.** Text reads `--text-color`, `--text-secondary` and
 `--text-muted`, edges `--border-color`, the page `--canvas-background`, and everything else the palette
 (`--color-primary`, `--color-surface-dark`, ...). Read a colour with no fallback and it has to exist:
