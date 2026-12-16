@@ -1,8 +1,9 @@
+@layer light, light-components;
 @import "./light/theme/theme.css";
-@import "./components/display/button.css";
-@import "./components/display/text.css";
-@import "./components/layout/card.css";
-@import "./components/app/title-bar.css";
+@import "./components/display/button.css" layer(light-components);
+@import "./components/display/text.css" layer(light-components);
+@import "./components/layout/card.css" layer(light-components);
+@import "./components/app/title-bar.css" layer(light-components);
 
 html,
 body {

@@ -36,7 +36,8 @@ import {
 const styled = new Set();
 
 /**
- * Add a component's stylesheet to the page, once per page.
+ * Add a component's stylesheet to the page, once per page, in the components'
+ * cascade layer after the theme's.
  * @param {string} name
  * @returns {Promise<void>}
  */
@@ -46,10 +47,9 @@ const loadStyle = async (name) => {
   const href = import.meta.resolve(path);
   if (styled.has(href)) return;
   styled.add(href);
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = href;
-  document.head.append(link);
+  const style = document.createElement("style");
+  style.textContent = `@layer light, light-components;\n@import url(${JSON.stringify(href)}) layer(light-components);`;
+  document.head.append(style);
 };
 
 const view = defineComponent({

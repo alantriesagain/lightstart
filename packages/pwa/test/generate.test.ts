@@ -55,7 +55,7 @@ const main = async (): Promise<void> => {
       ok("the tag table imports the toast module", components.includes('import pwaUpdateToast from "@lightstart/pwa/views/update-toast.ts";'));
       ok("the tag table defines the toast", components.includes('defineTag("pwa-update-toast", pwaUpdateToast);'));
       const style = readFileSync(join(tagged.dir, "components.css"), "utf8");
-      ok("the tag table imports the toast stylesheet", style.includes('@import "../node_modules/@lightstart/pwa/views/update-toast.css";'));
+      ok("the tag table imports the toast stylesheet", style.includes('@import "../node_modules/@lightstart/pwa/views/update-toast.css" layer(light-components);'));
     }
   } finally {
     rmSync(javascript, { recursive: true, force: true });

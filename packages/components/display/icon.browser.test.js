@@ -15,7 +15,7 @@ const BASE = `:where(.lc-icon,lc-icon){display:inline-block;width:1rem;height:1r
   `-webkit-mask-image:var(--lc-icon-mask);mask-image:var(--lc-icon-mask);` +
   `-webkit-mask-size:contain;mask-size:contain;background-color:var(--lc-icon-paint)}`;
 const rules = document.createElement("style");
-rules.textContent = `${BASE}\n${maskRule(ICON, ICON_ENTRY)}\n${maskRule(ICON, ICON_ENTRY, { solid: true })}\n`;
+rules.textContent = `@layer light-components {\n${BASE}\n${maskRule(ICON, ICON_ENTRY)}\n${maskRule(ICON, ICON_ENTRY, { solid: true })}\n}\n`;
 document.head.appendChild(rules);
 
 let counter = 0;
