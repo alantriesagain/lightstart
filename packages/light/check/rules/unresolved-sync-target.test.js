@@ -38,6 +38,8 @@ export default { tag: "fx-home", props: {
 } };
 `,
     "tests/app.browser.test.js": `const p = { sync: "nowhere" };`,
+    "src/locales/en.js": `export default { accounts: { sync: "Sync" } };`,
+    "src/locales/pt/accounts.js": `export default { sync: "Sincronizar" };`,
   }, HOST);
   assert.equal(findings.length, 0);
 });
