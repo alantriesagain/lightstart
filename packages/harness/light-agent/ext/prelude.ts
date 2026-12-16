@@ -1,5 +1,5 @@
-// The JS side of the light agent's agent API: light's prelude first, for the `lightcode` global a plugin's
-// top level reads (its `util` and `theme`), then the light agent's own global over it, which records a
+// The JS side of the light agent's agent API: light's prelude first, for the `lightcode` and
+// `harness` globals a plugin's top level reads (its `util` and `theme`), then the light agent's own global over it, which records a
 // definition's `agent(agent)` part and never runs `activate`. The agent object keeps pi's design under
 // lightcode's names: its handlers and tool tables, the answer path for a callback that returns a
 // promise (the prelude tells the host the call's id and the settled value or error, and the host
@@ -287,7 +287,7 @@ const AGENT_RUNTIME: string = `"use strict";
   globalThis.__extForget = (f) => {
     for (const id of Object.keys(defs)) if (defs[id].file === f) delete defs[id];
   };
-  globalThis.lightcode = Object.freeze({
+  const global = Object.freeze({
     version: base.version,
     util: base.util,
     theme: base.theme,
@@ -300,6 +300,8 @@ const AGENT_RUNTIME: string = `"use strict";
       defs[def.id] = { id: def.id, file: file, agent: def.agent };
     },
   });
+  globalThis.lightcode = global;
+  globalThis.harness = global;
   globalThis.__ext = {
     active() {
       const out = [];
@@ -347,5 +349,5 @@ const AGENT_RUNTIME: string = `"use strict";
   };
 })();`;
 
-/** The prelude of a plugin engine: light's `__lightcodeBase`, then the light agent's `lightcode` and agent. */
+/** The prelude of a plugin engine: light's `__lightcodeBase`, then the light agent's `lightcode`, `harness` and agent. */
 export const EXT_PRELUDE: string = buildPrelude("__lightcodeBase", LIGHT_AGENT_THEME, "") + "\n" + AGENT_RUNTIME;

@@ -36,8 +36,8 @@ export const namespacesOf = (parts: PreludePart[]): string => {
   return out;
 };
 
-/** The prelude's source for global `globalName`, with `themeJson` as its theme and `namespaces` as the api's members. */
-export const buildPrelude = (globalName: string, themeJson: string, namespaces: string): string =>
+/** The prelude's source for global `globalName`, with `themeJson` as its theme and `namespaces` as the api's members; each of `aliases` names the same global too. */
+export const buildPrelude = (globalName: string, themeJson: string, namespaces: string, aliases: string[] = []): string =>
   `"use strict";
 const __THEME = ` +
   themeJson +
@@ -337,7 +337,7 @@ const __THEME = ` +
   });
   const frames = Object.freeze(__THEME.frames);
   const theme = Object.freeze({ ...__THEME, marks: Object.freeze(__THEME.marks), frames, spinner: (now) => frames[Math.floor(now / __THEME.tick) % frames.length] });
-  globalThis[` + JSON.stringify(globalName) + `] = Object.freeze({
+  const global = Object.freeze({
     version: 1,
     util,
     theme,
@@ -355,5 +355,11 @@ const __THEME = ` +
       call("plugin", def.id, requires, defaults === undefined ? true : defaults, activate, deactivate, file, r);
     },
   });
-})();
+  globalThis[` + JSON.stringify(globalName) + `] = global;
+` +
+  aliases
+    .filter((name) => name !== globalName)
+    .map((name) => "  globalThis[" + JSON.stringify(name) + "] = global;\n")
+    .join("") +
+  `})();
 `;

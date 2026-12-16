@@ -29,6 +29,9 @@ const prelude = buildPrelude("app", '{"dim":"gray","marks":{"M":"yellow"},"frame
 const built = engine.eval(prelude, "app:prelude");
 eq("the prelude evaluates", String(built.status), "0");
 eq("the global holds the version, util and the theme", engine.eval("typeof app.plugin + \" \" + app.version + \" \" + typeof app.util.width + \" \" + app.theme.dim + \" \" + app.theme.spinner(250)", "global.js").text, "function 1 function gray \\");
+const aliased = new JsEngine(new Core(), 16, 1000);
+aliased.eval(buildPrelude("app", '{"dim":"gray","marks":{},"frames":["-"],"tick":250}', "", ["kit", "app"]), "aliased:prelude");
+eq("an alias names the same global, the global's own name not twice", aliased.eval("String(kit === app) + \" \" + typeof kit.plugin", "alias.js").text, "true function");
 eq("util measures text as the screen does", engine.eval("String(app.util.width(\"ab\u4e2d\"))", "width.js").text, "4");
 eq("util.wrap keeps words", engine.eval('app.util.wrap("just now", 20).join("|")', "wrap.js").text, "just now");
 eq("util.throttle runs once in its window", engine.eval('const f = app.util.throttle(() => { globalThis.n = (globalThis.n ?? 0) + 1; }, 1000); f(); f(); f(); String(globalThis.n)', "throttle.js").text, "1");
