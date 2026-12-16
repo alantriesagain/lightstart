@@ -5,7 +5,7 @@ Light's packages, each `@lightstart/<folder>`. Beside the engine (`light`), the 
 | For | Packages, in dependency order |
 |---|---|
 | any native app | `lib`; `plugins`, `workspace`; `native` (node tooling: the native tasks of `light`) |
-| terminal apps, on `@lightstart/light/native/tui` | `test`; `kernel`, `tui`; `tui-markdown` |
+| terminal apps, on `@lightstart/light/native/tui` | `test`; `kernel`, `tui`; `tui-markdown`; `harness` |
 
 | Package | What it is |
 |---|---|
@@ -22,6 +22,7 @@ Light's packages, each `@lightstart/<folder>`. Beside the engine (`light`), the 
 | `pty` | A program in a pseudo-terminal for a native app: start it, poll its output, write, resize, read its exit status, signal it and close; under node tests it runs the child under `script`. |
 | `markdown` | One Markdown parser in classes: blocks (headings, paragraphs, fenced code, lists, quotes, rules, tables, raw HTML) and the inline nodes inside them; no rendering. |
 | `tui-markdown` | Markdown as terminal lines: a line of prose to styled runs (emphasis, code, links, headings, lists, code blocks colored by the tokenizers) and a table laid out in columns, over `@lightstart/markdown`. |
+| `harness` | The harness kit: what a terminal app needs to let a user work with agents on one kind of work. The agent-neutral conversation and its journal, the chat views on a `ChatHost` the app provides, the screen's columns, tab columns and tabs, light agent (an agent of the app's own over model APIs, spoken to over ACP), and the MCP server, titles and summaries an app serves its agents with. lightcode is the app on it. |
 
 A package never imports one after it in that order, nor an app. `lib` and `highlight` reach nothing of light; `kernel` reaches only the type of a key event.
 
