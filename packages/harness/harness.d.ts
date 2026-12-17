@@ -276,6 +276,8 @@ declare namespace harness {
     key: string;
     id: string;
     agent: string;
+    /** The harness the session ran in (coding, assistant, jobs); "" from a record before this field. */
+    harness: string;
     project: string;
     folder: string;
     folders: string[];
@@ -441,6 +443,8 @@ declare namespace harness {
     folder: string;
     project: string;
     agent: string;
+    /** The harness the session runs (coding, assistant, jobs). */
+    harness: string;
     session: string;
     /** The registry device the session's agent runs on ("" for this machine). */
     device: string;
@@ -1110,7 +1114,7 @@ declare namespace harness {
     hub: {
       /** A hub answering: the one running, or one started now when `start` is true. */
       ensure(start?: boolean): Promise<boolean>;
-      /** The lightcodes registered with the hub (an empty list without one). */
+      /** The lightcodes registered with the hub, with each one's harness (an empty list without one). */
       live(): Promise<LiveSession[]>;
       /** The hub's workers, with what each last answered to `lightcode --node-info` (an empty list without one). */
       workers(): Promise<Worker[]>;
@@ -1126,9 +1130,11 @@ declare namespace harness {
        * first. With `task`, the session works on that task (a task id in the folder's project) and the
        * task follows its state. With `worker`, the agent runs on that worker (a worker's name or id,
        * or "any" to pick the least loaded one that can run it); the hub refuses when the worker is
-       * unknown, offline or cannot run the agent. Answers the new lightcode's pid, or why there is none.
+       * unknown, offline or cannot run the agent. With `harness` (coding, assistant or jobs), the child
+       * starts with `--harness <harness>`; left out, it chooses the folder's own. Answers the new
+       * lightcode's pid, or why there is none.
        */
-      dispatch(folder: string, prompt: string, agent?: string, resume?: string, task?: string, worker?: string): Promise<{ ok: boolean; pid: number; why: string }>;
+      dispatch(folder: string, prompt: string, agent?: string, resume?: string, task?: string, worker?: string, harness?: string): Promise<{ ok: boolean; pid: number; why: string }>;
       /**
        * The assistant's answer to session `target`'s request for write access to `path` (the
        * assistant's alone: from any other session it is refused). Answers whether the session took it.

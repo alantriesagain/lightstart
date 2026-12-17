@@ -18,7 +18,7 @@ its repository.
 | `runtime/`, `api/` | the plugins' runtime (QuickJS through @lightstart/plugins) and the core of their API, a file per namespace; an app adds its own namespaces |
 | `services/`, `hub/`, `http/` | the store, the records, the trust, the project folder, scope, devices, workers and VMs; the hub every app's sessions register with |
 | `modes/` | the runs of an app's binary that are not its interface (`--hub`, `--light-agent`, `--relay`, `--records`, `--attach`, `--vm`, `--prepare`, `--node-info`), each a function an app's mode file calls |
-| `plugins/`, `harness.d.ts` | the built-in plugins every harness loads, calling the global `harness` and typed by `harness.d.ts`; an app builds them beside its own |
+| `plugins/`, `harness.d.ts` | the built-in plugins a harness loads, calling the global `harness` and typed by `harness.d.ts`; an app builds them beside its own |
 
 The layers import only those before them, in that order (agent, conversation, light-agent, screen,
 chat, then the app's layer: the rest), and nothing of an app. Where a layer needs something of the app, it holds an abstract class

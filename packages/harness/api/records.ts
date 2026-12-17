@@ -33,11 +33,12 @@ const sessionKey = (m: SessionRecordMeta): string => sessionKeyOf(m);
 
 const sessionText = (m: SessionRecordMeta): string =>
   objectText(
-    ["key", "id", "agent", "project", "folder", "folders", "title", "state", "task", "summary", "startedMs", "updatedMs", "turns", "costUsd", "tokensIn", "tokensOut", "outcome", "reason", "model", "transcript"],
+    ["key", "id", "agent", "harness", "project", "folder", "folders", "title", "state", "task", "summary", "startedMs", "updatedMs", "turns", "costUsd", "tokensIn", "tokensOut", "outcome", "reason", "model", "transcript"],
     [
       json(sessionKey(m)),
       json(m.id),
       json(m.agent),
+      json(m.harness),
       json(m.project),
       json(m.folder),
       json(m.folders),

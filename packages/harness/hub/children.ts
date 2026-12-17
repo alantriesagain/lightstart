@@ -1,6 +1,6 @@
 // The lightcodes the hub starts (ASSISTANT.md, The hub, and the home UI): each in a pseudo-terminal
-// of its own (`@lightstart/pty`), started as `lightcode --dir <folder> [--agent] [--resume]
-// [--prompt]`. One timer reads them all every 15 ms, keeps the latest output of each in a bounded
+// of its own (`@lightstart/pty`), started as `lightcode --dir <folder> [--harness] [--agent]
+// [--resume] [--prompt]`. One timer reads them all every 15 ms, keeps the latest output of each in a bounded
 // tail (for diagnosis, never replayed, since an attaching client draws the whole screen afresh),
 // hands each chunk to the clients attached to that child, and notices when a child exits: its
 // clients' streams end, and its terminal is closed a few seconds later (kill if it still lives,
@@ -167,6 +167,7 @@ export class HubChildren {
     for (const part of this.command) argv.push(part);
     if (request.assistant) argv.push("--assistant");
     else argv.push("--dir", folder);
+    if (request.harness.length > 0) argv.push("--harness", request.harness);
     if (request.agent.length > 0) argv.push("--agent", request.agent);
     if (request.resume.length > 0) argv.push("--resume", request.resume);
     if (request.task.length > 0) argv.push("--task", request.task);

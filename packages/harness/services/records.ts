@@ -54,6 +54,7 @@ const metaOf = (value: unknown, folder: string): SessionRecordMeta | null => {
   const m = new SessionRecordMeta();
   m.id = str(r["id"]);
   m.agent = agentId(str(r["agent"]));
+  m.harness = str(r["harness"]);
   const named = r["agentSession"] !== undefined;
   m.agentSession = str(r["agentSession"]);
   if (!named && m.id.length > 0) {
@@ -138,6 +139,7 @@ const hasString = (values: string[], value: string): boolean => {
 
 /** The journal's half of a meta (journal-types.ts): what the conversation's timeline writes. */
 const copyJournal = (from: SessionRecordMeta, to: SessionRecordMeta): void => {
+  to.harness = from.harness;
   to.project = from.project;
   to.folder = from.folder;
   for (const f of from.folders) to.folders.push(f);
@@ -566,6 +568,7 @@ export class Records extends JournalSink {
     copyStore(kept.id.length > 0 || kept.agent.length > 0 ? kept : m, merged);
     merged.id = m.id;
     merged.agent = m.agent;
+    if (merged.harness.length === 0) merged.harness = kept.harness;
     merged.agentSession = m.agentSession.length > 0 ? m.agentSession : kept.agentSession;
     this.writeMeta(merged);
   }
