@@ -115,6 +115,8 @@ export class SessionRecordMeta {
   agent = "";
   /** The agent's own session id (Claude Code's, the ACP agent's): "" until it names one. */
   agentSession = "";
+  /** The harness the session ran in (coding, assistant, jobs); "" from a record before this field. */
+  harness = "";
   /** The agent sessions this lightcode session held before the current one, oldest first. */
   held: AgentHeld[] = [];
   /** The turn the current agent took over at, and when it started (epoch ms); 0 for the first agent. */
@@ -195,6 +197,7 @@ export class SessionRecordMeta {
       v: JOURNAL_VERSION,
       id: this.id,
       agent: this.agent,
+      harness: this.harness,
       agentSession: this.agentSession,
       held,
       agentFromTurn: this.agentFromTurn,

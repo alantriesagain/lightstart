@@ -111,6 +111,8 @@ export class SessionController extends Controller {
   readonly recordsRoot: string;
   /** The harness names the folder's project by its path, not its repository (src/services/projects.ts). */
   pathProjects = false;
+  /** The harness this start runs (coding, assistant, jobs), set by the app before the plugins start. */
+  harness = "coding";
   /** Called with a line worth logging. */
   onNote: ((text: string) => void) | null = null;
   /** Called once this session has been handed from one agent to another (from, to): what the next agent is given to continue. */
@@ -203,6 +205,7 @@ export class SessionController extends Controller {
     if (store !== null && this.recordsRoot.length > 0) historyDir = records.historyPath(record.id);
     const realFolder = realPath(folder);
     const journal = new Journal(records, this.conversation, this.agentId.peek(), record.id, [realFolder], current.run.task);
+    journal.meta.harness = this.harness;
     journal.commits = this.commits;
     this.journal = journal;
     const config = store !== null ? store.readConfig() : null;
@@ -339,6 +342,7 @@ export class SessionController extends Controller {
     const c = this.conversation;
     l.folder = realPath(c.folder);
     l.agent = this.agentId.peek();
+    l.harness = this.harness;
     l.session = c.sessionId;
     l.title = c.title;
     l.assistant = current.run.assistant;

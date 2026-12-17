@@ -19,7 +19,7 @@
 //   POST /api/tasks/update     TaskChange (with id) -> TaskRecord
 //   POST /api/stop             -> { ok }, then the hub ends
 //   POST /api/dispatch         DispatchRequest -> DispatchAnswer: a new lightcode in a pseudo-terminal
-//                              the hub owns (`lightcode --dir <folder> [--agent] [--resume] [--prompt]`);
+//                              the hub owns (`lightcode --dir <folder> [--harness] [--agent] [--resume] [--prompt]`);
 //                              it registers itself like any lightcode once it starts
 //   GET  /api/children         -> { children: [HubChild] }, the lightcodes the hub started
 //   GET  /api/workers          -> { workers: [WorkerInfo] }, what each registered ssh or vm device
@@ -297,10 +297,11 @@ export class LiveLightcode {
   /** Its control endpoint (127.0.0.1:port) and the token it answers to. */
   port = 0;
   token = "";
-  /** The folder it works in (real path), the folder's project id, the agent and its session ("" before one). */
+  /** The folder it works in (real path), the folder's project id, the agent, its session ("" before one) and its harness. */
   folder = "";
   project = "";
   agent = "";
+  harness = "";
   session = "";
   /** The registry device its agent runs on ("" for this machine): the session status's `info.device`. */
   device = "";
@@ -328,6 +329,7 @@ export class LiveLightcode {
       folder: this.folder,
       project: this.project,
       agent: this.agent,
+      harness: this.harness,
       session: this.session,
       device: this.device,
       state: this.state,
@@ -351,6 +353,7 @@ export class LiveLightcode {
     l.folder = str(r["folder"]);
     l.project = str(r["project"]);
     l.agent = agentId(str(r["agent"]));
+    l.harness = str(r["harness"]);
     l.session = str(r["session"]);
     l.device = str(r["device"]);
     l.state = str(r["state"]);
@@ -528,6 +531,8 @@ export class DispatchRequest {
   /** The agent to use ("" for the folder's default) and a session to resume ("" for a new one). */
   agent = "";
   resume = "";
+  /** The harness to start with (`--harness`; "" for the folder's own choice). */
+  harness = "";
   /** The task the session works on (a task id in the folder's project; "" for none): kept in its meta, and the task follows the session's state. */
   task = "";
   /** The worker to run the agent on: a worker's name or id, or "any" to let the hub pick ("", left out, as before). */
@@ -539,7 +544,7 @@ export class DispatchRequest {
   assistant = false;
 
   toJson(): unknown {
-    const v: unknown = { folder: this.folder, prompt: this.prompt, agent: this.agent, resume: this.resume, cols: this.cols, rows: this.rows, assistant: this.assistant, task: this.task, worker: this.worker };
+    const v: unknown = { folder: this.folder, prompt: this.prompt, agent: this.agent, resume: this.resume, harness: this.harness, cols: this.cols, rows: this.rows, assistant: this.assistant, task: this.task, worker: this.worker };
     return v;
   }
 
@@ -551,6 +556,7 @@ export class DispatchRequest {
     d.prompt = str(r["prompt"]);
     d.agent = agentId(str(r["agent"]));
     d.resume = str(r["resume"]);
+    d.harness = str(r["harness"]);
     d.cols = num(r["cols"], 0);
     d.rows = num(r["rows"], 0);
     d.assistant = r["assistant"] === true;

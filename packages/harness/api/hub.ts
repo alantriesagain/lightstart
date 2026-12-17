@@ -33,8 +33,8 @@ const senderOf = (rt: JsRuntime): string => (current.run.assistant ? "assistant"
 
 const liveText = (l: LiveLightcode): string =>
   objectText(
-    ["pid", "folder", "project", "agent", "session", "device", "key", "assistant", "state", "title"],
-    [String(l.pid), json(l.folder), json(l.project), json(l.agent), json(l.session), json(l.device), json(l.key()), String(l.assistant), json(l.state), json(l.title)],
+    ["pid", "folder", "project", "agent", "harness", "session", "device", "key", "assistant", "state", "title"],
+    [String(l.pid), json(l.folder), json(l.project), json(l.agent), json(l.harness), json(l.session), json(l.device), json(l.key()), String(l.assistant), json(l.state), json(l.title)],
   );
 
 const taskText = (t: TaskRecord): string =>
@@ -177,7 +177,7 @@ export const answerHub = (rt: JsRuntime, name: string, a: unknown[]): HostAnswer
     }
     case "hub.dispatch": {
       const owner = str(a[0]);
-      const fn = Number(a[7]);
+      const fn = Number(a[8]);
       if (client === null) return rt.settled(owner, fn, Promise.resolve(dispatchWhy("no hub")));
       const req = new DispatchRequest();
       req.folder = str(a[1]);
@@ -186,6 +186,7 @@ export const answerHub = (rt: JsRuntime, name: string, a: unknown[]): HostAnswer
       req.resume = str(a[4]);
       req.task = str(a[5]);
       req.worker = str(a[6]);
+      req.harness = str(a[7]);
       return rt.settled(
         owner,
         fn,
@@ -234,7 +235,7 @@ export const NAMESPACE_HUB = new PreludePart("hub", `        ensure: (start) => 
         workers: () => later("hub.workers", id),
         send: (target, text) => later("hub.send", id, String(target), String(text)),
         answerAccess: (target, path, grant, reason) => later("hub.answerAccess", id, String(target), String(path), grant === true, String(reason)),
-        dispatch: (folder, prompt, agent, resume, task, worker) => later("hub.dispatch", id, String(folder), String(prompt), String(agent ?? ""), String(resume ?? ""), String(task ?? ""), String(worker ?? "")),
+        dispatch: (folder, prompt, agent, resume, task, worker, harness) => later("hub.dispatch", id, String(folder), String(prompt), String(agent ?? ""), String(resume ?? ""), String(task ?? ""), String(worker ?? ""), String(harness ?? "")),
         addTask: (task) => later("hub.addTask", id, task),
         updateTask: (task) => later("hub.updateTask", id, task),
 `);
