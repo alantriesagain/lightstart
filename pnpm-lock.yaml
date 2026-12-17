@@ -495,43 +495,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/harness:
-    dependencies:
-      '@lightstart/highlight':
-        specifier: workspace:*
-        version: link:../highlight
-      '@lightstart/kernel':
-        specifier: workspace:*
-        version: link:../kernel
-      '@lightstart/lib':
-        specifier: workspace:*
-        version: link:../lib
-      '@lightstart/light':
-        specifier: workspace:*
-        version: link:../light
-      '@lightstart/plugins':
-        specifier: workspace:*
-        version: link:../plugins
-      '@lightstart/pty':
-        specifier: workspace:*
-        version: link:../pty
-      '@lightstart/tui':
-        specifier: workspace:*
-        version: link:../tui
-      '@lightstart/tui-markdown':
-        specifier: workspace:*
-        version: link:../tui-markdown
-      '@lightstart/workspace':
-        specifier: workspace:*
-        version: link:../workspace
-    devDependencies:
-      '@lightstart/test':
-        specifier: workspace:*
-        version: link:../test
-      '@types/node':
-        specifier: ^26.6.5
-        version: 26.6.5
-
   packages/highlight:
     devDependencies:
       '@lightstart/test':

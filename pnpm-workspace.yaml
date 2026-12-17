@@ -10,7 +10,6 @@ packages:
   - 'packages/kernel'
   - 'packages/tui'
   - 'packages/tui-markdown'
-  - 'packages/harness'
   - 'packages/test'
   - 'packages/lightstart'
   - 'packages/router'
