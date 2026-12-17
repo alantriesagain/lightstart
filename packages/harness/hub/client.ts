@@ -11,7 +11,7 @@ import { trail } from "@lightstart/lib/log.ts";
 import { TaskRecord } from "../conversation/journal-types.ts";
 import { hubAnswers, readHubState } from "./daemon.ts";
 import { processAlive } from "../http/http.ts";
-import { AccessAnswer, DispatchAnswer, DispatchRequest, EventBatch, HubChild, HubPaths, HubState, LiveLightcode, OpenRequest, RequestAnswer, SendAnswer, SendRequest, TaskChange, UserMessage, WorkerInfo } from "./protocol.ts";
+import { AccessAnswer, DispatchAnswer, DispatchRequest, EventBatch, HubChild, HubPaths, HubProject, HubState, LiveLightcode, OpenRequest, RequestAnswer, SendAnswer, SendRequest, TaskChange, UserMessage, WorkerInfo } from "./protocol.ts";
 import { taskOf } from "./tasks.ts";
 
 export class HubAnswer {
@@ -359,9 +359,9 @@ export class HubClient {
     return { ok: r !== null && r["ok"] === true, why: r !== null ? str(r["why"]) : "" };
   }
 
-  /** The project's tasks, latest revision of each, oldest first; empty when none answers. */
+  /** The project's tasks, latest revision of each, oldest first; project "" for every project's; empty when none answers. */
   async tasks(project: string): Promise<TaskRecord[]> {
-    const a = await this.call("GET", "/api/tasks?project=" + encodeURIComponent(project), null);
+    const a = await this.call("GET", project.length === 0 ? "/api/tasks" : "/api/tasks?project=" + encodeURIComponent(project), null);
     const out: TaskRecord[] = [];
     if (!a.ok) return out;
     const r = recordOf(parseJson(a.text));
@@ -369,6 +369,20 @@ export class HubClient {
     for (const v of listOf(r["tasks"])) {
       const t = taskOf(v);
       if (t !== null) out.push(t);
+    }
+    return out;
+  }
+
+  /** Every project with a project.json or a tasks.jsonl, by name, with its open and done task counts; empty when none answers. */
+  async projects(): Promise<HubProject[]> {
+    const a = await this.call("GET", "/api/projects", null);
+    const out: HubProject[] = [];
+    if (!a.ok) return out;
+    const r = recordOf(parseJson(a.text));
+    if (r === null) return out;
+    for (const v of listOf(r["projects"])) {
+      const p = HubProject.of(v);
+      if (p !== null) out.push(p);
     }
     return out;
   }
