@@ -49,6 +49,7 @@ interface Declarations {
 interface Waiting {
   name: string;
   payload: unknown;
+  timeoutMs: number | undefined;
   resolve(value: unknown): void;
   reject(error: Error): void;
 }
@@ -180,12 +181,15 @@ class WorkerBridge {
   private connection: WorkerConnection | null = null;
   private waiting: Waiting[] = [];
 
-  /** Answer when a connection has opened its stores; a request made before then waits for one. */
-  request(name: string, payload?: unknown): Promise<unknown> {
+  /**
+   * Answer when a connection has opened its stores; a request made before then waits for one.
+   * `timeoutMs` replaces the connection's thirty seconds for this request (a file's bytes take longer).
+   */
+  request(name: string, payload?: unknown, timeoutMs?: number): Promise<unknown> {
     const current = this.connection;
-    if (current !== null && current.isOpened()) return current.request(name, payload);
+    if (current !== null && current.isOpened()) return current.request(name, payload, timeoutMs);
     return new Promise<unknown>((resolve, reject) => {
-      this.waiting.push({ name, payload, resolve, reject });
+      this.waiting.push({ name, payload, timeoutMs, resolve, reject });
     });
   }
 
@@ -221,7 +225,7 @@ class WorkerBridge {
     connection.markOpened();
     const waiting = this.waiting;
     this.waiting = [];
-    for (const entry of waiting) connection.request(entry.name, entry.payload).then(entry.resolve, entry.reject);
+    for (const entry of waiting) connection.request(entry.name, entry.payload, entry.timeoutMs).then(entry.resolve, entry.reject);
   }
 
   /** The connection is gone: what waited for it rejects, and the next one starts from the recorded declarations. */
@@ -240,7 +244,7 @@ class WorkerBridge {
 
 /** The page's own side of a worker app: requests, events, mirrored signals and handlers, applied to each connection. */
 export interface WorkerSide {
-  request(name: string, payload?: unknown): Promise<unknown>;
+  request(name: string, payload?: unknown, timeoutMs?: number): Promise<unknown>;
   relay(emitters: Record<string, Emitter<unknown>>): void;
   mirror(name: string, signal: MirrorSignal<unknown>, options: { owner: boolean }): void;
   serve(handlers: Record<string, Handler>): void;
