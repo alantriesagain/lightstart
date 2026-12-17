@@ -2,11 +2,11 @@
 // TaskRecord line per revision, the last line of an id its current state. The hub is the file's one
 // writer; it reads each project's file once, keeps the latest revision of each task in memory, and
 // appends every add and update.
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { num, parseJson, recordOf, str, strs } from "@lightstart/lib/json.ts";
-import { JOURNAL_VERSION, TaskRecord, TASK_STATES, TASK_TODO } from "../conversation/journal-types.ts";
-import type { TaskChange } from "./protocol.ts";
+import { JOURNAL_VERSION, TaskRecord, TASK_BLOCKED, TASK_DOING, TASK_DONE, TASK_REVIEW, TASK_STATES, TASK_TODO } from "../conversation/journal-types.ts";
+import { HubProject, type TaskChange } from "./protocol.ts";
 
 /** A part of a folder name: every character outside [A-Za-z0-9._-] becomes "_" (as records.ts names one). */
 const projectPart = (text: string): string => text.replace(/[^A-Za-z0-9._-]/g, "_");
@@ -169,5 +169,68 @@ export class TaskBook {
     this.load(project).forEach((t: TaskRecord) => out.push(t));
     out.sort((a: TaskRecord, b: TaskRecord) => (a.createdMs !== b.createdMs ? a.createdMs - b.createdMs : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return out;
+  }
+
+  /** Every project folder with a project.json or a tasks.jsonl: its id, name and open and done counts, by name. */
+  projects(): HubProject[] {
+    const out: HubProject[] = [];
+    for (const id of this.projectIds()) {
+      const p = new HubProject();
+      p.id = id;
+      p.name = this.projectName(id);
+      for (const t of this.load(id).values()) {
+        if (t.state === TASK_DONE) p.done++;
+        else if (t.state === TASK_TODO || t.state === TASK_DOING || t.state === TASK_BLOCKED || t.state === TASK_REVIEW) p.open++;
+      }
+      out.push(p);
+    }
+    out.sort((a: HubProject, b: HubProject) => {
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return out;
+  }
+
+  /** The latest revision of each task across every project, oldest createdMs first. */
+  all(): TaskRecord[] {
+    const out: TaskRecord[] = [];
+    for (const id of this.projectIds()) {
+      this.load(id).forEach((t: TaskRecord) => out.push(t));
+    }
+    out.sort((a: TaskRecord, b: TaskRecord) => {
+      if (a.createdMs !== b.createdMs) return a.createdMs - b.createdMs;
+      if (a.project !== b.project) return a.project < b.project ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return out;
+  }
+
+  private projectIds(): string[] {
+    let names: string[] = [];
+    try {
+      names = readdirSync(join(this.recordsRoot, "projects"));
+    } catch {
+      names = [];
+    }
+    const out: string[] = [];
+    for (const name of names) {
+      const dir = join(this.recordsRoot, "projects", name);
+      if (existsSync(join(dir, "project.json")) || existsSync(join(dir, "tasks.jsonl"))) out.push(name);
+    }
+    return out;
+  }
+
+  private projectName(id: string): string {
+    const path = join(this.recordsRoot, "projects", id, "project.json");
+    if (!existsSync(path)) return id;
+    let text = "";
+    try {
+      text = readFileSync(path, "utf8");
+    } catch {
+      return id;
+    }
+    const r = recordOf(parseJson(text));
+    const name = r === null ? "" : str(r["name"]);
+    return name.length > 0 ? name : id;
   }
 }

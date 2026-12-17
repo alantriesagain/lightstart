@@ -527,9 +527,16 @@ export class Hub {
     if (bearerOf(req) !== this.token) return plain(res, 401, "unauthorized");
     const url = new RequestUrl(req.url ?? "/");
     if (req.method === "GET" && url.path === "/api/state") return json(res, 200, this.stateJson());
+    if (req.method === "GET" && url.path === "/api/projects") {
+      const projects: unknown[] = [];
+      for (const p of this.tasks.projects()) projects.push(p.toJson());
+      const v: unknown = { projects };
+      return json(res, 200, v);
+    }
     if (req.method === "GET" && url.path === "/api/tasks") {
+      const project = url.param("project");
       const tasks: unknown[] = [];
-      for (const t of this.tasks.list(url.param("project"))) tasks.push(t.toJson());
+      for (const t of project.length === 0 ? this.tasks.all() : this.tasks.list(project)) tasks.push(t.toJson());
       const v: unknown = { tasks };
       return json(res, 200, v);
     }
