@@ -1,0 +1,130 @@
+/**
+ * @file The explorer's entry: loads `blueprint.json` and `icons.json` beside the page, draws the
+ * shell (the bar with the breadcrumb, search and theme; the sidebar with the pages and the
+ * outline; the page; the inspector), and keeps it in step with the address and the keyboard.
+ */
+import { PALETTES } from "../svg.ts";
+import type { Blueprint } from "../types.ts";
+import { h, replace } from "./dom.ts";
+import { icon } from "./icons.ts";
+import { inspector } from "./inspector.ts";
+import { createMapPage, up } from "./map.ts";
+import { openSearch, outline } from "./nav.ts";
+import { decisionsPage, overviewPage, roadmapPage } from "./pages.ts";
+import { app, go, node, parseHash, pathOf, setRoute, subscribe, type Route } from "./state.ts";
+
+const THEME_KEY = "blueprint-theme";
+
+const applyTheme = (): void => {
+  document.documentElement.dataset["theme"] = app.theme;
+};
+
+const crumbs = (route: Route): HTMLElement => {
+  const items: Array<[string, Route]> = [["Overview", { page: "overview" }]];
+  if (route.page === "map") {
+    items.push(["Map", { page: "map" }]);
+    for (const step of route.focus ? pathOf(route.focus) : []) items.push([step.name, { page: "map", focus: step.id }]);
+  } else if (route.page !== "overview") {
+    items.push([route.page === "decisions" ? "Decisions" : "Roadmap", { page: route.page }]);
+  }
+  return h("nav.crumbs.top", { "aria-label": "Where you are" }, items.map(([label, target], index) => [
+    index ? h("span.sep", {}, icon("chevron-right")) : null,
+    index === items.length - 1
+      ? h("span.here", { "aria-current": "page" }, label)
+      : h("a", { href: "#", onclick: (event) => (event.preventDefault(), go(target)) }, label),
+  ]));
+};
+
+const boot = async (): Promise<void> => {
+  const [blueprint, icons] = await Promise.all([
+    fetch("blueprint.json").then((response) => response.json() as Promise<Blueprint>),
+    fetch("icons.json").then((response) => (response.ok ? (response.json() as Promise<Record<string, string>>) : {})),
+  ]);
+  app.blueprint = blueprint;
+  app.icons = icons;
+  const stored = localStorage.getItem(THEME_KEY);
+  app.theme = stored === "dark" || stored === "light" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  applyTheme();
+  document.title = `${blueprint.title} · blueprint`;
+  document.head.appendChild(h("style", {}, `:root[data-theme="light"] svg.bp{${PALETTES.light}} :root[data-theme="dark"] svg.bp{${PALETTES.dark}}`));
+
+  const map = createMapPage();
+  const bar = h("header.bar", {});
+  const sidebar = h("aside.sidebar", {});
+  const main = h("main.main", {});
+  const panel = h("aside.inspector", { "aria-label": "Inspector" });
+  document.body.replaceChildren(h("div.shell", {}, bar, sidebar, main, panel));
+
+  const pageLink = (label: string, glyph: string, target: Route, active: boolean): HTMLElement =>
+    h("a.page-link", { href: "#", class: active ? "active" : "", onclick: (event) => (event.preventDefault(), go(target)) }, icon(glyph), label);
+
+  const drawSidebar = (): void => {
+    const route = app.route;
+    replace(sidebar,
+      h("nav.pages", {},
+        pageLink("Overview", "house", { page: "overview" }, route.page === "overview"),
+        pageLink("Map", "map", { page: "map" }, route.page === "map"),
+        Object.keys(app.blueprint.decisions).length ? pageLink("Decisions", "scale", { page: "decisions" }, route.page === "decisions") : null,
+        Object.keys(app.blueprint.milestones).length ? pageLink("Roadmap", "flag", { page: "roadmap" }, route.page === "roadmap") : null,
+      ),
+      h("div.sidebar-title", {}, "Outline"),
+      outline(route),
+    );
+    sidebar.querySelector(".row.selected, .row.focus")?.scrollIntoView({ block: "nearest" });
+  };
+  document.addEventListener("outline-toggle", drawSidebar);
+
+  const draw = async (): Promise<void> => {
+    const route = app.route;
+    replace(bar,
+      h("a.brand", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "overview" })) }, app.blueprint.title),
+      crumbs(route),
+      h("div.bar-actions", {},
+        h("button.search-button", { onclick: openSearch, title: "Search (/ or ⌘K)" }, icon("search"), h("span", {}, "Search"), h("kbd", {}, "/")),
+        h("button.icon-button", {
+          title: app.theme === "dark" ? "Light theme" : "Dark theme",
+          onclick: () => {
+            app.theme = app.theme === "dark" ? "light" : "dark";
+            localStorage.setItem(THEME_KEY, app.theme);
+            applyTheme();
+            void draw();
+          },
+        }, icon(app.theme === "dark" ? "sun" : "moon")),
+      ),
+    );
+    drawSidebar();
+    const panelContent = inspector(route);
+    panel.hidden = !panelContent;
+    replace(panel, panelContent ? [h("button.icon-button.close", { title: "Close", onclick: () => route.page === "map" && go({ page: "map", ...(route.focus ? { focus: route.focus } : {}) }, true) }, icon("x")), panelContent] : null);
+    document.body.dataset["page"] = route.page;
+    if (route.page === "map") {
+      if (main.firstChild !== map.element) replace(main, map.element);
+      await map.show(route);
+    } else {
+      replace(main, route.page === "overview" ? overviewPage() : route.page === "decisions" ? decisionsPage(route.select) : roadmapPage(route.select));
+      main.scrollTop = 0;
+      if ("select" in route && route.select) document.getElementById(`${route.page === "decisions" ? "d" : "m"}-${route.select}`)?.scrollIntoView({ block: "start" });
+    }
+  };
+
+  subscribe(() => void draw());
+  addEventListener("popstate", () => setRoute(parseHash(location.hash)));
+  addEventListener("hashchange", () => setRoute(parseHash(location.hash)));
+  addEventListener("keydown", (event) => {
+    const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (typing) return;
+    if (event.key === "/" || (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey))) {
+      event.preventDefault();
+      openSearch();
+    } else if (event.key === "Escape" && app.route.page === "map") {
+      up(app.route);
+    } else if (event.key === "Enter" && app.route.page === "map" && app.route.select && (node(app.route.select)?.children.length ?? 0) > 0) {
+      go({ page: "map", focus: app.route.select });
+    }
+  });
+  setRoute(parseHash(location.hash));
+};
+
+boot().catch((error: unknown) => {
+  document.body.replaceChildren(h("p.boot-error", {}, `The blueprint could not be loaded: ${String(error)}`));
+});

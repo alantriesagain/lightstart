@@ -136,18 +136,46 @@ try {
   const root = project();
   write(root, "blueprints/blueprint.js", 'export default { title: "Built" };\n');
   write(root, "blueprints/model/a.js", 'export default { nodes: { a: { kind: "system", summary: "A" }, b: { kind: "component", parent: "a", summary: "B" } } };\n');
+  write(root, "blueprints/site/svg/old.light.svg", "<svg/>\n");
+  write(root, "blueprints/site/views/old.svg", "<svg/>\n");
+  write(root, "blueprints/site/svg/keep.txt", "keep\n");
   try {
     const built = await buildBlueprint(root);
     eq("a clean build succeeds", String(built.ok), "true");
-    eq("a build writes blueprint.json and MODEL.md", JSON.stringify(built.written), '["blueprints/site/blueprint.json","blueprints/MODEL.md"]');
     eq(
-      "a build counts every record type",
+      "a build writes blueprint.json, MODEL.md and each view's SVGs",
+      JSON.stringify(built.written),
+      JSON.stringify([
+        "blueprints/site/blueprint.json",
+        "blueprints/MODEL.md",
+        "blueprints/site/svg/map.light.svg",
+        "blueprints/site/svg/map.dark.svg",
+        "blueprints/site/views/map.svg",
+        "blueprints/site/svg/map.a.light.svg",
+        "blueprints/site/svg/map.a.dark.svg",
+        "blueprints/site/views/map.a.svg",
+      ]),
+    );
+    eq(
+      "a build counts every record type and the views",
       JSON.stringify(built.counts),
-      '{"nodes":2,"links":0,"flows":0,"machines":0,"decisions":0,"milestones":0,"tours":0}',
+      '{"nodes":2,"links":0,"flows":0,"machines":0,"decisions":0,"milestones":0,"tours":0,"views":2}',
     );
     ok("blueprint.json holds the model", readFileSync(join(root, "blueprints/site/blueprint.json"), "utf8").includes('"title": "Built"'));
     const markdown = readFileSync(join(root, "blueprints/MODEL.md"), "utf8");
     ok("MODEL.md holds the tree and generated line", markdown.includes("`a`") && markdown.includes("light blueprint:build"));
+    ok(
+      "the build writes the light, dark and bare SVGs",
+      existsSync(join(root, "blueprints/site/svg/map.light.svg")) &&
+        existsSync(join(root, "blueprints/site/svg/map.dark.svg")) &&
+        existsSync(join(root, "blueprints/site/views/map.svg")),
+    );
+    ok(
+      "the build removes stale SVGs and keeps other files",
+      !existsSync(join(root, "blueprints/site/svg/old.light.svg")) &&
+        !existsSync(join(root, "blueprints/site/views/old.svg")) &&
+        existsSync(join(root, "blueprints/site/svg/keep.txt")),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -330,9 +330,18 @@ importers:
       '@lightstart/cli':
         specifier: workspace:*
         version: link:../cli
+      '@lightstart/design':
+        specifier: workspace:*
+        version: link:../design
+      '@lightstart/markdown':
+        specifier: workspace:*
+        version: link:../markdown
       elkjs:
         specifier: ^0.12.2
         version: 0.12.2
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
     devDependencies:
       '@lightstart/test':
         specifier: workspace:*

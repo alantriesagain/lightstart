@@ -34,8 +34,18 @@
     "markdown.ts",
     "inspect.ts",
     "build.ts",
+    "text.ts",
+    "scene.ts",
+    "layout.ts",
+    "svg.ts",
+    "icons.ts",
+    "views.ts",
+    "render.ts",
     "types.ts",
     "cli",
+    "explorer",
+    "site.ts",
+    "serve.ts",
     "test",
     "README.md",
     "AGENTS.md",
@@ -48,7 +58,10 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.157",
     "@lightstart/cli": "workspace:*",
-    "elkjs": "^0.12.2"
+    "@lightstart/design": "workspace:*",
+    "@lightstart/markdown": "workspace:*",
+    "elkjs": "^0.12.2",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@lightstart/test": "workspace:*",
