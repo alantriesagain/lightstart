@@ -46,7 +46,9 @@
     "./*": "./*"
   },
   "dependencies": {
-    "@lightstart/cli": "workspace:*"
+    "@iconify-json/lucide": "^1.2.157",
+    "@lightstart/cli": "workspace:*",
+    "elkjs": "^0.12.2"
   },
   "devDependencies": {
     "@lightstart/test": "workspace:*",
