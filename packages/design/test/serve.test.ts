@@ -63,6 +63,8 @@ const main = async (): Promise<void> => {
   try {
     canvas(project, "mobile");
     canvas(project, "admin");
+    mkdirSync(join(project, "design", "assets"), { recursive: true });
+    writeFileSync(join(project, "design", "assets", "paper.png"), "png");
     const server = await serveCanvases(project, { port: 0 });
     try {
       const index = await fetch(server.url);
@@ -79,6 +81,10 @@ const main = async (): Promise<void> => {
       eq("a canvas folder answers at /", String(directory.status), "200");
       ok("the folder opens its preview", (await directory.text()).includes("admin"));
 
+      const asset = await fetch(new URL("/assets/paper.png", server.url));
+      eq("a sibling design asset answers under design/", String(asset.status), "200");
+      eq("the asset carries its bytes", await asset.text(), "png");
+
       eq("an unknown canvas is 404", String((await fetch(new URL("/nope/", server.url))).status), "404");
 
       eq("a canvas added later is absent first", String((await fetch(new URL("/web/preview.html", server.url))).status), "404");
@@ -90,6 +96,24 @@ const main = async (): Promise<void> => {
     }
   } finally {
     rmSync(project, { recursive: true, force: true });
+  }
+
+  const fallback = mkdtempSync(join(tmpdir(), "light-design-serve-"));
+  try {
+    const dir = join(fallback, "design", "mobile");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "preview.html"), "<!doctype html><title>mobile</title>");
+    mkdirSync(join(fallback, "design", "assets"), { recursive: true });
+    writeFileSync(join(fallback, "design", "assets", "paper.png"), "png");
+    const server = await serveCanvas(dir, { port: 0 });
+    try {
+      const asset = await fetch(new URL("/assets/paper.png", server.url));
+      eq("a single canvas serves its sibling design folder", String(asset.status), "200");
+    } finally {
+      await server.close();
+    }
+  } finally {
+    rmSync(fallback, { recursive: true, force: true });
   }
 
   const hookRoot = mkdtempSync(join(tmpdir(), "light-design-serve-"));

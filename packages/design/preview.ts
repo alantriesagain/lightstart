@@ -1,7 +1,7 @@
 /**
- * @file The local preview page: the whole canvas laid out as claude.ai lays it out, each board in
- * an iframe where it sits, the notes beside them, and a zoom control. It is a layout preview, not
- * the canvas itself. Each iframe gets its board from a script once the page has loaded, never from
+ * @file The local preview page: the whole canvas laid out board by board, each board in an iframe
+ * where it sits, the notes beside them, and a zoom control. It is a layout preview, not the canvas
+ * itself. Each iframe gets its board from a script once the page has loaded, never from
  * its markup: Firefox gives a reloaded page's iframes back the documents they held before, by their
  * order, so after a build that adds or moves a board, the boards would sit under each other's names.
  */

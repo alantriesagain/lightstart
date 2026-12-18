@@ -30,6 +30,7 @@
     "canvas.ts",
     "check.ts",
     "contrast.ts",
+    "dedupe.ts",
     "guide.ts",
     "guide",
     "inspect.ts",

@@ -111,9 +111,9 @@ However a palette arrives, put most of the screen in the neutrals, spend the str
 
 ## Working a canvas
 
-A canvas is `design/<canvas>/`: a `build.mjs` and the source it reads (`directions.mjs`, `boards.mjs`) write the boards (`*.dc.html`), `canvas.json` and `BOARDS.md`; the CLI then writes `preview.html`. The full workflow, publishing included, is the `design-canvas` skill: `light design` installs it at `.claude/skills/design-canvas/SKILL.md`, and its source is `node_modules/@lightstart/design/skills/design-canvas.md`. Read it before touching a canvas. In short:
+A canvas is `design/<canvas>/`: a `build.mjs` and the source it reads (`directions.mjs`, `boards.mjs`) write the boards (`*.dc.html`), `canvas.json` and `BOARDS.md`; the CLI then shares repeated styles (`light-design-*.css`) and writes `preview.html`. The full workflow, publishing included, is the `design-canvas` skill: `light design` installs it at `.claude/skills/design-canvas/SKILL.md`, and its source is `node_modules/@lightstart/design/skills/design-canvas.md`. Read it before touching a canvas. In short:
 
-1. **Edit the source only.** The boards, `canvas.json`, `BOARDS.md` and `preview.html` are outputs; an edit to them is lost at the next build.
+1. **Edit the source only.** The boards, `light-design-*.css`, `canvas.json`, `BOARDS.md` and `preview.html` are outputs; an edit to them is lost at the next build.
 2. **Build through the CLI:** `light design:build <canvas>` from the project's root. Never `node build.mjs`: it writes the boards but not `preview.html`, so the owner's preview keeps showing the old boards and a new band seems missing.
 3. **Look:** `light design <canvas>` serves the preview; `light design:render <canvas> <board...>` writes `design/renders/<canvas>/<board>.png`. Open the PNGs before calling a screen done.
 4. **Check:** `light design:check <canvas> <board...>`, and fix its errors.

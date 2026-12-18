@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { dedupeCanvas } from "./dedupe.ts";
 import { previewPage } from "./preview.ts";
 import type { BuildResult, CanvasIndex, CanvasInfo, CanvasSource } from "./types.ts";
 
@@ -86,7 +87,7 @@ export const writePreview = (dir: string): { file: string; boards: number } => {
 };
 
 /**
- * Run the canvas's `build.mjs`, then write the local preview.
+ * Run the canvas's `build.mjs`, share its repeated styles, then write the local preview.
  *
  * @param dir The canvas folder.
  * @returns Whether it built, its exit status, and the preview it wrote.
@@ -96,6 +97,7 @@ export const buildCanvas = (dir: string): BuildResult => {
   const result = spawnSync(process.execPath, [BUILD], { cwd: dir, stdio: "inherit" });
   const status = result.status ?? 1;
   if (status !== 0) return { ok: false, status };
+  dedupeCanvas(dir);
   const preview = writePreview(dir);
   return { ok: true, status: 0, preview: preview.file, boards: preview.boards };
 };

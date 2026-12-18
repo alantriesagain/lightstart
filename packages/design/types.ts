@@ -57,6 +57,13 @@ export type BuildResult = {
   boards?: number;
 };
 
+/** What extracting a canvas's repeated styles answered. */
+export type DedupeResult = {
+  boards: number;
+  styles: number;
+  rewritten: number;
+};
+
 /** The port and host a canvas server listens on. */
 export type ServeOptions = {
   port?: number;

@@ -6,7 +6,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize, sep } from "node:path";
+import { basename, extname, join, normalize, sep } from "node:path";
 import { canvasDir, canvasNames } from "./canvas.ts";
 import type { CanvasServer, ServeOptions } from "./types.ts";
 
@@ -38,22 +38,33 @@ a:hover{outline:2px solid #111}
 </style></head><body><main><h1>Design canvases</h1><ul>${names.map((name) => `<li><a href="/${name}/preview.html">${name}</a></li>`).join("")}</ul></main></body></html>
 `;
 
-const answer = (root: string, pathname: string, req: IncomingMessage, res: ServerResponse): void => {
-  if (pathname === "/") pathname = "/preview.html";
+const resolve = (root: string, pathname: string): { file: string } | { status: number } => {
   let file: string;
   try {
     file = normalize(join(root, decodeURIComponent(pathname)));
   } catch {
-    res.writeHead(400);
-    res.end("Bad request");
+    return { status: 400 };
+  }
+  if (file !== root && !file.startsWith(root + sep)) return { status: 403 };
+  return { file };
+};
+
+const isFile = (file: string): boolean => existsSync(file) && statSync(file).isFile();
+
+const answer = (root: string, pathname: string, req: IncomingMessage, res: ServerResponse, fallback?: string): void => {
+  if (pathname === "/") pathname = "/preview.html";
+  let resolved = resolve(root, pathname);
+  if ("status" in resolved) {
+    res.writeHead(resolved.status);
+    res.end(resolved.status === 400 ? "Bad request" : "Forbidden");
     return;
   }
-  if (file !== root && !file.startsWith(root + sep)) {
-    res.writeHead(403);
-    res.end("Forbidden");
-    return;
+  let file = resolved.file;
+  if (!isFile(file) && fallback) {
+    resolved = resolve(fallback, pathname);
+    if ("file" in resolved && isFile(resolved.file)) file = resolved.file;
   }
-  if (!existsSync(file) || !statSync(file).isFile()) {
+  if (!isFile(file)) {
     res.writeHead(404);
     res.end("Not found");
     return;
@@ -108,6 +119,8 @@ const listen = async (
  */
 export const serveCanvas = (dir: string, { port = 5097, host = "127.0.0.1" }: ServeOptions = {}): Promise<CanvasServer> => {
   const root = normalize(dir);
+  const parent = normalize(join(root, ".."));
+  const fallback = basename(parent) === "design" ? parent : undefined;
   return listen((req, res) => {
     let pathname: string;
     try {
@@ -117,7 +130,7 @@ export const serveCanvas = (dir: string, { port = 5097, host = "127.0.0.1" }: Se
       res.end("Bad request");
       return;
     }
-    answer(root, pathname, req, res);
+    answer(root, pathname, req, res, fallback);
   }, { port, host });
 };
 
@@ -148,12 +161,11 @@ export const serveCanvases = (projectDir: string, { port = 5097, host = "127.0.0
     const segments = pathname.split("/").filter(Boolean);
     const name = segments[0] || "";
     if (!names.includes(name)) {
-      res.writeHead(404);
-      res.end("Not found");
+      answer(normalize(join(projectDir, "design")), pathname, req, res);
       return;
     }
     const rest = segments.slice(1);
-    answer(normalize(canvasDir(projectDir, name)), rest.length ? `/${rest.join("/")}` : "/", req, res);
+    answer(normalize(canvasDir(projectDir, name)), rest.length ? `/${rest.join("/")}` : "/", req, res, normalize(join(projectDir, "design")));
   }, { port, host, path: "/" });
 
 /**

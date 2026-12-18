@@ -5,6 +5,7 @@
  */
 export { buildCanvas, canvasDir, canvasInfo, canvasNames, projectRoot, readCanvasIndex, writePreview } from "./canvas.ts";
 export { checkBoard, RULES } from "./check.ts";
+export { dedupeCanvas } from "./dedupe.ts";
 export { composite, contrastRatio, fromOklch, parseColor, readable, relativeLuminance, toHex, toOklch } from "./contrast.ts";
 export { DESIGN_GUIDE_END, DESIGN_GUIDE_START, DESIGN_SKILL_SOURCE, designGuideTemplate, designSkillTemplate, refreshDesignGuide, refreshDesignSkill, writeDesignGuide, writeDesignSkill } from "./guide.ts";
 export { inspectCanvas, inspectPlan } from "./inspect.ts";
@@ -24,6 +25,7 @@ export type {
   CanvasInfo,
   CanvasServer,
   CanvasSource,
+  DedupeResult,
   LayoutBand,
   LayoutBoard,
   LayoutCanvas,

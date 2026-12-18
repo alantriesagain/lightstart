@@ -13,7 +13,7 @@ A canvas is a set of screens the owner reviews and edits, under `design/<canvas>
 
 - `design/<canvas>/build.mjs` is the build entry, and `directions.mjs` or `boards.mjs` is the canvas's source. It writes the boards, `canvas.json` and `canvas/project/` (gitignored), which is what gets published.
 - The source is what you edit: `directions.mjs` for a phone canvas, or `boards.mjs`, a shell and a stylesheet for a canvas composed in rows. A build that uses `layoutCanvas` keeps its bands in the source it passes it.
-- `BOARDS.md`, the generated `*.dc.html`, `canvas.json`, `canvas/project/` and `preview.html` are outputs. Do not edit them by hand.
+- `BOARDS.md`, the generated `*.dc.html`, `light-design-*.css`, `canvas.json`, `canvas/project/` and `preview.html` are outputs. Do not edit them by hand. The build links repeated styles from `light-design-*.css` files beside the boards.
 - Photos live in `assets.json` by uploaded address for a canvas that uses them, or are already blob addresses in the shell that draws them. Upload a new photo to the canvas first.
 
 ## Commands
@@ -53,13 +53,13 @@ A feature change updates its canvas band in the same change. A new screen is lin
 2. Diff it against the committed `canvas.json`. The owner edits on the canvas: boards moved or deleted, a note made wider.
 3. Port those edits into the source, then copy the live file over `canvas.json`.
 4. Run `light design <canvas> --build`.
-5. Publish to the canvas URL with `root` set to `design/<canvas>/canvas`, `file_path` to `canvas/project/canvas.json`, every changed `project/*.dc.html` in `files`, and `null` for a board that was removed. A publish against a stale index is refused: read the live file again and merge.
+5. Publish to the canvas URL with `root` set to `design/<canvas>/canvas`, `file_path` to `canvas/project/canvas.json`, every changed `project/*.dc.html` and `project/light-design-*.css` in `files`, and `null` for a board that was removed. A publish against a stale index is refused: read the live file again and merge.
 
 Without the review tools, stop after step 4 and report what is ready. Do not claim a canvas was published.
 
 ## Never
 
-- Never edit a generated board, `canvas.json`, `BOARDS.md` or `preview.html`.
+- Never edit a generated board, `light-design-*.css`, `canvas.json`, `BOARDS.md` or `preview.html`.
 - Never run a canvas's `build.mjs` yourself: `light design:build <canvas>` runs it and then writes `preview.html`; run alone, the preview keeps the old boards.
 - Never build, commit or stash another canvas than yours: another agent may be working on it.
 - Never put `design/` in the app's bundle folders.
