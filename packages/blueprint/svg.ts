@@ -53,7 +53,8 @@ const STATUS_LABEL: Record<Status, string> = {
   retired: "Retired",
 };
 
-const PALETTES: Record<ThemeName, string> = {
+/** The CSS variables of each palette, set on `svg.bp`; the explorer restyles inlined boards with them. */
+export const PALETTES: Record<ThemeName, string> = {
   light: `--bg:#f6f7f9;--frame:#eceff3;--frame-line:#d3d8df;--card:#ffffff;--ghost:#f9fafb;--line:#dde1e7;--ghost-line:#b9c0ca;
 --text:#101828;--text-2:#3d4757;--muted:#687385;--edge:#8a94a4;--edge-text:#3d4757;--shadow:rgba(16,24,40,.07);
 --person:#7357e8;--system:#2563d9;--container:#0b8577;--component:#4a59c9;--store:#b56a00;--external:#687385;--entity:#24804a;--group:#5b6878;

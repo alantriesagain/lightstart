@@ -1,14 +1,30 @@
 /**
  * @file `@lightstart/blueprint`: a project's software architecture as one model of nodes, links,
- * flows and state machines, loaded, merged, checked, inspected and built as `blueprint.json` and
- * `MODEL.md`.
+ * flows and state machines, loaded, merged, checked, inspected, built as `blueprint.json`,
+ * `MODEL.md` and map SVGs, laid out in layers, drawn and rendered to PNG.
  */
 export { buildBlueprint } from "./build.ts";
 export { defineBlueprint, defineSource, part } from "./define.ts";
+export { lucideIcon } from "./icons.ts";
 export { inspectNode } from "./inspect.ts";
+export { layoutMap } from "./layout.ts";
+export type { Box, LayoutOptions, MapLayout, Point, Route } from "./layout.ts";
 export { blueprintsDir, loadBlueprint, projectRoot } from "./load.ts";
 export { modelMarkdown } from "./markdown.ts";
 export { mergeParts } from "./merge.ts";
+export { planRenders, renderPlan } from "./render.ts";
+export type { RenderPlan, RenderTarget } from "./render.ts";
+export { CARD, mapScene, mapViewId, mapViews } from "./scene.ts";
+export type { MapScene, SceneCard, SceneEdge, SceneRole } from "./scene.ts";
+export { KIND_ICONS, renderMapSvg } from "./svg.ts";
+export type { SvgOptions, ThemeName } from "./svg.ts";
+export { ellipsize, measure, wrap } from "./text.ts";
+export type { TextStyle } from "./text.ts";
 export { RULES, validateBlueprint } from "./validate.ts";
 export type { RuleInfo } from "./validate.ts";
+export { renderViews } from "./views.ts";
+export type { RenderedView } from "./views.ts";
 export type * from "./types.ts";
+export { EXPLORER_FILES, siteIcons, writeExplorer } from "./site.ts";
+export { serveBlueprint, serveUntilSignal } from "./serve.ts";
+export type { BlueprintServer, ServeOptions } from "./serve.ts";
