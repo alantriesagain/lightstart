@@ -23,6 +23,8 @@ export const UI_ICONS = [
   "flag",
   "file-code",
   "corner-left-up",
+  "workflow",
+  "refresh-cw",
 ] as const;
 
 /**

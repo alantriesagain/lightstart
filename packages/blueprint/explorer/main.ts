@@ -8,6 +8,7 @@ import type { Blueprint } from "../types.ts";
 import { h, replace } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { inspector } from "./inspector.ts";
+import { createFlowPage, createLifecyclePage, flowPanel, flowsList, lifecyclePanel, lifecyclesList } from "./flows.ts";
 import { createMapPage, up } from "./map.ts";
 import { openSearch, outline } from "./nav.ts";
 import { decisionsPage, overviewPage, roadmapPage } from "./pages.ts";
@@ -24,6 +25,10 @@ const crumbs = (route: Route): HTMLElement => {
   if (route.page === "map") {
     items.push(["Map", { page: "map" }]);
     for (const step of route.focus ? pathOf(route.focus) : []) items.push([step.name, { page: "map", focus: step.id }]);
+  } else if (route.page === "flows" || route.page === "lifecycles") {
+    items.push([route.page === "flows" ? "Flows" : "Lifecycles", { page: route.page }]);
+    const title = route.id ? (route.page === "flows" ? app.blueprint.flows[route.id]?.title : app.blueprint.machines[route.id]?.title) : undefined;
+    if (route.id && title) items.push([title, { page: route.page, id: route.id }]);
   } else if (route.page !== "overview") {
     items.push([route.page === "decisions" ? "Decisions" : "Roadmap", { page: route.page }]);
   }
@@ -49,6 +54,8 @@ const boot = async (): Promise<void> => {
   document.head.appendChild(h("style", {}, `:root[data-theme="light"] svg.bp{${PALETTES.light}} :root[data-theme="dark"] svg.bp{${PALETTES.dark}}`));
 
   const map = createMapPage();
+  const flowPage = createFlowPage();
+  const lifecyclePage = createLifecyclePage();
   const bar = h("header.bar", {});
   const sidebar = h("aside.sidebar", {});
   const main = h("main.main", {});
@@ -64,6 +71,8 @@ const boot = async (): Promise<void> => {
       h("nav.pages", {},
         pageLink("Overview", "house", { page: "overview" }, route.page === "overview"),
         pageLink("Map", "map", { page: "map" }, route.page === "map"),
+        Object.keys(app.blueprint.flows).length ? pageLink("Flows", "workflow", { page: "flows" }, route.page === "flows") : null,
+        Object.keys(app.blueprint.machines).length ? pageLink("Lifecycles", "refresh-cw", { page: "lifecycles" }, route.page === "lifecycles") : null,
         Object.keys(app.blueprint.decisions).length ? pageLink("Decisions", "scale", { page: "decisions" }, route.page === "decisions") : null,
         Object.keys(app.blueprint.milestones).length ? pageLink("Roadmap", "flag", { page: "roadmap" }, route.page === "roadmap") : null,
       ),
@@ -93,13 +102,30 @@ const boot = async (): Promise<void> => {
       ),
     );
     drawSidebar();
-    const panelContent = inspector(route);
+    const panelContent =
+      route.page === "flows" && route.id && !route.select ? flowPanel(route)
+      : route.page === "lifecycles" && route.id ? lifecyclePanel(route)
+      : inspector(route);
     panel.hidden = !panelContent;
-    replace(panel, panelContent ? [h("button.icon-button.close", { title: "Close", onclick: () => route.page === "map" && go({ page: "map", ...(route.focus ? { focus: route.focus } : {}) }, true) }, icon("x")), panelContent] : null);
-    document.body.dataset["page"] = route.page;
+    const closePanel = (): void => {
+      if (route.page === "map") go({ page: "map", ...(route.focus ? { focus: route.focus } : {}) }, true);
+      else if (route.page === "flows" && route.select) go({ page: "flows", ...(route.id ? { id: route.id } : {}), ...(route.depth ? { depth: route.depth } : {}) }, true);
+      else panel.hidden = true;
+    };
+    replace(panel, panelContent ? [h("button.icon-button.close", { title: "Close", onclick: closePanel }, icon("x")), panelContent] : null);
+    document.body.dataset["page"] = (route.page === "flows" || route.page === "lifecycles") && route.id ? "map" : route.page;
     if (route.page === "map") {
       if (main.firstChild !== map.element) replace(main, map.element);
       await map.show(route);
+    } else if (route.page === "flows" && route.id) {
+      if (main.firstChild !== flowPage.element) replace(main, flowPage.element);
+      await flowPage.show(route);
+    } else if (route.page === "lifecycles" && route.id) {
+      if (main.firstChild !== lifecyclePage.element) replace(main, lifecyclePage.element);
+      await lifecyclePage.show(route);
+    } else if (route.page === "flows" || route.page === "lifecycles") {
+      replace(main, route.page === "flows" ? flowsList() : lifecyclesList());
+      main.scrollTop = 0;
     } else {
       replace(main, route.page === "overview" ? overviewPage() : route.page === "decisions" ? decisionsPage(route.select) : roadmapPage(route.select));
       main.scrollTop = 0;

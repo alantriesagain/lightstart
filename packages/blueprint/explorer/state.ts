@@ -5,10 +5,15 @@
  */
 import type { Blueprint, BlueprintNode, Status } from "../types.ts";
 
-/** Where the explorer is. `select` names a node, `edge` a drawn edge (`from->to`). */
+/**
+ * Where the explorer is. \`select\` names a node, \`edge\` a drawn edge (\`from->to\`), \`flow\` a
+ * flow lit on the map, \`depth\` the level a flow is drawn at.
+ */
 export type Route =
   | { page: "overview" }
-  | { page: "map"; focus?: string; select?: string; edge?: string }
+  | { page: "map"; focus?: string; select?: string; edge?: string; flow?: string }
+  | { page: "flows"; id?: string; depth?: number; select?: string }
+  | { page: "lifecycles"; id?: string; select?: string }
   | { page: "decisions"; select?: string }
   | { page: "roadmap"; select?: string };
 
@@ -51,7 +56,15 @@ export const parseHash = (hash: string): Route => {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   const select = params.get("n") ?? undefined;
   const edge = params.get("e") ?? undefined;
-  if (parts[0] === "map") return { page: "map", ...(parts[1] ? { focus: parts[1] } : {}), ...(select ? { select } : {}), ...(edge ? { edge } : {}) };
+  const flow = params.get("f") ?? undefined;
+  const depth = Number(params.get("d"));
+  if (parts[0] === "map") {
+    return { page: "map", ...(parts[1] ? { focus: parts[1] } : {}), ...(select ? { select } : {}), ...(edge ? { edge } : {}), ...(flow ? { flow } : {}) };
+  }
+  if (parts[0] === "flows") {
+    return { page: "flows", ...(parts[1] ? { id: parts[1] } : {}), ...(Number.isInteger(depth) && depth > 0 ? { depth } : {}), ...(select ? { select } : {}) };
+  }
+  if (parts[0] === "lifecycles") return { page: "lifecycles", ...(parts[1] ? { id: parts[1] } : {}), ...(select ? { select } : {}) };
   if (parts[0] === "decisions") return { page: "decisions", ...(select ? { select } : {}) };
   if (parts[0] === "roadmap") return { page: "roadmap", ...(select ? { select } : {}) };
   return { page: "overview" };
@@ -62,8 +75,11 @@ export const formatHash = (route: Route): string => {
   const query = new URLSearchParams();
   if ("select" in route && route.select) query.set("n", route.select);
   if (route.page === "map" && route.edge) query.set("e", route.edge);
+  if (route.page === "map" && route.flow) query.set("f", route.flow);
+  if (route.page === "flows" && route.depth) query.set("d", String(route.depth));
   const tail = query.size ? `?${query.toString()}` : "";
   if (route.page === "map") return `#/map${route.focus ? `/${encodeURIComponent(route.focus)}` : ""}${tail}`;
+  if ((route.page === "flows" || route.page === "lifecycles") && route.id) return `#/${route.page}/${encodeURIComponent(route.id)}${tail}`;
   if (route.page === "overview") return "#/";
   return `#/${route.page}${tail}`;
 };

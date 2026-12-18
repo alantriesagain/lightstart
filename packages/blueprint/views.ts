@@ -1,10 +1,13 @@
 /**
- * @file Rendering every map level of a blueprint as SVG: light and dark with the board's header,
- * and a bare light one for the explorer to frame itself. Levels render one after another, in
- * `mapViews` order, so the result is deterministic. Node-only.
+ * @file Rendering every view of a blueprint as SVG (each map level, each flow as written, each
+ * state machine): light and dark with the board's header, and a bare light one for the explorer to
+ * frame itself. Views render one after another, map levels first in \`mapViews\` order, then flows
+ * and machines in model order, so the result is deterministic. Node-only.
  */
 import { lucideIcon } from "./icons.ts";
+import { flowViewId, layoutFlow, renderFlowSvg } from "./flow.ts";
 import { layoutMap } from "./layout.ts";
+import { layoutMachine, renderMachineSvg } from "./machine.ts";
 import { mapScene, mapViews } from "./scene.ts";
 import { renderMapSvg } from "./svg.ts";
 import type { Blueprint } from "./types.ts";
@@ -18,10 +21,10 @@ export type RenderedView = {
 };
 
 /**
- * Render every map level of a blueprint.
+ * Render every view of a blueprint: its map levels, its flows as written and its state machines.
  *
  * @param blueprint The merged model.
- * @returns Each level's id and its light, dark and bare SVG documents, in `mapViews` order.
+ * @returns Each view's id and its light, dark and bare SVG documents.
  */
 export const renderViews = async (blueprint: Blueprint): Promise<RenderedView[]> => {
   const views: RenderedView[] = [];
@@ -35,6 +38,27 @@ export const renderViews = async (blueprint: Blueprint): Promise<RenderedView[]>
       light: renderMapSvg(layout, { theme: "light", icon: lucideIcon }),
       dark: renderMapSvg(layout, { theme: "dark", icon: lucideIcon }),
       bare: renderMapSvg(layout, { theme: "light", icon: lucideIcon, bare: true }),
+    });
+  }
+  for (const id of Object.keys(blueprint.flows)) {
+    const layout = layoutFlow(blueprint, id);
+    if (!layout) continue;
+    views.push({
+      id: flowViewId(id),
+      light: renderFlowSvg(layout, { theme: "light", icon: lucideIcon }),
+      dark: renderFlowSvg(layout, { theme: "dark", icon: lucideIcon }),
+      bare: renderFlowSvg(layout, { theme: "light", icon: lucideIcon, bare: true }),
+    });
+  }
+  for (const id of Object.keys(blueprint.machines)) {
+    const layout = await layoutMachine(blueprint, id);
+    if (!layout) continue;
+    const owner = blueprint.nodes[layout.machine.of ?? ""]?.name;
+    views.push({
+      id: layout.id,
+      light: renderMachineSvg(layout, { theme: "light", icon: lucideIcon }, owner),
+      dark: renderMachineSvg(layout, { theme: "dark", icon: lucideIcon }, owner),
+      bare: renderMachineSvg(layout, { theme: "light", icon: lucideIcon, bare: true }, owner),
     });
   }
   return views;

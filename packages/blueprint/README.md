@@ -3,8 +3,8 @@
 A project's software architecture as one model: a tree of nodes (people, external systems, systems, containers, components, stores, entities and groups) with links between nodes at any depth, flows, state machines, zones, decisions, milestones and tours. A project keeps the model under `blueprints/`; light loads its parts and sources, merges them into one deterministic model, checks it, prints it as `MODEL.md`, inspects one node, writes `blueprint.json` and draws each map level as SVG.
 
 ```bash
-light blueprint                        # build and print the summary and findings
-light blueprint:build                  # write blueprint.json, MODEL.md and the map SVGs
+light blueprint [--build] [--port 5190] [--host 127.0.0.1]   # build, then serve the explorer
+light blueprint:build                                        # write blueprint.json, MODEL.md and the site
 light blueprint:check [--json] [--rules a,b]
 light blueprint:inspect <id>
 light blueprint:render [view...] [--theme light|dark]
@@ -200,8 +200,8 @@ A source's `run(ctx)` receives a `SourceContext` whose paths are relative to the
 
 ## Commands
 
-- `light blueprint` builds the blueprint, prints its findings and, when it built, the counts of every record type and the paths written.
-- `light blueprint:build` loads and checks the model. When there is no blueprint or any error it writes nothing and exits 1. Otherwise it writes `blueprints/site/blueprint.json` (`JSON.stringify(blueprint, null, 2)` plus a newline), `blueprints/MODEL.md` and every map level's SVGs, and prints the findings, written paths and counts.
+- `light blueprint [--build] [--port 5190] [--host 127.0.0.1]` builds the blueprint, prints its findings and counts, and unless `--build` is given serves `blueprints/site/` through `serveBlueprint`. It rebuilds 150 ms after a file under `blueprints/` changes, ignoring `site/`, `renders/` and `MODEL.md`, and reloads open pages through an event stream at `/__reload` injected into the served `index.html` only. A rebuild with errors keeps the last good site and reports them. The port takes the next of 20 when busy; `0` asks the system, and the host defaults to `127.0.0.1`. `serveUntilSignal` closes the server on SIGINT or SIGTERM.
+- `light blueprint:build` loads and checks the model. When there is no blueprint or any error it writes nothing and exits 1. Otherwise it writes `blueprints/site/blueprint.json` (`JSON.stringify(blueprint, null, 2)` plus a newline), `blueprints/MODEL.md`, every map level's SVGs and the explorer's `index.html`, `explorer.css`, `explorer.js` and `icons.json`, and prints the findings, written paths and counts.
 - `light blueprint:check [--json] [--rules a,b]` loads and checks without writing. `--json` prints the findings array; `--rules` keeps only the named rules. Any error exits 1; warnings only report.
 - `light blueprint:inspect <id>` prints one node with its tree path, details, fields, children, links in and out, flows, machines, decisions, tours and notes. An unknown id exits 1 and lists up to five node ids containing the given text.
 - `light blueprint:render [view...] [--theme light|dark]` builds first, then renders the named views or every view in the chosen theme (default `light`) to `blueprints/renders/<id>.png` through Playwright. An unknown view name exits 1 and lists the valid view ids.
@@ -253,4 +253,27 @@ Before writing, a build removes stale `*.svg` files in `blueprints/site/svg` and
 
 Every finding has `rule`, `severity`, `message`, and `at` (the origin file) and `id` when it is about a record.
 
-The explorer site and README diagrams come next (issue #395).
+## The explorer
+
+`blueprints/site/` holds a static explorer for the model. The route lives in the address hash, so every link and asset is relative and the site works from a local server or any host under any path.
+
+- `#/` is the overview: the title, summary, counts by kind, the status bar, the top map, "Start here" cards for the children of root systems, milestones, and decisions.
+- `#/map` shows the top map level, and `#/map/<focus>` shows the level whose frame is that node; `?n=<node>` selects a node and `?e=<from->to>` selects a drawn edge.
+- `#/decisions` lists the decisions with the selected one open; `#/roadmap` lists milestones in order with the parts each touches.
+
+On the map, drag pans and the wheel or a pinch zooms. The view fits the board no smaller than 0.5, so a wide level starts at its upstream edge. Hovering a card lights its links and fades the rest. A click selects a card or an edge; double-clicking a card with children zooms into it as the next level's frame, and double-clicking a neighbour goes to the neighbour's level. Esc clears the selection, then goes up a level; Enter opens the selected card. The All, Now and Next lens fades planned work or built work.
+
+The inspector shows the selected node's kind, status, tree path, tech, summary, an Open action when it has children, notes rendered as Markdown through `@lightstart/markdown` with no raw HTML, what is inside it, its fields, what it talks to and what is used by with each link's label, `via` and kind, flows, lifecycle, decisions, milestone, zones, source and tags. A selected edge shows the links rolled into it. The sidebar holds the outline of the tree, and `/` or ⌘K opens search over nodes, decisions and milestones. Light and dark themes follow the system, with a toggle kept in `localStorage`; the inlined boards are restyled through the `PALETTES` exported by `svg.ts`.
+
+## Publishing
+
+`blueprints/site/` is a complete static site: `index.html`, `explorer.css`, `explorer.js`, `icons.json` (`siteIcons`, the Lucide icons for each kind, each node's `icon` and the explorer's controls), `blueprint.json`, the bare `views/<id>.svg` boards and the themed `svg/<id>.light.svg` and `svg/<id>.dark.svg` boards. Copy or deploy the folder as-is to any static host or path, commit it to the repository, or build it in CI.
+
+For a README diagram, use the boards with their header and `<picture>` with `prefers-color-scheme`:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="blueprints/site/svg/map.dark.svg" />
+  <img src="blueprints/site/svg/map.light.svg" alt="The architecture map" />
+</picture>
+```

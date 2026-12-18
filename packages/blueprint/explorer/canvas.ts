@@ -11,8 +11,11 @@ export type Box = { x: number; y: number; w: number; h: number };
 export type Canvas = {
   element: HTMLElement;
   layer: HTMLElement;
-  /** Fit `box` into the view, or the board, no smaller than readable; animated over `ms`. */
-  fit(box?: Box, ms?: number): Promise<void>;
+  /**
+   * Fit \`box\` into the view, or the board no smaller than \`readable\` (0.5 by default), a board
+   * too big starting at its top-left; animated over \`ms\`.
+   */
+  fit(box?: Box, ms?: number, readable?: number): Promise<void>;
   /** Show `box` at `scale` around its centre; animated over `ms`. */
   focusOn(box: Box, scale: number, ms?: number): Promise<void>;
   zoomBy(factor: number): void;
@@ -158,13 +161,13 @@ export const createCanvas = (): Canvas => {
   return {
     element,
     layer,
-    fit(box, ms = 0) {
+    fit(box, ms = 0, readable = READABLE) {
       const rect = element.getBoundingClientRect();
       const area = box ?? { x: 0, y: 0, w: size.w, h: size.h };
       const pad = 32;
       const whole = Math.min(1.25, (rect.width - pad * 2) / area.w, (rect.height - pad * 2) / area.h);
-      if (box || whole >= READABLE) return animate(...target(area, clamp(whole)), ms);
-      const s = READABLE;
+      if (box || whole >= readable) return animate(...target(area, clamp(whole)), ms);
+      const s = readable;
       const ty = area.h * s <= rect.height - pad * 2 ? rect.height / 2 - (area.y + area.h / 2) * s : pad - area.y * s;
       return animate(pad - area.x * s, ty, s, ms);
     },

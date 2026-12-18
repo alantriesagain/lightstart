@@ -33,7 +33,8 @@ export const KIND_ICONS: Record<NodeKind, string> = {
   group: "layers",
 };
 
-const KIND_LABEL: Record<NodeKind, string> = {
+/** How each kind is named on a board. */
+export const KIND_LABEL: Record<NodeKind, string> = {
   person: "Person",
   external: "External",
   system: "System",
@@ -101,41 +102,71 @@ svg.bp .head{fill:var(--edge);}
 svg.bp .head.planned{fill:var(--planned);}
 svg.bp .label{fill:var(--bg);stroke:var(--line);stroke-width:1;}
 svg.bp .label-text{fill:var(--edge-text);font-size:${CARD.labelSize}px;}
+svg.bp .lane{fill:var(--card);stroke:var(--line);stroke-width:1;filter:url(#bp-shadow);}
+svg.bp .lifeline{stroke:var(--ghost-line);stroke-width:1.2;stroke-dasharray:3 4;}
+svg.bp .msg{fill:none;stroke:var(--text-2);stroke-width:1.3;}
+svg.bp .msg.reply{stroke:var(--muted);stroke-dasharray:5 4;}
+svg.bp .msg-head{fill:var(--text-2);}
+svg.bp .msg-head.open{fill:none;stroke:var(--text-2);stroke-width:1.3;}
+svg.bp .msg-text{fill:var(--text);font-size:12px;}
+svg.bp .step-no{fill:var(--muted);font-size:10.5px;font-weight:600;}
+svg.bp .via-text{fill:var(--muted);font-size:10px;}
+svg.bp .note-box{fill:var(--s-building-bg);stroke:var(--s-building);stroke-opacity:.35;}
+svg.bp .note-text{fill:var(--text);font-size:11.5px;}
+svg.bp .frame-box{fill:none;stroke:var(--frame-line);stroke-width:1.2;}
+svg.bp .frame-tab{fill:var(--frame);stroke:var(--frame-line);stroke-width:1.2;}
+svg.bp .frame-kind{fill:var(--text);font-size:10.5px;font-weight:700;letter-spacing:.04em;}
+svg.bp .frame-label{fill:var(--muted);font-size:11px;}
+svg.bp .divider-line{stroke:var(--frame-line);stroke-width:1.2;stroke-dasharray:5 4;}
+svg.bp .state{fill:var(--card);stroke:var(--line);stroke-width:1.2;filter:url(#bp-shadow);}
+svg.bp .state.current{stroke:var(--system);}
+svg.bp .state-ring{fill:none;stroke:var(--text-2);stroke-width:1.2;}
+svg.bp .state-name{fill:var(--text);font-size:13px;font-weight:600;}
+svg.bp .state-note{fill:var(--muted);font-size:11px;}
+svg.bp .initial{fill:var(--text-2);}
 ${(Object.keys(KIND_LABEL) as NodeKind[]).map((kind) => `svg.bp .k-${kind}{--k:var(--${kind});}`).join("\n")}
 ${(Object.keys(STATUS_LABEL) as Status[]).map((status) => `svg.bp .s-${status} .pill{fill:var(--s-${status}-bg);}svg.bp .s-${status} .pill-text{fill:var(--s-${status});}`).join("\n")}
 `;
 
-const HEADER = 72;
+/** The height of a board's title and breadcrumb above its drawing. */
+export const HEADER = 72;
 
-const escape = (text: string): string =>
+/** Text made safe for SVG text and attributes. */
+export const escape = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const n = (value: number): string => String(Math.round(value * 10) / 10);
+/** A coordinate with one decimal, as boards write them. */
+export const n = (value: number): string => String(Math.round(value * 10) / 10);
 
 const PLANNED: ReadonlySet<Status> = new Set<Status>(["next", "decided", "later"]);
 
-const statusClass = (status: Status): string =>
+/** The classes a status gives a drawn node: `s-<status>`, `planned`, `later`, `retired`. */
+export const statusClass = (status: Status): string =>
   [`s-${status}`, PLANNED.has(status) ? "planned" : "", status === "later" ? "later" : "", status === "retired" ? "retired" : ""]
     .filter(Boolean)
     .join(" ");
 
-const iconAt = (options: SvgOptions, name: string, x: number, y: number, size: number, cls: string): string => {
+/** A Lucide icon placed at a point and size, coloured by the class. */
+export const iconAt = (options: Pick<SvgOptions, "icon">, name: string, x: number, y: number, size: number, cls: string): string => {
   const body = options.icon(name);
   if (!body) return "";
   return `<svg class="${cls}" x="${n(x)}" y="${n(y)}" width="${size}" height="${size}" viewBox="0 0 24 24">${body}</svg>`;
 };
 
-const tile = (options: SvgOptions, kind: NodeKind, icon: string | undefined, x: number, y: number): string =>
+/** A kind's tinted icon tile at a point. */
+export const tile = (options: Pick<SvgOptions, "icon">, kind: NodeKind, icon: string | undefined, x: number, y: number): string =>
   `<rect class="tile" x="${n(x)}" y="${n(y)}" width="${CARD.icon}" height="${CARD.icon}" rx="6"/>` +
   iconAt(options, icon ?? KIND_ICONS[kind], x + 4, y + 4, 14, "icon");
 
-const pill = (status: Status, right: number, y: number): string => {
+/** A status pill ending at `right`. */
+export const pill = (status: Status, right: number, y: number): string => {
   const text = STATUS_LABEL[status].toUpperCase();
   const w = measure(text, { size: 10, weight: "bold" }) + 14;
   return `<rect class="pill" x="${n(right - w)}" y="${n(y)}" width="${n(w)}" height="18" rx="9"/><text class="pill-text" x="${n(right - w / 2)}" y="${n(y + 12.5)}" text-anchor="middle">${text}</text>`;
 };
 
-const lines = (cls: string, items: string[], x: number, y: number, step: number): string =>
+/** Lines of text, one `<text>` each, `step` apart. */
+export const lines = (cls: string, items: string[], x: number, y: number, step: number): string =>
   items.map((line, index) => `<text class="${cls}" x="${n(x)}" y="${n(y + index * step)}">${escape(line)}</text>`).join("");
 
 const memberCard = (options: SvgOptions, card: SceneCard, x: number, y: number): string => {
@@ -239,7 +270,8 @@ const routePath = (points: Point[], curved: boolean, trimStart: number, trimEnd:
   return `${d} L${n(last.x)} ${n(last.y)}`;
 };
 
-const arrowhead = (end: Point, before: Point, planned: boolean): string => {
+/** A filled arrowhead at `end`, pointing away from `before`. */
+export const arrowhead = (end: Point, before: Point, planned: boolean): string => {
   const length = Math.hypot(end.x - before.x, end.y - before.y) || 1;
   const ux = (end.x - before.x) / length;
   const uy = (end.y - before.y) / length;
@@ -273,6 +305,45 @@ const edge = (layout: MapLayout, item: SceneEdge): { line: string; label: string
   return { line, label };
 };
 
+/** What a board document holds around its drawing. */
+export type BoardDocument = {
+  id: string;
+  width: number;
+  height: number;
+  theme: ThemeName;
+  /** The breadcrumb over the title; with \`title\`, left out of a bare board. */
+  crumb: string;
+  title: string;
+  bare?: boolean;
+  /** The drawing, in coordinates below the header. */
+  body: string;
+};
+
+/**
+ * A standalone board: the stylesheet with the theme's palette, the shared shadow, the background,
+ * the header unless bare, and the drawing under it.
+ *
+ * @param board The board's id, size, theme, header and drawing.
+ * @returns The SVG markup.
+ */
+export const boardDocument = (board: BoardDocument): string => {
+  const top = board.bare ? 0 : HEADER;
+  const width = Math.max(board.width, board.bare ? 0 : 420);
+  const height = board.height + top;
+  const header = board.bare
+    ? ""
+    : `<text class="crumb" x="24" y="30">${escape(board.crumb)}</text><text class="title" x="24" y="56">${escape(board.title)}</text>`;
+  const shadowOpacity = board.theme === "dark" ? 0.5 : 0.08;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" class="bp" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" data-view="${escape(board.id)}">` +
+    `<defs><style>${STYLE(board.theme)}</style>` +
+    `<filter id="bp-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#101828" flood-opacity="${shadowOpacity}"/></filter></defs>` +
+    `<rect class="bg" width="100%" height="100%"/>` +
+    header +
+    `<g transform="translate(0 ${top})">${board.body}</g></svg>`
+  );
+};
+
 /**
  * Draw a placed map level as a standalone SVG document.
  *
@@ -282,13 +353,6 @@ const edge = (layout: MapLayout, item: SceneEdge): { line: string; label: string
  */
 export const renderMapSvg = (layout: MapLayout, options: SvgOptions): string => {
   const { scene } = layout;
-  const top = options.bare ? 0 : HEADER;
-  const width = Math.max(layout.w, options.bare ? 0 : 420);
-  const height = layout.h + top;
-  const header = options.bare
-    ? ""
-    : `<text class="crumb" x="24" y="30">${escape(["Map", ...scene.path.slice(0, -1).map((item) => item.name)].join("  ›  "))}</text>` +
-      `<text class="title" x="24" y="56">${escape(scene.title)}</text>`;
   const cards = scene.cards
     .map((card) => {
       const box = layout.cards[card.id]!;
@@ -296,18 +360,14 @@ export const renderMapSvg = (layout: MapLayout, options: SvgOptions): string => 
     })
     .join("");
   const edges = scene.edges.map((item) => edge(layout, item));
-  const shadowOpacity = options.theme === "dark" ? 0.5 : 0.08;
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" class="bp" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" data-view="${escape(scene.id)}">` +
-    `<defs><style>${STYLE(options.theme)}</style>` +
-    `<filter id="bp-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#101828" flood-opacity="${shadowOpacity}"/></filter></defs>` +
-    `<rect class="bg" width="100%" height="100%"/>` +
-    header +
-    `<g transform="translate(0 ${top})">` +
-    frame(options, layout) +
-    edges.map((item) => item.line).join("") +
-    cards +
-    edges.map((item) => item.label).join("") +
-    `</g></svg>`
-  );
+  return boardDocument({
+    id: scene.id,
+    width: layout.w,
+    height: layout.h,
+    theme: options.theme,
+    crumb: ["Map", ...scene.path.slice(0, -1).map((item) => item.name)].join("  ›  "),
+    title: scene.title,
+    ...(options.bare ? { bare: true } : {}),
+    body: frame(options, layout) + edges.map((item) => item.line).join("") + cards + edges.map((item) => item.label).join(""),
+  });
 };

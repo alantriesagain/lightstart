@@ -78,9 +78,11 @@ const nodePanel = (item: BlueprintNode): HTMLElement => {
       : null,
     section(`Talks to · ${around.out.length}`, around.out.length ? h("ul.links", {}, around.out.map(([link, other]) => linkRow(link, other, "out"))) : null),
     section(`Used by · ${around.in.length}`, around.in.length ? h("ul.links", {}, around.in.map(([link, other]) => linkRow(link, other, "in"))) : null),
-    section("Flows", flows.length ? h("ul.plain", {}, flows.map((flow) => h("li", {}, flow.title, h("span.muted", {}, ` · ${flow.participants.length} parts`)))) : null),
+    section("Flows", flows.length
+      ? h("ul.plain", {}, flows.map((flow) => h("li", {}, h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "flows", id: flow.id })) }, flow.title), h("span.muted", {}, ` · ${flow.participants.length} parts`))))
+      : null),
     section("Lifecycle", machines.length
-      ? machines.map((machine) => h("div.machine", {}, h("strong", {}, machine.title), h("div.states", {}, machine.states.map((state) => h("span.state", { class: state.final ? "final" : state.id === machine.initial ? "initial" : "" }, state.label)))))
+      ? machines.map((machine) => h("div.machine", {}, h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "lifecycles", id: machine.id })) }, machine.title), h("div.states", {}, machine.states.map((state) => h("span.state", { class: state.final ? "final" : state.id === machine.initial ? "initial" : "" }, state.label)))))
       : null),
     section("Decisions", decisions.length
       ? h("ul.plain", {}, decisions.map((decision) => h("li", {}, h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "decisions", select: decision.id })) }, decision.title), h("p.muted", {}, decision.choice))))
@@ -113,8 +115,9 @@ const edgePanel = (focus: string | undefined, edge: string): HTMLElement | null 
   );
 };
 
-/** The inspector for a map route's selection, or null when nothing is selected. */
+/** The inspector for a route's selected node or edge, or null when nothing is selected. */
 export const inspector = (route: Route): HTMLElement | null => {
+  if (route.page === "flows") return route.select && node(route.select) ? nodePanel(node(route.select)!) : null;
   if (route.page !== "map") return null;
   if (route.edge) return edgePanel(route.focus, route.edge);
   const item = node(route.select);
