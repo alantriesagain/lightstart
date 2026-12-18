@@ -24,6 +24,9 @@ importers:
       '@lightstart/auth':
         specifier: workspace:*
         version: link:packages/auth
+      '@lightstart/blueprint':
+        specifier: workspace:*
+        version: link:packages/blueprint
       '@lightstart/build':
         specifier: workspace:*
         version: link:packages/build
@@ -309,6 +312,22 @@ importers:
       '@lightstart/dev':
         specifier: workspace:*
         version: link:../dev
+      '@lightstart/test':
+        specifier: workspace:*
+        version: link:../test
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/blueprint:
+    dependencies:
+      '@lightstart/cli':
+        specifier: workspace:*
+        version: link:../cli
+    devDependencies:
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
