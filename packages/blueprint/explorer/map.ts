@@ -7,7 +7,7 @@ import { mapViewId } from "../scene.ts";
 import { createCanvas, type Box } from "./canvas.ts";
 import { h } from "./dom.ts";
 import { icon } from "./icons.ts";
-import { app, changed, go, node, routeTo, type Lens, type Route } from "./state.ts";
+import { app, changed, go, node, pathOf, routeTo, type Lens, type Route } from "./state.ts";
 
 type MapRoute = Extract<Route, { page: "map" }>;
 
@@ -113,6 +113,19 @@ export const createMapPage = (): MapPage => {
     for (const item of svg.querySelectorAll(".sel")) item.classList.remove("sel");
     if (route.select) svg.querySelector(`g.node[data-id="${CSS.escape(route.select)}"], g.focus[data-id="${CSS.escape(route.select)}"]`)?.classList.add("sel");
     if (route.edge) for (const item of svg.querySelectorAll(`[data-id="${CSS.escape(route.edge)}"]`)) item.classList.add("sel");
+    const flow = route.flow ? app.blueprint.flows[route.flow] : undefined;
+    svg.classList.toggle("flow-lit", !!flow);
+    for (const item of svg.querySelectorAll(".in-flow")) item.classList.remove("in-flow");
+    if (!flow) return;
+    const shown = new Map<string, string>();
+    for (const card of svg.querySelectorAll<SVGGElement>("g.node")) shown.set(card.dataset["id"] ?? "", card.dataset["id"] ?? "");
+    const cardOf = (id: string): string | undefined => pathOf(id).map((item) => item.id).reverse().find((candidate) => shown.has(candidate));
+    const lit = new Set(flow.participants.map(cardOf).filter((id): id is string => !!id));
+    for (const id of lit) svg.querySelector(`g.node[data-id="${CSS.escape(id)}"]`)?.classList.add("in-flow");
+    for (const link of svg.querySelectorAll<SVGGElement>("g.link, g.link-label")) {
+      const [from, to] = ends(link.dataset["id"] ?? "");
+      if (lit.has(from) && lit.has(to)) link.classList.add("in-flow");
+    }
   };
 
   const transition = async (from: MapRoute | null, to: MapRoute): Promise<void> => {
@@ -164,7 +177,7 @@ export const createMapPage = (): MapPage => {
     if (route.page !== "map") return;
     const target = (event.target as Element).closest("g.node, g.focus, g.link, g.link-label");
     const id = (target as SVGGElement | null)?.dataset["id"];
-    const base: MapRoute = { page: "map", ...(route.focus ? { focus: route.focus } : {}) };
+    const base: MapRoute = { page: "map", ...(route.focus ? { focus: route.focus } : {}), ...(route.flow ? { flow: route.flow } : {}) };
     if (!target || !id) go(base, true);
     else if (target.matches("g.link, g.link-label")) go({ ...base, edge: id }, true);
     else go({ ...base, select: id }, true);

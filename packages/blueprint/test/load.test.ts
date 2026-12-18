@@ -143,7 +143,7 @@ try {
     const built = await buildBlueprint(root);
     eq("a clean build succeeds", String(built.ok), "true");
     eq(
-      "a build writes blueprint.json, MODEL.md and each view's SVGs",
+      "a build writes blueprint.json, MODEL.md, each view's SVGs and the explorer",
       JSON.stringify(built.written),
       JSON.stringify([
         "blueprints/site/blueprint.json",
@@ -154,6 +154,10 @@ try {
         "blueprints/site/svg/map.a.light.svg",
         "blueprints/site/svg/map.a.dark.svg",
         "blueprints/site/views/map.a.svg",
+        "blueprints/site/index.html",
+        "blueprints/site/explorer.css",
+        "blueprints/site/explorer.js",
+        "blueprints/site/icons.json",
       ]),
     );
     eq(
