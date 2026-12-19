@@ -1,0 +1,89 @@
+{
+  "name": "@lightstart/blueprint",
+  "version": "0.1.0",
+  "description": "A project's software architecture as one model of nodes, links, flows and state machines, checked and built by light blueprint.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/blueprint"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "blueprint",
+    "architecture",
+    "model",
+    "explorer"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "pack": "node ../../scripts/release/pack.js ."
+  },
+  "files": [
+    "index.ts",
+    "define.ts",
+    "merge.ts",
+    "validate.ts",
+    "load.ts",
+    "sources.ts",
+    "markdown.ts",
+    "inspect.ts",
+    "build.ts",
+    "text.ts",
+    "scene.ts",
+    "layout.ts",
+    "svg.ts",
+    "icons.ts",
+    "views.ts",
+    "render.ts",
+    "types.ts",
+    "data.ts",
+    "flow.ts",
+    "machine.ts",
+    "guide.ts",
+    "guide",
+    "readme.ts",
+    "new.ts",
+    "templates",
+    "skills",
+    "cli",
+    "explorer",
+    "site.ts",
+    "serve.ts",
+    "test",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.157",
+    "@lightstart/cli": "workspace:*",
+    "@lightstart/design": "workspace:*",
+    "@lightstart/dev": "workspace:*",
+    "@lightstart/markdown": "workspace:*",
+    "elkjs": "^0.12.2",
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@lightstart/light": "workspace:*",
+    "@lightstart/test": "workspace:*",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  },
+  "native": {
+    "tooling": true
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

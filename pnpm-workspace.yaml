@@ -20,6 +20,7 @@ packages:
   - 'packages/app'
   - 'packages/build'
   - 'packages/design'
+  - 'packages/blueprint'
   - 'packages/sqlite'
   - 'packages/pty'
   - 'packages/markdown'

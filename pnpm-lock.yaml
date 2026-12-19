@@ -24,6 +24,9 @@ importers:
       '@lightstart/auth':
         specifier: workspace:*
         version: link:packages/auth
+      '@lightstart/blueprint':
+        specifier: workspace:*
+        version: link:packages/blueprint
       '@lightstart/build':
         specifier: workspace:*
         version: link:packages/build
@@ -309,6 +312,43 @@ importers:
       '@lightstart/dev':
         specifier: workspace:*
         version: link:../dev
+      '@lightstart/test':
+        specifier: workspace:*
+        version: link:../test
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/blueprint:
+    dependencies:
+      '@iconify-json/lucide':
+        specifier: ^1.2.157
+        version: 1.2.157
+      '@lightstart/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@lightstart/design':
+        specifier: workspace:*
+        version: link:../design
+      '@lightstart/dev':
+        specifier: workspace:*
+        version: link:../dev
+      '@lightstart/markdown':
+        specifier: workspace:*
+        version: link:../markdown
+      elkjs:
+        specifier: ^0.12.2
+        version: 0.12.2
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+    devDependencies:
+      '@lightstart/light':
+        specifier: workspace:*
+        version: link:../light
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
@@ -1853,6 +1893,9 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
+  elkjs@0.12.2:
+    resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
+
   encodeurl@2.0.1:
     resolution: {integrity: sha512-Ev/hIyePLZtpL98x562lvPtenrUfGr0lfaf44HFZ+hDEwso7ccV9QAZrEVLg0hxNAzygaAFxy2dYaAKKM0G06A==}
     engines: {node: '>= 0.8'}
@@ -3247,6 +3290,8 @@ snapshots:
       gopd: 1.2.0
 
   ee-first@1.1.1: {}
+
+  elkjs@0.12.2: {}
 
   encodeurl@2.0.1: {}
 

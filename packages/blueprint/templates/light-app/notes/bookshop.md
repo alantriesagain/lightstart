@@ -1,0 +1,1 @@
+The Bookshop system covers the customer-facing storefront, the orders service, the catalogue database and the components that send order updates. It talks to a payment provider outside the shop's control; the payment provider never sees the catalogue.

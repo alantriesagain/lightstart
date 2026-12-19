@@ -1,0 +1,7 @@
+{
+  "name": "@x/a",
+  "description": "Package A",
+  "dependencies": {
+    "@x/b": "workspace:*"
+  }
+}
