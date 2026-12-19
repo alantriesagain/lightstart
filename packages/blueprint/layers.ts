@@ -50,8 +50,8 @@ export const pointsOutward = (blueprint: Blueprint, link: BlueprintLink): boolea
 /** Links whose source sits in a layer nearer the core than their target: a dependency pointing outward. */
 export const outwardLinks = (blueprint: Blueprint): BlueprintLink[] => blueprint.links.filter((link) => pointsOutward(blueprint, link));
 
-/** A node's place on a ring. */
-export type RingSector = { id: string; node: BlueprintNode; a0: number; a1: number; lines: string[]; x: number; y: number };
+/** A node's place on a ring: its angles, its name in lines, and the point its links are drawn from. */
+export type RingSector = { id: string; node: BlueprintNode; a0: number; a1: number; lines: string[]; x: number; y: number; outward: number };
 
 /** A ring, or the core when `inner` is 0. */
 export type Ring = { layer: Identified<LayerInput>; index: number; inner: number; outer: number; sectors: RingSector[] };
@@ -63,8 +63,10 @@ export type RingCrossing = { from: string; to: string; links: BlueprintLink[] };
 export type LayersLayout = { id: string; title: string; w: number; h: number; cx: number; cy: number; rings: Ring[]; crossings: RingCrossing[] };
 
 const LABEL = { size: 12.5, line: 15, wrap: 112, pad: 26 };
+/** Names set along a ring: their size, the distance between lines, and the room around each. */
+const ARC = { size: 12, line: 13, badge: 11, pad: 18, edge: 9 };
 const TITLE = { size: 10.5 };
-const GAP_ARROW = 44;
+const GAP_ARROW = 36;
 const MARGIN = 56;
 
 const polar = (cx: number, cy: number, r: number, a: number): { x: number; y: number } => ({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
@@ -84,6 +86,20 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
     return { lines, w: Math.max(...lines.map((line) => measure(line, { size: LABEL.size, weight: "bold" }))), h: lines.length * LABEL.line };
   };
 
+  const shown = new Set(Object.values(members).flat().map((node) => node.id));
+  const crossings = new Map<string, RingCrossing>();
+  for (const link of outwardLinks(blueprint)) {
+    const from = layerMemberOf(blueprint, link.from, shown);
+    const to = layerMemberOf(blueprint, link.to, shown);
+    if (!from || !to || from === to) continue;
+    const key = `${from}->${to}`;
+    const crossing = crossings.get(key) ?? { from, to, links: [] };
+    crossing.links.push(link);
+    crossings.set(key, crossing);
+  }
+  const outward = new Map<string, number>();
+  for (const crossing of crossings.values()) outward.set(crossing.from, (outward.get(crossing.from) ?? 0) + crossing.links.length);
+
   const rings: Ring[] = [];
   let radius = 0;
   layers.forEach((layer, index) => {
@@ -97,22 +113,41 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
       const sectors: RingSector[] = [];
       let y = -tall / 2 + 26;
       nodes.forEach((node, at) => {
-        sectors.push({ id: node.id, node, a0: 0, a1: 0, lines: labels[at]!.lines, x: 0, y });
+        sectors.push({ id: node.id, node, a0: 0, a1: 0, lines: labels[at]!.lines, x: 0, y, outward: outward.get(node.id) ?? 0 });
         y += labels[at]!.h + 6;
       });
       rings.push({ layer, index, inner: 0, outer: r, sectors });
       radius = r;
       return;
     }
-    const thick = Math.max(70, ...labels.map((label) => label.w + LABEL.pad), 40);
-    const along = labels.reduce((sum, label) => sum + label.w + LABEL.pad, 0) + titleW + GAP_ARROW;
-    const inner = Math.max(radius, along / (2 * Math.PI) - thick / 2);
+    const style = { size: ARC.size, weight: "bold" as const };
+    const one = nodes.map((node) => ({ lines: [node.name], w: measure(node.name, style) }));
+    const two = nodes.map((node) => {
+      if (!/\s/.test(node.name.trim())) return { lines: [node.name], w: measure(node.name, style) };
+      const lines = wrap(node.name, Math.max(60, measure(node.name, style) / 2 + 24), style, 2);
+      return { lines, w: Math.max(...lines.map((line) => measure(line, style))) };
+    });
+    const set = one.map((label, position) => (label.w > 96 ? { ...two[position]! } : { ...label }));
+    const badged = nodes.some((node) => (outward.get(node.id) ?? 0) > 0);
+    const thickness = (): number => Math.max(...set.map((label) => label.lines.length)) * ARC.line + (badged ? ARC.badge : 0) + ARC.edge * 2;
+    const needed = (): number => set.reduce((sum, label) => sum + label.w + ARC.pad, 0) + titleW + GAP_ARROW;
+    let thick = thickness();
+    while (needed() > 2 * Math.PI * (radius + thick / 2)) {
+      let widest = -1;
+      set.forEach((label, position) => {
+        if (label.lines.length === 1 && two[position]!.lines.length === 2 && (widest === -1 || label.w > set[widest]!.w)) widest = position;
+      });
+      if (widest === -1) break;
+      set[widest] = { ...two[widest]! };
+      thick = thickness();
+    }
+    const inner = Math.max(radius, needed() / (2 * Math.PI) - thick / 2);
     if (inner > radius && rings.length) rings[rings.length - 1]!.outer = inner;
     const mid = inner + thick / 2;
     const titleArc = titleW / mid;
     const arrowArc = GAP_ARROW / mid;
     const free = 2 * Math.PI - titleArc - arrowArc;
-    const need = labels.map((label) => label.w + LABEL.pad);
+    const need = set.map((label) => label.w + ARC.pad);
     const total = need.reduce((sum, width) => sum + width, 0) || 1;
     const arcs = [
       { from: -Math.PI / 2 + titleArc / 2, to: Math.PI - arrowArc / 2 },
@@ -134,25 +169,13 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
       for (const position of ids) {
         const span = ((arc.to - arc.from) * need[position]!) / sum;
         const p = polar(0, 0, mid, a + span / 2);
-        sectors.push({ id: nodes[position]!.id, node: nodes[position]!, a0: a, a1: a + span, lines: labels[position]!.lines, x: p.x, y: p.y });
+        sectors.push({ id: nodes[position]!.id, node: nodes[position]!, a0: a, a1: a + span, lines: set[position]!.lines, x: p.x, y: p.y, outward: outward.get(nodes[position]!.id) ?? 0 });
         a += span;
       }
     }
     rings.push({ layer, index, inner, outer: inner + thick, sectors });
     radius = inner + thick;
   });
-
-  const shown = new Set(rings.flatMap((ring) => ring.sectors.map((sector) => sector.id)));
-  const crossings = new Map<string, RingCrossing>();
-  for (const link of outwardLinks(blueprint)) {
-    const from = layerMemberOf(blueprint, link.from, shown);
-    const to = layerMemberOf(blueprint, link.to, shown);
-    if (!from || !to || from === to) continue;
-    const key = `${from}->${to}`;
-    const crossing = crossings.get(key) ?? { from, to, links: [] };
-    crossing.links.push(link);
-    crossings.set(key, crossing);
-  }
 
   const size = 2 * (radius + MARGIN);
   const cx = size / 2;
@@ -164,6 +187,38 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
     }
   }
   return { id: LAYERS_VIEW, title: `${blueprint.title}: layers`, w: size, h: size + 40, cx, cy, rings, crossings: [...crossings.values()] };
+};
+
+/**
+ * A sector's name set along its ring: each line on its own arc, read left to right (the lower half
+ * runs the other way so it is not upside down), the outward count as a last, smaller line.
+ */
+const arcLabel = (cx: number, cy: number, ring: Ring, sector: RingSector): string => {
+  const mid = (ring.inner + ring.outer) / 2;
+  const angle = (sector.a0 + sector.a1) / 2;
+  const lower = Math.sin(angle) > 0.05;
+  const rows: Array<{ text: string; badge: boolean }> = sector.lines.map((text) => ({ text, badge: false }));
+  if (sector.outward) rows.push({ text: `↗ ${sector.outward} out`, badge: true });
+  const heights = rows.map((row) => (row.badge ? ARC.badge : ARC.line));
+  const total = heights.reduce((sum, height) => sum + height, 0);
+  let offset = total / 2;
+  return rows
+    .map((row, index) => {
+      const centre = offset - heights[index]! / 2;
+      offset -= heights[index]!;
+      const r = lower ? mid - centre : mid + centre;
+      const baseline = lower ? r + (row.badge ? 3.5 : 4) : r - (row.badge ? 3.5 : 4);
+      const [from, to] = lower ? [sector.a1, sector.a0] : [sector.a0, sector.a1];
+      const start = polar(cx, cy, baseline, from);
+      const end = polar(cx, cy, baseline, to);
+      const id = `bp-arc-${sector.id}-${index}`.replace(/[^A-Za-z0-9_-]/g, "-");
+      const large = sector.a1 - sector.a0 > Math.PI ? 1 : 0;
+      return (
+        `<path id="${id}" class="label-arc" d="M${n(start.x)} ${n(start.y)} A${n(baseline)} ${n(baseline)} 0 ${large} ${lower ? 0 : 1} ${n(end.x)} ${n(end.y)}"/>` +
+        `<text class="${row.badge ? "outward-count" : "ring-name"}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${escape(row.text)}</textPath></text>`
+      );
+    })
+    .join("");
 };
 
 const sectorPath = (cx: number, cy: number, inner: number, outer: number, a0: number, a1: number): string => {
@@ -201,10 +256,10 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
     const titleY = ring.inner === 0 ? cy - ring.outer + 22 : cy - titleR + 4;
     parts.push(`<text class="ring-title" x="${n(cx)}" y="${n(titleY)}" text-anchor="middle">${escape(ring.layer.title.toUpperCase())}</text>`);
     for (const sector of ring.sectors) {
-      const lines = sector.lines
-        .map((line, index) => `<text class="ring-name" x="${n(sector.x)}" y="${n(sector.y - ((sector.lines.length - 1) * 15) / 2 + 4.5 + index * 15)}" text-anchor="middle">${escape(line)}</text>`)
-        .join("");
       if (ring.inner === 0) {
+        const lines = sector.lines
+          .map((line, index) => `<text class="ring-name" x="${n(sector.x)}" y="${n(sector.y - ((sector.lines.length - 1) * 15) / 2 + 4.5 + index * 15)}" text-anchor="middle">${escape(line)}</text>`)
+          .join("");
         parts.push(`<g class="node ring-member ${statusClass(sector.node.status)}" data-id="${escape(sector.id)}">${lines}${badge(sector)}</g>`);
         continue;
       }
@@ -217,8 +272,7 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
         `<g class="node ring-member ${statusClass(sector.node.status)}" data-id="${escape(sector.id)}">` +
           `<path class="sector" d="${sectorPath(cx, cy, ring.inner, ring.outer, sector.a0, sector.a1)}"/>` +
           edges.join("") +
-          lines +
-          badge(sector) +
+          arcLabel(cx, cy, ring, sector) +
           `</g>`,
       );
     }
