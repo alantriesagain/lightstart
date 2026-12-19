@@ -49,6 +49,8 @@
     "guide.ts",
     "guide",
     "readme.ts",
+    "new.ts",
+    "templates",
     "skills",
     "cli",
     "explorer",
@@ -67,11 +69,13 @@
     "@iconify-json/lucide": "^1.2.157",
     "@lightstart/cli": "workspace:*",
     "@lightstart/design": "workspace:*",
+    "@lightstart/dev": "workspace:*",
     "@lightstart/markdown": "workspace:*",
     "elkjs": "^0.12.2",
     "esbuild": "^0.28.2"
   },
   "devDependencies": {
+    "@lightstart/light": "workspace:*",
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"

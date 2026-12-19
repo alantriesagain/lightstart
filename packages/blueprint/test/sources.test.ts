@@ -6,7 +6,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { done, eq, ok } from "@lightstart/test/assert.ts";
 import { loadBlueprint } from "../load.ts";
 import { lightApp, lightModels, workspace } from "../sources.ts";
@@ -247,7 +247,7 @@ try {
   cpSync(fixtures, root, { recursive: true });
   symlinkSync(join(repoRoot, "node_modules"), join(root, "node_modules"), "dir");
   writeFileSync(join(root, "package.json"), JSON.stringify({ name: "tmp-project", type: "module" }));
-  const sourcesUrl = pathToFileURL(join(repoRoot, "packages/blueprint/sources.ts")).href;
+  const sourcesUrl = new URL("../sources.ts", import.meta.url).href;
   write(
     root,
     "blueprints/blueprint.js",

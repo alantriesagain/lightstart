@@ -1,17 +1,10 @@
 /**
  * @file `light blueprint:render [view...] [--theme light|dark]`: build the blueprint, then render
- * each built map view's SVG to `blueprints/renders/<id>.png` through Playwright.
+ * each built view's SVG to `blueprints/renders/<id>.png` through Playwright.
  */
 import { relative } from "node:path";
 import { defineCommand } from "@lightstart/cli";
-import {
-  buildBlueprint,
-  loadBlueprint,
-  mapViews,
-  planRenders,
-  projectRoot,
-  renderPlan,
-} from "../../../index.ts";
+import { buildBlueprint, loadBlueprint, planRenders, projectRoot, renderPlan } from "../../../index.ts";
 import type { Finding } from "../../../index.ts";
 
 const formatFinding = (finding: Finding): string => {
@@ -21,7 +14,7 @@ const formatFinding = (finding: Finding): string => {
 };
 
 export default defineCommand({
-  description: "Build the project's blueprint and render its map views to PNG",
+  description: "Build the project's blueprint and render its views to PNG",
   usage: "light blueprint:render [view...] [--theme light|dark]",
   args: {
     views: { positional: true, rest: true, description: "View ids to render (default: every view)" },
@@ -34,7 +27,9 @@ export default defineCommand({
     if (!built.ok) return 1;
     const loaded = await loadBlueprint(projectDir);
     if (!loaded.blueprint) return 1;
-    const valid = mapViews(loaded.blueprint);
+    const valid = built.written
+      .filter((path) => path.startsWith("blueprints/site/views/") && path.endsWith(".svg"))
+      .map((path) => path.slice("blueprints/site/views/".length, -".svg".length));
     const only = views.filter((view) => typeof view === "string");
     const unknown = only.filter((view) => !valid.includes(view));
     if (unknown.length > 0) {

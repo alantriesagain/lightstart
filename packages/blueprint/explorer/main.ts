@@ -3,6 +3,8 @@
  * shell (the bar with the breadcrumb, search and theme; the sidebar with the pages and the
  * outline; the page; the inspector), and keeps it in step with the address and the keyboard.
  */
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
 import { PALETTES } from "../svg.ts";
 import type { Blueprint } from "../types.ts";
 import { h, replace } from "./dom.ts";

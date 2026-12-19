@@ -40,3 +40,4 @@ export { GUIDE_END, GUIDE_START, refreshGuide, refreshSkill, SKILL_SOURCE, write
 export type { RefreshStatus } from "./guide.ts";
 export { placeBlock, README_END, README_START, readmeBlock, writeReadme } from "./readme.ts";
 export type { ReadmeBlock } from "./readme.ts";
+export { copyTemplate, templateNames } from "./new.ts";
