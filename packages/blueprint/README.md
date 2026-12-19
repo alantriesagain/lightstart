@@ -8,6 +8,8 @@ light blueprint:build                                        # write blueprint.j
 light blueprint:check [--json] [--rules a,b]
 light blueprint:inspect <id>
 light blueprint:render [view...] [--theme light|dark]
+light blueprint:readme [view] [--file README.md] [--url <explorer url>]
+light blueprint:new [template] [--force]
 ```
 
 A project declares the package in `devDependencies`. The CLI discovers `cli/commands/blueprint*.ts` from `node_modules`, so no registration is needed.
@@ -40,6 +42,18 @@ type PartInput = {
   tours?: Record<string, TourInput>;
 };
 ```
+
+## Templates
+
+`light blueprint:new [template] [--force]` copies one of the package's templates verbatim into `blueprints/`, writes the project's guide and skill, and prints `light blueprint` as the next command. Without a template it lists them with a one-line description; an unknown name exits 1 listing them. It refuses to replace an existing `blueprints/blueprint.ts` or `blueprints/blueprint.js` unless `--force` is given. `templateNames()` lists the templates and `copyTemplate(projectDir, name, { force })` copies one.
+
+| Template | What it starts |
+|---|---|
+| `blank` | A small bookshop: a person, one system with two containers and a store under it, an external payment provider, links with labels and `via`, a seven-step flow with an `alt` frame, a four-state lifecycle, two decisions, two milestones with one planned node (`status: "next"` and `milestone`), notes for the system, and a five-step tour |
+| `light-app` | The same shop with a Light app container `app` (`tech: "Light web app"`), `lightApp(".", { under: "app" })`, links to the orders backend and a part that annotates `app.controllers` and `app.views` |
+| `workspace` | The same shop with a `packages` group under the system and `workspace(["packages/*"], { under: "packages" })` |
+
+Every template loads with no findings when copied into an empty project; a project with a Light app or packages gets the matching nodes from its sources when they exist.
 
 ## Records
 
@@ -202,7 +216,7 @@ A source's `run(ctx)` receives a `SourceContext` whose paths are relative to the
 
 `@lightstart/blueprint` ships three node-only source factories. All paths they report in `source` are project-relative with forward slashes, and all ids are sanitized to `/^[A-Za-z0-9][A-Za-z0-9_.-]*$/` (other characters in a file base name become `-`). Their output is deterministic.
 
-**`lightModels(dir, { under?, prefix?, name? })`** — default name `light-models`, prefix `model.`. Globs `<dir>/**/*.ts` and `<dir>/**/*.js`, skipping `*.test.*`, `*.d.ts`, `index.*`, and paths under `node_modules` or `test/`. It imports each module and reads the default export's `.name` and `.schema`. A module that cannot be imported is skipped; the source prints one `console.warn` line prefixed `[@lightstart/blueprint]` with the count. Each model becomes an `entity` node `${prefix}${name}`, with `name`, `parent: under` when given, `source: [file]`, `tags: ["model", "store:<store>"]` when `$store` is set, and a `summary` from its `@file` JSDoc header or first top-level JSDoc block before `export type`/`export default`. Fields start with `{ name: "id", type: "string", key: "pk" }`, then each schema field except `$` keys: plain fields have `$type` with `?` when optional; `belongs`/`one` become `→ <target>` with `key: "fk"` for `belongs`, `cardinality: "1"` and `ref: <prefix><target>` when that model was read; `many`/`belongs_many` become `→ <target>[]` with `cardinality: "*"`. A relationship to an unread model keeps its type and drops `ref`. Nodes are ordered by id.
+**`lightModels(dir, { under?, prefix?, name?, inferRefs? })`** — default name `light-models`, prefix `model.`, `inferRefs` on. Globs `<dir>/**/*.ts` and `<dir>/**/*.js`, skipping `*.test.*`, `*.d.ts`, `index.*`, and paths under `node_modules` or `test/`. It imports each module and reads the default export's `.name` and `.schema`. A module that cannot be imported is skipped; the source prints one `console.warn` line prefixed `[@lightstart/blueprint]` with the count. Each model becomes an `entity` node `${prefix}${name}`, with `name`, `parent: under` when given, `source: [file]`, `tags: ["model", "store:<store>"]` when `$store` is set, and a `summary` from its `@file` JSDoc header or first top-level JSDoc block before `export type`/`export default`. Fields start with `{ name: "id", type: "string", key: "pk" }`, then each schema field except `$` keys: plain fields have `$type` with `?` when optional; `belongs`/`one` become `→ <target>` with `key: "fk"` for `belongs`, `cardinality: "1"` and `ref: <prefix><target>` when that model was read; `many`/`belongs_many` become `→ <target>[]` with `cardinality: "*"`. With `inferRefs`, a string field named after another read model (or that name with `_id` or `Id` appended) becomes a reference to it, with `type: "→ <name>"` (`?` when optional), `cardinality: "0..1"` when optional and `"1"` when required, its `ref` and a note that it was inferred from the field's name. A relationship to an unread model keeps its type and drops `ref`. Nodes are ordered by id.
 
 **`lightApp(dir, { under?, prefix?, models?, modelPrefix?, name? })`** — default name `light-app`, prefix `${under ?? "app"}.`. Reads `src/controllers/*.{js,ts}`, `src/views/*.{js,ts}`, and unless `models: false`, `src/models/*.{js,ts}` (tests skipped). It creates `group` nodes `${prefix}controllers` ("Controllers"), `${prefix}views` ("Views") and, when models are read and at least one exists, `${prefix}models` ("Models"), each with `parent: under`. Each controller is a `component` `${prefix}controller.<base>` tagged `["controller"]`, each view a `component` `${prefix}view.<base>` tagged `["view"]`, each with `parent` its group, `source` its file and a JSDoc summary. Models are built as `lightModels` would with `parent` the models group and id prefix `modelPrefix` (default `model.`). Links come from static imports parsed by regex (`import … from "…"`, `import "…"`, `export … from "…"`; `import type` and `export type` ignored): view → controller (`label: "uses"`), controller → controller (`label: "uses"`), controller → model (`kind: "reads"`, `label: "model"`), and view → controller for a `sync: "<name>"` literal where that controller exists (`label: "sync"`). One link per pair, deterministic order. With `models: false`, model links still point to `${modelPrefix ?? "model."}<name>`, taking the model file's base name or the last path segment of a package import containing `/models/`.
 
@@ -240,12 +254,26 @@ export default part({
 ## Commands
 
 - `light blueprint [--build] [--port 5190] [--host 127.0.0.1]` builds the blueprint, prints its findings and counts, and unless `--build` is given serves `blueprints/site/` through `serveBlueprint`. It rebuilds 150 ms after a file under `blueprints/` changes, ignoring `site/`, `renders/` and `MODEL.md`, and reloads open pages through an event stream at `/__reload` injected into the served `index.html` only. A rebuild with errors keeps the last good site and reports them. The port takes the next of 20 when busy; `0` asks the system, and the host defaults to `127.0.0.1`. `serveUntilSignal` closes the server on SIGINT or SIGTERM.
-- `light blueprint:build` loads and checks the model. When there is no blueprint or any error it writes nothing and exits 1. Otherwise it writes `blueprints/site/blueprint.json` (`JSON.stringify(blueprint, null, 2)` plus a newline), `blueprints/MODEL.md`, every map level's SVGs and the explorer's `index.html`, `explorer.css`, `explorer.js` and `icons.json`, and prints the findings, written paths and counts.
+- `light blueprint:build` loads and checks the model. When there is no blueprint or any error it writes nothing and exits 1. Otherwise it writes `blueprints/site/blueprint.json` (`JSON.stringify(blueprint, null, 2)` plus a newline), `blueprints/MODEL.md`, every map, data, flow and machine view's SVGs and the explorer's `index.html`, `explorer.css`, `explorer.js` and `icons.json`, and prints the findings, written paths and counts.
 - `light blueprint:check [--json] [--rules a,b]` loads and checks without writing. `--json` prints the findings array; `--rules` keeps only the named rules. Any error exits 1; warnings only report.
 - `light blueprint:inspect <id>` prints one node with its tree path, details, fields, children, links in and out, flows, machines, decisions, tours and notes. An unknown id exits 1 and lists up to five node ids containing the given text.
 - `light blueprint:render [view...] [--theme light|dark]` builds first, then renders the named views or every view in the chosen theme (default `light`) to `blueprints/renders/<id>.png` through Playwright. An unknown view name exits 1 and lists the valid view ids.
+- `light blueprint:readme [view] [--file README.md] [--url <explorer url>]` builds first, then writes one view's picture into a README between the `light:blueprint-readme` markers, linked to the explorer when a URL is given or `site.url` is set.
+- `light blueprint:new [template] [--force]` copies a template into `blueprints/`, writes the guide and skill, and prints the next command; without a template it lists them with one-line descriptions.
 
 Every command works on the nearest folder holding a `package.json`, so running inside `blueprints/` still finds the project.
+
+## The README picture
+
+`light blueprint:readme [view] [--file README.md] [--url <explorer url>]` builds the blueprint, then writes a `<picture>` block with the view's light and dark boards into the README (`--file`, default `README.md`) between the `light:blueprint-readme start` and `light:blueprint-readme end` markers. Board paths are relative to the README's folder. The view defaults to `map` and may be any built view (`map.<id>`, `flow.<id>`, `machine.<id>`, `data`, `data.<id>`); an unknown view exits 1 listing the valid ones. With `--url`, or else `site.url` from `blueprint.ts`, the picture links to that view in the published explorer (`#/map`, `#/map/<id>`, `#/flows/<id>`, `#/lifecycles/<id>`, `#/data/<id>`); without one it has no link and the command says so. `readmeBlock` builds the block, `placeBlock` replaces the block between its markers or appends it at the end, and `writeReadme` writes the README and throws when the light board has not been built. The file is written only when its text changes.
+
+## The guide and skill
+
+`light blueprint`, `light blueprint:build` and `light blueprint:new` write two files into a project. `blueprints/AGENTS.md` is the project's modelling guide: the text between the `light:blueprint start` and `light:blueprint end` markers comes from the package's `guide/AGENTS.md` and is refreshed, while everything before and after the markers is the project's and is kept. A file without the markers is the owner's and is kept. `.claude/skills/software-blueprint/SKILL.md` is refreshed while it carries the `source: "@lightstart/blueprint:` line; a copy without that line and a symbolic link are kept. `refreshGuide`, `refreshSkill`, `writeGuide` and `writeSkill` answer `created`, `updated`, `unchanged` or `kept`.
+
+## The `serve:after` hook
+
+When a project has a `blueprints/blueprint.ts` or `blueprints/blueprint.js`, the package's `serve:after` hook (`cli/hooks/serve.after.ts`) runs beside `light serve`: it builds the blueprint and serves the explorer on the next free port from 5190, on `0.0.0.0` when the server is exposed to the LAN and `127.0.0.1` otherwise, rebuilds as `blueprints/` changes, warns when a rebuild has errors, and closes the server on shutdown. An ephemeral server is left alone, and a blueprint with errors is reported instead of served.
 
 ## `blueprint.json` and `MODEL.md`
 
@@ -267,6 +295,22 @@ A level shows the focus node's children as member cards (the roots on the top le
 - `blueprints/site/views/<id>.svg`, the bare light board for the explorer to frame.
 
 Before writing, a build removes stale `*.svg` files in `blueprints/site/svg` and `blueprints/site/views` that it no longer produces, and leaves every other file alone. `light blueprint:render` screenshots each built `blueprints/site/svg/<id>.<theme>.svg` into `blueprints/renders/<id>.png` at device scale factor 2, with the page sized to the SVG's width and height. The package exports `mapViews`, `mapScene`, `mapViewId`, `CARD`, `layoutMap`, `renderMapSvg`, `KIND_ICONS`, `lucideIcon`, `renderViews`, `planRenders`, `renderPlan`, `measure`, `wrap` and `ellipsize` with their types.
+
+## Flows
+
+A flow draws as a sequence diagram at a chosen tree depth. `layoutFlow(blueprint, id, depth)` folds every participant deeper than `depth` into its ancestor at that level; a message whose two ends are the same node stays a `self` item, and a message between two parts of the same folded lane is folded away (`folded` counts those). Steps keep the numbers they have as written at every depth. Lanes appear in order of first appearance and are spaced so every message label (step number, text and `via`) fits between its lane ends. Notes span their participant lanes; `opt` and `loop` frames hold `steps`, `alt` and `par` frames hold labelled branches, frames enclose the lanes their steps use and nest. `flowDeepest(blueprint, flow)` is the deepest level among its participants, `flowViewId(id)` names the view `flow.<id>`, and `renderFlowSvg` draws a placed flow in the light or dark palette, with or without its header. The explorer's `#/flows/<id>` page draws the flow live at the depth the reader picks and keeps each step's number at every depth.
+
+## Lifecycles
+
+`layoutMachine(blueprint, id)` places a state machine left to right with elkjs: a transition whose end is not one of the machine's states is left out, states do not overlap, and the start dot sits left of the initial state. `transitionText` writes a transition in full as `on [guard] / action`; `transitionLabel` draws only the event and guard (or the action when it is alone), wraps to at most two lines and fits the label box. `machineViewId(id)` names the view `machine.<id>`; `renderMachineSvg` draws the placed machine and marks a final state with a `state-ring`, writing the owner's name in the breadcrumb when it has one. The explorer's `#/lifecycles/<id>` page shows the prebuilt board beside every state and transition in full.
+
+## Data
+
+`dataViews(blueprint)` lists one data view per node with entity children (`data.<id>`) and `data` when roots are entities; `dataViewId(owner)` names one. `layoutData(blueprint, owner)` places the owner's entity children as tables (name, store tag and fields with their type and `pk`/`fk` key) and entities outside the owner they reference as compact `outside` tables; a node with no entity children answers null. A field's `ref` makes an edge between two tables; a pair of entities referencing each other merges into one relation with both ends set, and labels join the field names. Crow's-foot ends map from `cardinality`: `1` is `one` (two bars), `0..1` is `optional` (a bar and a ring), `1..*` or `n..m` starting at 1 is `some` (a bar and a foot), `*` and the remaining values are `many` (a foot), and a missing cardinality is `none`. `lightModels` makes `belongs`/`one` fields with `cardinality: "1"` (`belongs` gets `key: "fk"`), `many`/`belongs_many` with `cardinality: "*"`, and inferred references from string fields named for another model (`inferRefs`, on by default), with `cardinality: "0..1"` when optional and `"1"` when required. `renderDataSvg` draws the placed view; the explorer's `#/data/<id>` page shows the prebuilt board.
+
+## Tours
+
+A tour is a named list of steps. `step.title` and `step.text` are the tour card, with the text rendered as Markdown, and the step chooses the page behind the card: `flow` opens `#/flows/<id>`, `machine` opens `#/lifecycles/<id>`, `focus` opens that node's map level when it has children or its parent's level with it selected when it is a leaf, and `highlight` lights those nodes on the map. A step with `highlight` but no `focus` opens the map of the first highlighted node's parent; a step with none of these opens the top map. The overview lists tours; a tour card shows the step count, Back, Next and Finish, and keeps the position in `#/tour/<id>/<step>`.
 
 ## Checking
 

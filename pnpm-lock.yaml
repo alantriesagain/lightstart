@@ -333,6 +333,9 @@ importers:
       '@lightstart/design':
         specifier: workspace:*
         version: link:../design
+      '@lightstart/dev':
+        specifier: workspace:*
+        version: link:../dev
       '@lightstart/markdown':
         specifier: workspace:*
         version: link:../markdown
@@ -343,6 +346,9 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
     devDependencies:
+      '@lightstart/light':
+        specifier: workspace:*
+        version: link:../light
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
