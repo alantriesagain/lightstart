@@ -130,12 +130,13 @@ svg.bp .ring{stroke:var(--ring-line);stroke-width:1.2;}
 svg.bp .ring.across{fill:var(--ring-across);stroke-dasharray:6 4;}
 ${[0, 1, 2, 3, 4, 5].map((index) => `svg.bp .ring-${index}{fill:var(--ring-${index});}`).join("")}
 svg.bp .ring-title{fill:var(--text-2);font-size:10.5px;font-weight:700;letter-spacing:.08em;}
-svg.bp .ring-name{fill:var(--text);font-size:12.5px;font-weight:600;}
+svg.bp .ring-name{fill:var(--text);font-size:12px;font-weight:600;}
 svg.bp .ring-divider{stroke:var(--ring-line);stroke-width:1;}
 svg.bp .sector{fill:transparent;}
+svg.bp .label-arc{fill:none;stroke:none;}
 svg.bp .ring-member.planned .ring-name{fill:var(--planned);font-style:italic;}
 svg.bp .ring-member.later{opacity:.6;}
-svg.bp .outward{visibility:hidden;}
+svg.bp .outward{visibility:hidden;pointer-events:none;}
 svg.bp.show-outward .outward{visibility:visible;}
 svg.bp .outward-count{fill:var(--outward);font-size:10.5px;font-weight:700;}
 svg.bp .outward-line{fill:none;stroke:var(--outward);stroke-width:1.6;stroke-opacity:.75;}
