@@ -11,6 +11,7 @@ import { h, replace } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { inspector } from "./inspector.ts";
 import { createBoardPage, createFlowPage, dataList, flowPanel, flowsList, lifecyclePanel, lifecyclesList } from "./flows.ts";
+import { createLayersPage, layersPanel } from "./layers.ts";
 import { createMapPage, up } from "./map.ts";
 import { openSearch, outline } from "./nav.ts";
 import { decisionsPage, overviewPage, roadmapPage } from "./pages.ts";
@@ -28,6 +29,8 @@ const crumbs = (route: PageRoute): HTMLElement => {
   if (route.page === "map") {
     items.push(["Map", { page: "map" }]);
     for (const step of route.focus ? pathOf(route.focus) : []) items.push([step.name, { page: "map", focus: step.id }]);
+  } else if (route.page === "layers") {
+    items.push(["Layers", { page: "layers" }]);
   } else if (route.page === "flows" || route.page === "lifecycles" || route.page === "data") {
     items.push([route.page === "flows" ? "Flows" : route.page === "data" ? "Data" : "Lifecycles", { page: route.page }]);
     const title = route.id
@@ -60,6 +63,8 @@ const boot = async (): Promise<void> => {
 
   const map = createMapPage();
   const flowPage = createFlowPage();
+  const layersPage = createLayersPage();
+  const hasLayers = Object.keys(app.blueprint.layers ?? {}).length > 0;
   const lifecyclePage = createBoardPage((route) => (route.page === "lifecycles" && route.id ? `machine.${route.id}` : undefined));
   const dataPage = createBoardPage((route) => (route.page === "data" && route.id ? `data.${route.id}` : undefined));
   const hasData = Object.values(app.blueprint.nodes).some((item) => item.kind === "entity");
@@ -78,6 +83,7 @@ const boot = async (): Promise<void> => {
       h("nav.pages", {},
         pageLink("Overview", "house", { page: "overview" }, route.page === "overview"),
         pageLink("Map", "map", { page: "map" }, route.page === "map"),
+        hasLayers ? pageLink("Layers", "target", { page: "layers" }, route.page === "layers") : null,
         Object.keys(app.blueprint.flows).length ? pageLink("Flows", "workflow", { page: "flows" }, route.page === "flows") : null,
         Object.keys(app.blueprint.machines).length ? pageLink("Lifecycles", "refresh-cw", { page: "lifecycles" }, route.page === "lifecycles") : null,
         hasData ? pageLink("Data", "database", { page: "data" }, route.page === "data") : null,
@@ -117,17 +123,22 @@ const boot = async (): Promise<void> => {
     const panelContent =
       route.page === "flows" && route.id && !route.select ? flowPanel(route)
       : route.page === "lifecycles" && route.id && !route.select ? lifecyclePanel(route)
+      : route.page === "layers" && !route.select ? layersPanel()
       : inspector(route);
     panel.hidden = !panelContent;
     const closePanel = (): void => {
       if (route.page === "map") go({ page: "map", ...(route.focus ? { focus: route.focus } : {}) }, true);
       else if (route.page === "flows" && route.select) go({ page: "flows", ...(route.id ? { id: route.id } : {}), ...(route.depth ? { depth: route.depth } : {}) }, true);
+      else if (route.page === "layers" && route.select) go({ page: "layers" }, true);
       else if ((route.page === "lifecycles" || route.page === "data") && route.select) go({ page: route.page, ...(route.id ? { id: route.id } : {}) }, true);
       else panel.hidden = true;
     };
     replace(panel, panelContent ? [h("button.icon-button.close", { title: "Close", onclick: closePanel }, icon("x")), panelContent] : null);
-    document.body.dataset["page"] = (route.page === "flows" || route.page === "lifecycles" || route.page === "data") && route.id ? "map" : route.page;
-    if (route.page === "map") {
+    document.body.dataset["page"] = ((route.page === "flows" || route.page === "lifecycles" || route.page === "data") && route.id) || route.page === "layers" ? "map" : route.page;
+    if (route.page === "layers") {
+      if (main.firstChild !== layersPage.element) replace(main, layersPage.element);
+      await layersPage.show(route);
+    } else if (route.page === "map") {
       if (main.firstChild !== map.element) replace(main, map.element);
       await map.show(route);
     } else if (route.page === "flows" && route.id) {

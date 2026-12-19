@@ -7,6 +7,7 @@
 import { lucideIcon } from "./icons.ts";
 import { dataViews, layoutData, renderDataSvg } from "./data.ts";
 import { flowViewId, layoutFlow, renderFlowSvg } from "./flow.ts";
+import { layoutLayers, renderLayersSvg } from "./layers.ts";
 import { layoutMap } from "./layout.ts";
 import { layoutMachine, renderMachineSvg } from "./machine.ts";
 import { mapScene, mapViews } from "./scene.ts";
@@ -39,6 +40,15 @@ export const renderViews = async (blueprint: Blueprint): Promise<RenderedView[]>
       light: renderMapSvg(layout, { theme: "light", icon: lucideIcon }),
       dark: renderMapSvg(layout, { theme: "dark", icon: lucideIcon }),
       bare: renderMapSvg(layout, { theme: "light", icon: lucideIcon, bare: true }),
+    });
+  }
+  const layers = layoutLayers(blueprint);
+  if (layers) {
+    views.push({
+      id: layers.id,
+      light: renderLayersSvg(layers, { theme: "light", icon: lucideIcon }),
+      dark: renderLayersSvg(layers, { theme: "dark", icon: lucideIcon }),
+      bare: renderLayersSvg(layers, { theme: "light", icon: lucideIcon, bare: true }),
     });
   }
   for (const id of dataViews(blueprint)) {

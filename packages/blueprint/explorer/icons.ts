@@ -27,6 +27,7 @@ export const UI_ICONS = [
   "refresh-cw",
   "database",
   "compass",
+  "target",
 ] as const;
 
 /**

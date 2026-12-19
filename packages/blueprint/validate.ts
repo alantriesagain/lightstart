@@ -2,6 +2,7 @@
  * @file The blueprint check rules over a merged model: what names an unknown record, what is empty
  * or invalid, and the warnings that point at a model that can be clearer. Pure: no disk.
  */
+import { layerIndex } from "./layers.ts";
 import type { Blueprint, Finding, FlowStep, Status } from "./types.ts";
 
 /** One rule's severity and what it reports. */
@@ -29,6 +30,7 @@ export const RULES: Record<string, RuleInfo> = {
   "state-unreachable": { severity: "warning", description: "a machine state not reachable from the initial state through transitions" },
   unused: { severity: "warning", description: "a zone or milestone that no node, link or flow names" },
   "self-link": { severity: "warning", description: "a link whose from and to are the same node" },
+  "layer-direction": { severity: "warning", description: "with dependencyRule \"check\", a link from a node in an inner layer to one in an outer layer" },
   load: { severity: "error", description: "a blueprint file, part or source that could not be loaded" },
 };
 
@@ -128,6 +130,12 @@ export const validateBlueprint = (blueprint: Blueprint, options: Options = {}): 
     for (const zone of Array.isArray(node.zones) ? node.zones : []) {
       if (!zones[zone]) error("unknown-ref", `node "${id}" names unknown zone "${zone}"`, at, id);
     }
+    if (node.layer !== undefined && !blueprint.layers[node.layer] && (node.parent === undefined || nodes[node.parent]?.layer !== node.layer)) {
+      error("unknown-ref", `node "${id}" names unknown layer "${node.layer}"`, at, id);
+    }
+    if (node.side !== undefined && node.side !== "driving" && node.side !== "driven") {
+      error("invalid-value", `node "${id}" has side "${String(node.side)}"; use driving or driven`, at, id);
+    }
     if (options.exists) {
       for (const path of Array.isArray(node.source) ? node.source : []) {
         if (!options.exists(path)) warn("source-missing", `node "${id}" source "${path}" does not exist`, at, id);
@@ -168,6 +176,13 @@ export const validateBlueprint = (blueprint: Blueprint, options: Options = {}): 
       if (nodes[link.to]) ends.push(link.to);
       if (ends.some((id) => nodes[id].status !== "built")) {
         warn("status-order", `link "${link.id}" is built but an end is not built`, at, link.id);
+      }
+    }
+    if (blueprint.dependencyRule === "check") {
+      const from = layerIndex(blueprint, nodes[link.from]);
+      const to = layerIndex(blueprint, nodes[link.to]);
+      if (from >= 0 && to >= 0 && from < to) {
+        warn("layer-direction", `link "${link.id}" points outward, from layer "${nodes[link.from]!.layer}" to "${nodes[link.to]!.layer}"`, at, link.id);
       }
     }
     if (link.from === link.to) warn("self-link", `link "${link.id}" links node "${link.from}" to itself`, at, link.id);

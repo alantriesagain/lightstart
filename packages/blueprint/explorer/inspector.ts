@@ -93,6 +93,9 @@ const nodePanel = (item: BlueprintNode): HTMLElement => {
       ? h("ul.plain", {}, decisions.map((decision) => h("li", {}, h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "decisions", select: decision.id })) }, decision.title), h("p.muted", {}, decision.choice))))
       : null),
     section("Milestone", milestone ? h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "roadmap", select: milestone.id })) }, milestone.title) : null),
+    section("Layer", item.layer && app.blueprint.layers[item.layer]
+      ? h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "layers", select: item.id })) }, app.blueprint.layers[item.layer]!.title, item.side ? ` · ${item.side} side` : "")
+      : null),
     section("Zones", item.zones.length ? h("ul.chips", {}, item.zones.map((zone) => h("li.chip", {}, blueprint.zones[zone]?.title ?? zone))) : null),
     section("Source", item.source.length ? h("ul.source", {}, item.source.map((path) => h("li", {}, icon("file-code"), h("code", {}, path)))) : null),
     item.tags.length ? section("Tags", h("ul.chips", {}, item.tags.map((tag) => h("li.chip", {}, tag)))) : null,
@@ -122,7 +125,7 @@ const edgePanel = (focus: string | undefined, edge: string): HTMLElement | null 
 
 /** The inspector for a route's selected node or edge, or null when nothing is selected. */
 export const inspector = (route: Route): HTMLElement | null => {
-  if (route.page === "flows" || route.page === "lifecycles" || route.page === "data") return route.select && node(route.select) ? nodePanel(node(route.select)!) : null;
+  if (route.page === "flows" || route.page === "lifecycles" || route.page === "data" || route.page === "layers") return route.select && node(route.select) ? nodePanel(node(route.select)!) : null;
   if (route.page !== "map") return null;
   if (route.edge) return edgePanel(route.focus, route.edge);
   const item = node(route.select);
