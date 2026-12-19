@@ -89,11 +89,14 @@ ok("driven members sit on the right half and driving members on the left", drive
 
 eq("one crossing per member pair carries its links", JSON.stringify(layout.crossings.map((crossing) => [crossing.from, crossing.to, crossing.links.length])), '[["group","drive",2]]');
 
-const membersShown = layout.rings.flatMap((ring) => ring.sectors);
+const membersShown = layout.rings.flatMap((ring) => ring.sectors).filter((sector) => !sector.detail);
+const details = layout.rings.flatMap((ring) => ring.sectors).filter((sector) => sector.detail);
 const svg = renderLayersSvg(layout, { theme: "light", icon: () => "" });
 const dark = renderLayersSvg(layout, { theme: "dark", icon: () => "" });
 eq("renderLayersSvg draws one ring-member group per member", String((svg.match(/class="node ring-member/g) ?? []).length), String(membersShown.length));
-ok("renderLayersSvg draws the outward count badge", svg.includes("↗ 2 out"));
+eq("the core lists what its members hold", String((svg.match(/class="node core-item/g) ?? []).length), String(details.length));
+ok("the core's detail rows stay inside its circle", details.every((sector) => Math.hypot(sector.x - layout.cx, sector.y - layout.cy) < layout.rings[0]!.outer));
+ok("renderLayersSvg draws the outward count badge", svg.includes("↗ 2 outward"));
 ok("renderLayersSvg says dependencies point inward", svg.includes("Dependencies point inward"));
 ok("renderLayersSvg differs in the dark palette", svg !== dark);
 

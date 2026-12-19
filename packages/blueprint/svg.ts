@@ -134,6 +134,7 @@ svg.bp .ring-name{fill:var(--text);font-size:12px;font-weight:600;}
 svg.bp .ring-divider{stroke:var(--ring-line);stroke-width:1;}
 svg.bp .sector{fill:transparent;}
 svg.bp .label-arc{fill:none;stroke:none;}
+svg.bp .core-name{fill:var(--text-2);font-size:11px;}
 svg.bp .ring-member.planned .ring-name{fill:var(--planned);font-style:italic;}
 svg.bp .ring-member.later{opacity:.6;}
 svg.bp .outward{visibility:hidden;pointer-events:none;}
@@ -141,7 +142,9 @@ svg.bp.show-outward .outward{visibility:visible;}
 svg.bp .outward-count{fill:var(--outward);font-size:10.5px;font-weight:700;}
 svg.bp .outward-line{fill:none;stroke:var(--outward);stroke-width:1.6;stroke-opacity:.75;}
 svg.bp .outward-head{fill:var(--outward);}
-svg.bp .outward-key{fill:var(--outward);}
+svg.bp .outward-key{fill:var(--outward);font-weight:700;}
+svg.bp .legend{fill:var(--text-2);font-size:12px;}
+svg.bp .muted-legend{fill:var(--muted);}
 svg.bp .inward-arrow{fill:var(--inward);}
 svg.bp .inward-text{fill:var(--inward);font-size:12px;font-weight:700;}
 svg.bp .er-head{fill:var(--entity);fill-opacity:.12;}

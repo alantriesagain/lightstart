@@ -50,8 +50,65 @@ export const pointsOutward = (blueprint: Blueprint, link: BlueprintLink): boolea
 /** Links whose source sits in a layer nearer the core than their target: a dependency pointing outward. */
 export const outwardLinks = (blueprint: Blueprint): BlueprintLink[] => blueprint.links.filter((link) => pointsOutward(blueprint, link));
 
-/** A node's place on a ring: its angles, its name in lines, and the point its links are drawn from. */
-export type RingSector = { id: string; node: BlueprintNode; a0: number; a1: number; lines: string[]; x: number; y: number; outward: number };
+/**
+ * A node's place on a ring: its angles, its name in lines, and the point its links are drawn from.
+ * In the core, \`detail\` marks a node inside a member, listed under the member's name.
+ */
+export type RingSector = { id: string; node: BlueprintNode; a0: number; a1: number; lines: string[]; x: number; y: number; outward: number; detail?: boolean };
+
+type CoreItem = { node: BlueprintNode; text: string; caption: boolean; w: number; outward: number };
+
+const CORE = { line: 15, gap: 12, caption: 12, item: 11 };
+
+/** What the core lists: each member's name, then the nodes inside it. */
+const coreItems = (blueprint: Blueprint, members: BlueprintNode[], outward: Map<string, number>): CoreItem[] =>
+  members.flatMap((member) => [
+    { node: member, text: member.name, caption: true, w: measure(member.name, { size: CORE.caption, weight: "bold" }), outward: outward.get(member.id) ?? 0 },
+    ...member.children
+      .map((id) => blueprint.nodes[id]!)
+      .map((child) => ({ node: child, text: child.name, caption: false, w: measure(child.name, { size: CORE.item }), outward: 0 })),
+  ]);
+
+/**
+ * The core's items packed in centred rows that follow the circle, a member's name on a row of its
+ * own; null when they do not fit in radius \`r\` under the ring's title.
+ */
+const packCore = (items: CoreItem[], r: number): RingSector[] | null => {
+  const room = (y: number): number => 2 * Math.sqrt(Math.max(0, r * r - (Math.abs(y) + 8) ** 2)) - 28;
+  for (let count = 1; count * CORE.line < 2 * r; count++) {
+    const ys = Array.from({ length: count }, (_, row) => (row - (count - 1) / 2) * CORE.line + 6);
+    if (ys[0]! - 8 < -r + 34 || ys[count - 1]! + 8 > r - 12) break;
+    const rows: CoreItem[][] = ys.map((): CoreItem[] => []);
+    let row = 0;
+    let used = 0;
+    let fits = true;
+    for (const item of items) {
+      const width = item.w + CORE.gap;
+      const full = rows[row]!.length > 0 && (item.caption || rows[row]![0]!.caption || used + width > room(ys[row]!));
+      if (full) {
+        row++;
+        used = 0;
+      }
+      if (row >= count || width > room(ys[row]!)) {
+        fits = false;
+        break;
+      }
+      rows[row]!.push(item);
+      used += width;
+    }
+    if (!fits) continue;
+    return rows.flatMap((items, at) => {
+      const total = items.reduce((sum, item) => sum + item.w + CORE.gap, 0) - CORE.gap;
+      let x = -total / 2;
+      return items.map((item) => {
+        const sector: RingSector = { id: item.node.id, node: item.node, a0: 0, a1: 0, lines: [item.text], x: x + item.w / 2, y: ys[at]!, outward: item.outward, ...(item.caption ? {} : { detail: true }) };
+        x += item.w + CORE.gap;
+        return sector;
+      });
+    });
+  }
+  return null;
+};
 
 /** A ring, or the core when `inner` is 0. */
 export type Ring = { layer: Identified<LayerInput>; index: number; inner: number; outer: number; sectors: RingSector[] };
@@ -62,10 +119,12 @@ export type RingCrossing = { from: string; to: string; links: BlueprintLink[] };
 /** The layers view placed. */
 export type LayersLayout = { id: string; title: string; w: number; h: number; cx: number; cy: number; rings: Ring[]; crossings: RingCrossing[] };
 
-const LABEL = { size: 12.5, line: 15, wrap: 112, pad: 26 };
 /** Names set along a ring: their size, the distance between lines, and the room around each. */
 const ARC = { size: 12, line: 13, badge: 11, pad: 18, edge: 9 };
 const TITLE = { size: 10.5 };
+
+/** The badge on a part with links to outer rings. */
+const badgeText = (count: number): string => `↗ ${count} outward`;
 const GAP_ARROW = 36;
 const MARGIN = 56;
 
@@ -81,10 +140,6 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
   const layers = Object.values(blueprint.layers);
   const members = layerMembers(blueprint);
   if (!layers.some((layer) => members[layer.id]!.length > 0)) return null;
-  const labelOf = (node: BlueprintNode): { lines: string[]; w: number; h: number } => {
-    const lines = wrap(node.name, LABEL.wrap, { size: LABEL.size, weight: "bold" }, 2);
-    return { lines, w: Math.max(...lines.map((line) => measure(line, { size: LABEL.size, weight: "bold" }))), h: lines.length * LABEL.line };
-  };
 
   const shown = new Set(Object.values(members).flat().map((node) => node.id));
   const crossings = new Map<string, RingCrossing>();
@@ -104,19 +159,12 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
   let radius = 0;
   layers.forEach((layer, index) => {
     const nodes = [...members[layer.id]!].sort((a, b) => (a.side === b.side ? 0 : a.side === "driven" ? -1 : b.side === "driven" ? 1 : a.side === "driving" ? 1 : -1));
-    const labels = nodes.map(labelOf);
     const titleW = measure(layer.title.toUpperCase(), { size: TITLE.size, weight: "bold" }) + 24;
     if (index === 0) {
-      const widest = Math.max(titleW, ...labels.map((label) => label.w + 12));
-      const tall = 22 + labels.reduce((sum, label) => sum + label.h + 6, 0);
-      const r = Math.max(54, widest / 2 + 14, tall / 2 + 16);
-      const sectors: RingSector[] = [];
-      let y = -tall / 2 + 26;
-      nodes.forEach((node, at) => {
-        sectors.push({ id: node.id, node, a0: 0, a1: 0, lines: labels[at]!.lines, x: 0, y, outward: outward.get(node.id) ?? 0 });
-        y += labels[at]!.h + 6;
-      });
-      rings.push({ layer, index, inner: 0, outer: r, sectors });
+      const items = coreItems(blueprint, nodes, outward);
+      let r = Math.max(54, titleW / 2 + 14);
+      while (!packCore(items, r) && r < 600) r += 4;
+      rings.push({ layer, index, inner: 0, outer: r, sectors: packCore(items, r) ?? [] });
       radius = r;
       return;
     }
@@ -147,7 +195,10 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
     const titleArc = titleW / mid;
     const arrowArc = GAP_ARROW / mid;
     const free = 2 * Math.PI - titleArc - arrowArc;
-    const need = set.map((label) => label.w + ARC.pad);
+    const need = set.map((label, position) => {
+      const count = outward.get(nodes[position]!.id) ?? 0;
+      return Math.max(label.w, count ? measure(badgeText(count), { size: 10.5, weight: "bold" }) : 0) + ARC.pad;
+    });
     const total = need.reduce((sum, width) => sum + width, 0) || 1;
     const arcs = [
       { from: -Math.PI / 2 + titleArc / 2, to: Math.PI - arrowArc / 2 },
@@ -177,6 +228,8 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
     radius = inner + thick;
   });
 
+  const core = rings[0];
+  if (core) core.sectors = packCore(coreItems(blueprint, members[core.layer.id]!, outward), core.outer) ?? core.sectors;
   const size = 2 * (radius + MARGIN);
   const cx = size / 2;
   const cy = size / 2;
@@ -198,7 +251,7 @@ const arcLabel = (cx: number, cy: number, ring: Ring, sector: RingSector): strin
   const angle = (sector.a0 + sector.a1) / 2;
   const lower = Math.sin(angle) > 0.05;
   const rows: Array<{ text: string; badge: boolean }> = sector.lines.map((text) => ({ text, badge: false }));
-  if (sector.outward) rows.push({ text: `↗ ${sector.outward} out`, badge: true });
+  if (sector.outward) rows.push({ text: badgeText(sector.outward), badge: true });
   const heights = rows.map((row) => (row.badge ? ARC.badge : ARC.line));
   const total = heights.reduce((sum, height) => sum + height, 0);
   let offset = total / 2;
@@ -240,14 +293,6 @@ const sectorPath = (cx: number, cy: number, inner: number, outer: number, a0: nu
 export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): string => {
   const { cx, cy } = layout;
   const parts: string[] = [];
-  const outCount = new Map<string, number>();
-  for (const crossing of layout.crossings) outCount.set(crossing.from, (outCount.get(crossing.from) ?? 0) + crossing.links.length);
-  const badge = (sector: RingSector): string => {
-    const count = outCount.get(sector.id);
-    if (!count) return "";
-    const y = sector.y + ((sector.lines.length - 1) * 15) / 2 + 20;
-    return `<text class="outward-count" x="${n(sector.x)}" y="${n(y)}" text-anchor="middle">↗ ${count} out</text>`;
-  };
   for (const ring of [...layout.rings].reverse()) {
     parts.push(`<circle class="ring ring-${ring.index % 6}${ring.layer.crossCutting ? " across" : ""}" cx="${n(cx)}" cy="${n(cy)}" r="${n(ring.outer)}"/>`);
   }
@@ -257,10 +302,9 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
     parts.push(`<text class="ring-title" x="${n(cx)}" y="${n(titleY)}" text-anchor="middle">${escape(ring.layer.title.toUpperCase())}</text>`);
     for (const sector of ring.sectors) {
       if (ring.inner === 0) {
-        const lines = sector.lines
-          .map((line, index) => `<text class="ring-name" x="${n(sector.x)}" y="${n(sector.y - ((sector.lines.length - 1) * 15) / 2 + 4.5 + index * 15)}" text-anchor="middle">${escape(line)}</text>`)
-          .join("");
-        parts.push(`<g class="node ring-member ${statusClass(sector.node.status)}" data-id="${escape(sector.id)}">${lines}${badge(sector)}</g>`);
+        const count = sector.outward ? ` <tspan class="outward-count">${badgeText(sector.outward)}</tspan>` : "";
+        const text = `<text class="${sector.detail ? "core-name" : "ring-name"}" x="${n(sector.x)}" y="${n(sector.y + 4)}" text-anchor="middle">${escape(sector.lines[0] ?? "")}${count}</text>`;
+        parts.push(`<g class="node ${sector.detail ? "core-item" : "ring-member"} ${statusClass(sector.node.status)}" data-id="${escape(sector.id)}">${text}</g>`);
         continue;
       }
       const edges = [sector.a0, sector.a1].map((angle) => {
@@ -301,9 +345,10 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
   );
   const outward = layout.crossings.reduce((sum, crossing) => sum + crossing.links.length, 0);
   parts.push(
-    `<text class="meta" x="20" y="${n(layout.h - 16)}">${
-      outward ? `<tspan class="outward-key">↗</tspan> ${outward} link${outward === 1 ? "" : "s"} point outward, from an inner layer to an outer one` : "Every link points inward or stays in its layer"
-    }</text>`,
+    `<text class="legend" x="20" y="22"><tspan class="outward-key">↗ n outward</tspan>: links from a part, or anything inside it, to a part in an outer ring.</text>` +
+      `<text class="legend muted-legend" x="20" y="40">${
+        outward ? `${outward} link${outward === 1 ? "" : "s"} in all. Dependencies should point inward; links into a cross-cutting ring are not counted.` : "Every link points inward or stays in its ring."
+      }</text>`,
   );
   return boardDocument({ id: layout.id, width: layout.w, height: layout.h, theme: options.theme, crumb: "Layers", title: layout.title, ...(options.bare ? { bare: true } : {}), body: parts.join("") });
 };
