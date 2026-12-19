@@ -2,6 +2,7 @@
  * @file `blueprints/MODEL.md`: the merged blueprint written as readable Markdown. Pure and
  * deterministic: the same model answers the same text.
  */
+import { layerMembers, outwardLinks } from "./layers.ts";
 import type { Blueprint, BlueprintNode, BlueprintState, FlowStep, TransitionInput } from "./types.ts";
 
 const cell = (value: string | undefined): string => (value ?? "").replace(/\|/g, "\\|");
@@ -94,6 +95,10 @@ export const modelMarkdown = (blueprint: Blueprint): string => {
       const meta: string[] = [node.kind];
       if (node.tech !== undefined) meta.push(node.tech);
       meta.push(node.status);
+      if (node.layer !== undefined) {
+        const layer = blueprint.layers[node.layer];
+        meta.push(`layer ${layer?.title ?? node.layer} (\`${node.layer}\`)`);
+      }
       const summary = node.summary !== undefined && node.summary !== "" ? ` — ${node.summary}` : "";
       const indent = "  ".repeat(node.depth);
       lines.push(`${indent}- **${node.name}** \`${node.id}\` ${meta.join(" · ")}${summary}`);
@@ -162,6 +167,30 @@ export const modelMarkdown = (blueprint: Blueprint): string => {
       if (zone.summary !== undefined && zone.summary !== "") lines.push(zone.summary, "");
       const members = nodes.filter((node) => node.zones.includes(zone.id)).map((node) => `\`${node.id}\``);
       lines.push(`Members: ${members.length > 0 ? members.join(", ") : "none"}`, "");
+    }
+  }
+
+  const layerEntries = Object.values(blueprint.layers);
+  if (layerEntries.length > 0) {
+    lines.push("## Layers", "");
+    const members = layerMembers(blueprint);
+    for (const layer of layerEntries) {
+      lines.push(`### ${layer.title}`, "");
+      lines.push(`\`${layer.id}\` · order ${layer.order}`, "");
+      if (layer.summary !== undefined && layer.summary !== "") lines.push(layer.summary, "");
+      const list = (members[layer.id] ?? []).map((node) => `\`${node.id}\`${node.side !== undefined ? ` (${node.side})` : ""}`);
+      lines.push(`Members: ${list.length > 0 ? list.join(", ") : "none"}`, "");
+    }
+    const outward = outwardLinks(blueprint);
+    if (outward.length > 0) {
+      lines.push("Outward links:", "");
+      for (const link of outward) {
+        const label = link.label !== undefined && link.label !== "" ? ` — ${link.label}` : "";
+        lines.push(`- \`${link.id}\` \`${link.from}\` → \`${link.to}\`${label}`);
+      }
+      lines.push("");
+    } else {
+      lines.push("Outward links: none", "");
     }
   }
 

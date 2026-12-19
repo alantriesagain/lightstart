@@ -245,4 +245,48 @@ const rules = (findings: Finding[], rule: string): Finding[] => findings.filter(
   eq("notes for an unknown node warn unknown-ref", JSON.stringify(rules(result.findings, "unknown-ref").map((finding) => [finding.severity, finding.id])), '[["warning","ghost"]]');
 }
 
+{
+  const result = merge([
+    {
+      layers: {
+        edge: { title: "Edge", order: 2 },
+        core: { title: "Core", order: 0 },
+        app: { title: "App", order: 1 },
+      },
+    },
+  ]);
+  eq("layers are ordered by order, then id", JSON.stringify(Object.keys(result.blueprint.layers)), '["core","app","edge"]');
+  eq("a layer keeps its title and order", JSON.stringify([result.blueprint.layers["core"]!.title, result.blueprint.layers["core"]!.order]), '["Core",0]');
+}
+
+{
+  const result = merge([
+    {
+      nodes: {
+        sys: { kind: "system", layer: "core" },
+        child: { kind: "component", parent: "sys" },
+        own: { kind: "component", parent: "sys", layer: "edge" },
+        grand: { kind: "component", parent: "child" },
+      },
+      layers: { core: { title: "Core", order: 0 }, edge: { title: "Edge", order: 1 } },
+    },
+  ]);
+  eq("a child inherits its parent's layer", result.blueprint.nodes["child"]!.layer ?? "missing", "core");
+  eq("a grandchild inherits through its parent", result.blueprint.nodes["grand"]!.layer ?? "missing", "core");
+  eq("a node's own layer wins over its parent's", result.blueprint.nodes["own"]!.layer ?? "missing", "edge");
+}
+
+{
+  const result = merge([
+    {
+      nodes: { app: { kind: "system", summary: "App" } },
+      layers: { core: { title: "Core", order: 0 }, edge: { title: "Edge", order: 1 } },
+      annotate: {
+        app: { layer: "edge", side: "driven" },
+      },
+    },
+  ]);
+  eq("an annotation sets layer and side", JSON.stringify([result.blueprint.nodes["app"]!.layer, result.blueprint.nodes["app"]!.side]), '["edge","driven"]');
+}
+
 done();

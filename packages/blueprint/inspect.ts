@@ -57,6 +57,10 @@ export const inspectNode = (blueprint: Blueprint, id: string): string | null => 
   if (node.summary !== undefined) lines.push(`summary: ${node.summary}`);
   if (node.tech !== undefined) lines.push(`tech: ${node.tech}`);
   if (node.milestone !== undefined) lines.push(`milestone: ${node.milestone}`);
+  if (node.layer !== undefined) {
+    const layer = blueprint.layers[node.layer];
+    lines.push(`layer: ${layer ? layer.title : node.layer}${node.side !== undefined ? ` · ${node.side}` : ""}`);
+  }
   if (node.zones.length > 0) lines.push(`zones: ${node.zones.join(", ")}`);
   if (node.tags.length > 0) lines.push(`tags: ${node.tags.join(", ")}`);
   if (node.source.length > 0) lines.push(`source: ${node.source.join(", ")}`);
