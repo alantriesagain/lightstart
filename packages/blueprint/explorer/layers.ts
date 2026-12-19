@@ -31,7 +31,14 @@ export const createLayersPage = (): LayersPage => {
     toggle.classList.toggle("on", all);
     svg?.classList.toggle("show-outward", all);
   } }, "Outward links");
-  const element = h("section.map-page", {}, canvas.element, h("div.map-tools", {}, h("div.segmented", {}, toggle)));
+  const count = outwardLinks(app.blueprint).length;
+  const legend = h("div.map-legend", {},
+    h("div", {}, h("strong.outward-note", {}, "↗ n outward"), ": links from a part, or anything inside it, to a part in an outer ring."),
+    h("div.muted", {}, count
+      ? `${count} link${count === 1 ? "" : "s"} in all. Dependencies should point inward; links into a cross-cutting ring are not counted.`
+      : "Every link points inward or stays in its ring."),
+  );
+  const element = h("section.map-page", {}, canvas.element, legend, h("div.map-tools", {}, h("div.segmented", {}, toggle)));
   let loaded = false;
 
   const light = (id: string | null): void => {
@@ -83,7 +90,6 @@ export const layersPanel = (): HTMLElement => {
       h("div.kind-line", {}, h("span.kind", {}, "Layers")),
       h("h2", {}, "From the core outward"),
       h("p.summary", {}, "Each ring may depend on the rings inside it. A link from an inner ring to an outer one points outward; hover a part to see its own."),
-      h("p.muted", {}, h("strong.outward-note", {}, "↗ n outward"), " on a part counts its links, and those of everything inside it, to a part in an outer ring. Links into a cross-cutting ring are not counted."),
     ),
     h("section.insp-section", {}, h("h3", {}, "Rings"),
       h("ol.rings", {}, Object.values(blueprint.layers).map((layer) =>
