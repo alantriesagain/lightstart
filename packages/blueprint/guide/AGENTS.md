@@ -23,6 +23,7 @@ This folder is the project's architecture as one model, built by `light blueprin
 - **Flows** are the stories the system tells: a use case from its trigger to its end, five to fifteen steps, numbered as written. Steps name nodes at the depth the step happens; the explorer folds them to any depth. Use `alt`, `opt`, `loop` and `par` frames only for real branches.
 - **Machines** are lifecycles of one node (`of`): states, `initial`, transitions with `on`, `guard` and `action`. Draw one when a thing has states people get wrong.
 - **Decisions** record a choice and why, with `affects`. **Milestones** order the roadmap. **Tours** walk a new reader from the whole picture to one service and one flow in six to nine steps.
+- **Layers** place containers or groups, not leaves, in `layers` (a `title` and `order`, with 0 the core) and give nodes a `layer` and `side` (`driving` calls in, `driven` is called out to); children inherit their parent's layer. The core is what everything depends on. A link from an inner layer to an outer one is an outward finding, not always a bug. Set `dependencyRule: "check"` in `blueprint.ts` when the project holds the rule.
 - `source` paths point at the code a node is. Keep them real: `source-missing` reports drift.
 
 ## The loop

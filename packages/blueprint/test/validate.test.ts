@@ -40,7 +40,7 @@ const only = (findings: Finding[], rule: string): Finding[] => findings.filter((
     tours: { t: { title: "Tour", steps: [{ title: "Stop", text: "Look", focus: "sys" }] } },
   };
   eq("a clean model has no findings", JSON.stringify(run(clean).findings), "[]");
-  ok("RULES covers every checked rule", ["invalid-value", "unknown-ref", "empty", "machine-initial", "missing-summary", "source-missing", "crowded", "status-order", "state-unreachable", "unused", "self-link"].every((rule) => rule in RULES));
+  ok("RULES covers every checked rule", ["invalid-value", "unknown-ref", "empty", "machine-initial", "missing-summary", "source-missing", "crowded", "status-order", "state-unreachable", "unused", "self-link", "layer-direction"].every((rule) => rule in RULES));
 }
 
 {
@@ -197,6 +197,55 @@ const only = (findings: Finding[], rule: string): Finding[] => findings.filter((
   };
   const findings = only(run(part).findings, "self-link");
   eq("self-link fires for a link from a node to itself", JSON.stringify(findings.map((finding) => [finding.severity, finding.id])), '[["warning","self"]]');
+}
+
+{
+  const part: PartInput = {
+    nodes: { a: { kind: "system", summary: "A", layer: "ghost" } },
+  };
+  const findings = only(run(part).findings, "unknown-ref");
+  eq("an unknown layer is unknown-ref", JSON.stringify(findings.map((finding) => [finding.severity, finding.id])), '[["error","a"]]');
+  ok("the message names the unknown layer", (findings[0]?.message ?? "").includes("ghost"));
+}
+
+{
+  const part: PartInput = {
+    nodes: { a: { kind: "system", summary: "A", side: "sideways" as unknown as "driving" } },
+  };
+  const findings = only(run(part).findings, "invalid-value");
+  eq("an invalid side is invalid-value", JSON.stringify(findings.map((finding) => [finding.severity, finding.id])), '[["error","a"]]');
+}
+
+{
+  const make = (dependencyRule?: "show" | "check") => {
+    const merged = mergeParts(
+      { title: "Demo", ...(dependencyRule !== undefined ? { dependencyRule } : {}) },
+      [
+        {
+          origin: { file: "p.ts" },
+          part: {
+            nodes: {
+              inner: { kind: "component", summary: "Inner", layer: "core" },
+              outer: { kind: "component", summary: "Outer", layer: "edge" },
+              same: { kind: "component", summary: "Same", layer: "core" },
+            },
+            layers: { core: { title: "Core", order: 0 }, edge: { title: "Edge", order: 1 } },
+            links: [
+              { from: "inner", to: "outer", id: "out" },
+              { from: "outer", to: "inner", id: "in" },
+              { from: "inner", to: "same", id: "same" },
+            ],
+          },
+        },
+      ],
+      {},
+    );
+    return validateBlueprint(merged.blueprint);
+  };
+  eq("layer-direction does not fire by default", JSON.stringify(only(make(), "layer-direction")), "[]");
+  eq("layer-direction fires only for an outward link when dependencyRule is check", JSON.stringify(only(make("show"), "layer-direction")), "[]");
+  const findings = only(make("check"), "layer-direction");
+  eq("layer-direction fires as a warning on the outward link", JSON.stringify(findings.map((finding) => [finding.severity, finding.id])), '[["warning","out"]]');
 }
 
 done();

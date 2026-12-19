@@ -69,4 +69,35 @@ const small = mergeParts({ title: "Small" }, [{ origin: { file: "model/a.ts" }, 
 const smallText = modelMarkdown(small.blueprint);
 ok("markdown leaves out a section that is empty", smallText.includes("## Tree") && !smallText.includes("## Links") && !smallText.includes("## Flows") && !smallText.includes("## Machines") && !smallText.includes("## Zones") && !smallText.includes("## Decisions") && !smallText.includes("## Milestones") && !smallText.includes("## Tours"));
 
+{
+  const layered = mergeParts(
+    { title: "Layers" },
+    [
+      {
+        origin: { file: "model/layers.ts" },
+        part: {
+          nodes: {
+            core: { kind: "group", name: "Core group", layer: "domain", side: "driving" },
+            child: { kind: "component", parent: "core", name: "Child" },
+            edge: { kind: "component", name: "Edge component", layer: "adapters", side: "driven" },
+          },
+          layers: {
+            adapters: { title: "Adapters", order: 2, summary: "Ways in and out." },
+            domain: { title: "Domain", order: 0, summary: "The core rules." },
+            application: { title: "Application", order: 1 },
+          },
+          links: [{ from: "core", to: "edge", label: "calls out" }],
+        },
+      },
+    ],
+    {},
+  );
+  const layeredText = modelMarkdown(layered.blueprint);
+  ok("markdown has a Layers section ordered from the core outward", layeredText.includes("## Layers") && layeredText.indexOf("### Domain") < layeredText.indexOf("### Application") && layeredText.indexOf("### Application") < layeredText.indexOf("### Adapters"));
+  ok("markdown prints each layer's id, order, summary and members with sides", layeredText.includes("`domain` · order 0") && layeredText.includes("The core rules.") && layeredText.includes("Members: `core` (driving)") && layeredText.includes("Members: `edge` (driven)"));
+  ok("markdown leaves inherited children out of the ring's members", !layeredText.includes("`child` ("));
+  ok("markdown lists outward links", layeredText.includes("Outward links:") && layeredText.includes("`core->edge`") && layeredText.includes("calls out"));
+  ok("markdown tree lines show a node's layer", layeredText.includes("layer Domain (`domain`)") && layeredText.includes("layer Adapters (`adapters`)"));
+}
+
 done();

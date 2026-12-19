@@ -24,7 +24,7 @@ A project declares the package in `devDependencies`. The CLI discovers `cli/comm
 └── sources/*.ts      # optional project importers, each default-exports defineSource({ name, run(ctx) })
 ```
 
-`blueprint.ts` (or `blueprint.js`) is the config. It holds the model's `title`, an optional `summary`, `parts` globs relative to `blueprints/` (default `model/**/*.ts` and `model/**/*.js`), `sources` (inline sources or module paths relative to `blueprints/`) and `site` (`url` and `base` for links from a README). Keeping both `blueprint.ts` and `blueprint.js` is a load error.
+`blueprint.ts` (or `blueprint.js`) is the config. It holds the model's `title`, an optional `summary`, `parts` globs relative to `blueprints/` (default `model/**/*.ts` and `model/**/*.js`), `sources` (inline sources or module paths relative to `blueprints/`), `site` (`url` and `base` for links from a README) and `dependencyRule` (`"show"` by default, `"check"` to report outward dependencies). Keeping both `blueprint.ts` and `blueprint.js` is a load error.
 
 A part is a plain object; `defineBlueprint`, `part` and `defineSource` are identity functions that exist for types. A part may add any of:
 
@@ -37,6 +37,7 @@ type PartInput = {
   flows?: Record<string, FlowInput>;
   machines?: Record<string, MachineInput>;
   zones?: Record<string, ZoneInput>;
+  layers?: Record<string, LayerInput>;
   decisions?: Record<string, DecisionInput>;
   milestones?: Record<string, MilestoneInput>;
   tours?: Record<string, TourInput>;
@@ -49,7 +50,7 @@ type PartInput = {
 
 | Template | What it starts |
 |---|---|
-| `blank` | A small bookshop: a person, one system with two containers and a store under it, an external payment provider, links with labels and `via`, a seven-step flow with an `alt` frame, a four-state lifecycle, two decisions, two milestones with one planned node (`status: "next"` and `milestone`), notes for the system, and a five-step tour |
+| `blank` | A small bookshop: a person, one system with two containers and a store under it, an external payment provider, links with labels and `via`, a seven-step flow with an `alt` frame, a four-state lifecycle, four architecture layers with sides, two decisions, two milestones with one planned node (`status: "next"` and `milestone`), notes for the system, and a five-step tour |
 | `light-app` | The same shop with a Light app container `app` (`tech: "Light web app"`), `lightApp(".", { under: "app" })`, links to the orders backend and a part that annotates `app.controllers` and `app.views` |
 | `workspace` | The same shop with a `packages` group under the system and `workspace(["packages/*"], { under: "packages" })` |
 
@@ -74,6 +75,8 @@ A node's id is its key under `nodes`. `NodeInput` is its definition; `BlueprintN
 | `source` | Repository paths, relative to the project; a string or a list, stored as a list |
 | `tags` | List of labels |
 | `zone` / `zones` | A zone id or a list of zone ids; stored as `zones` |
+| `layer` | The architecture layer id; children inherit their parent's layer |
+| `side` | `driving` (calls in) or `driven` (called out to), for hexagonal adapters |
 | `icon` | An icon name |
 | `parent` | Parent node id; a part's `parent` fills it when a node names none |
 | `fields` | An entity's fields, a list of `FieldInput` |
@@ -142,6 +145,19 @@ A state machine, usually one node's lifecycle.
 
 Nodes join a zone with `zone`.
 
+### Layer
+
+An architecture layer, as onion, clean and hexagonal styles draw it, ordered from the core outward. Nodes sit in a layer with `layer`; children inherit their parent's layer.
+
+| Field | Meaning |
+|---|---|
+| `title` | Layer title |
+| `order` | Position from the core: 0 is the core, larger numbers are further out |
+| `summary` | Optional description |
+| `id`, `origin` | Added by the merge |
+
+Layers are ordered by `order`, then by id. A node's `side` is `driving` or `driven`.
+
 ### Decision
 
 | Field | Meaning |
@@ -185,7 +201,7 @@ Parts are merged in load order, with every source before the parts. The merge:
 - resolves a part's `parent` into each of its nodes that names no `parent`;
 - applies `annotate` after all nodes are defined: scalar details (`name`, `summary`, `tech`, `status`, `milestone`, `icon`) replace the node's, while `source`, `tags` and `zone` are appended without duplicates, and the annotating origin is added to `annotatedBy`;
 - defaults a node's `name` to its id, arrays to empty, `fields` to empty, and its status to its own, else an inherited `next`, `decided`, `later` or `retired` from its parent, else `built`;
-- builds `children`, `depth`, `roots` and a `nodes` record ordered depth-first from the roots in definition order;
+- builds `children`, `depth`, `roots` and a `nodes` record ordered depth-first from the roots in definition order, with each node inheriting its parent's `layer`;
 - breaks parent cycles and treats an unknown parent as a root, with a finding;
 - fills link ids, kinds and statuses, and flow participants and statuses;
 - normalises machine states and sorts milestones;
@@ -277,9 +293,9 @@ When a project has a `blueprints/blueprint.ts` or `blueprints/blueprint.js`, the
 
 ## `blueprint.json` and `MODEL.md`
 
-`blueprints/site/blueprint.json` is the merged model (`Blueprint` in `types.ts`): `v: 1`, `title`, optional `summary` and `site`, `roots`, `nodes`, `links`, `flows`, `machines`, `zones`, `decisions`, `milestones` and `tours`, with each record's `origin` and the source name when it came from a source.
+`blueprints/site/blueprint.json` is the merged model (`Blueprint` in `types.ts`): `v: 1`, `title`, optional `summary`, `site` and `dependencyRule`, `roots`, `nodes`, `links`, `flows`, `machines`, `zones`, `layers`, `decisions`, `milestones` and `tours`, with each record's `origin` and the source name when it came from a source.
 
-`blueprints/MODEL.md` is the model as readable Markdown: the title and summary, a line saying it is generated by `light blueprint:build` and never edited, then the sections that have content — Tree (the nested node list, with entity fields), Links (a table of from, to, kind, label, via and status), Flows (participants and numbered steps with nested frames), Machines (states, initial and transitions), Zones (members), Decisions, Milestones (with what names each) and Tours.
+`blueprints/MODEL.md` is the model as readable Markdown: the title and summary, a line saying it is generated by `light blueprint:build` and never edited, then the sections that have content — Tree (the nested node list, with entity fields and each node's layer), Links (a table of from, to, kind, label, via and status), Flows (participants and numbered steps with nested frames), Machines (states, initial and transitions), Zones (members), Layers (rings from the core outward with their members and sides, and the links that point outward), Decisions, Milestones (with what names each) and Tours.
 
 ## Map views and SVG
 
@@ -308,6 +324,14 @@ A flow draws as a sequence diagram at a chosen tree depth. `layoutFlow(blueprint
 
 `dataViews(blueprint)` lists one data view per node with entity children (`data.<id>`) and `data` when roots are entities; `dataViewId(owner)` names one. `layoutData(blueprint, owner)` places the owner's entity children as tables (name, store tag and fields with their type and `pk`/`fk` key) and entities outside the owner they reference as compact `outside` tables; a node with no entity children answers null. A field's `ref` makes an edge between two tables; a pair of entities referencing each other merges into one relation with both ends set, and labels join the field names. Crow's-foot ends map from `cardinality`: `1` is `one` (two bars), `0..1` is `optional` (a bar and a ring), `1..*` or `n..m` starting at 1 is `some` (a bar and a foot), `*` and the remaining values are `many` (a foot), and a missing cardinality is `none`. `lightModels` makes `belongs`/`one` fields with `cardinality: "1"` (`belongs` gets `key: "fk"`), `many`/`belongs_many` with `cardinality: "*"`, and inferred references from string fields named for another model (`inferRefs`, on by default), with `cardinality: "0..1"` when optional and `"1"` when required. `renderDataSvg` draws the placed view; the explorer's `#/data/<id>` page shows the prebuilt board.
 
+## Layers
+
+`layoutLayers(blueprint)` draws the model as onion and clean architecture rings from the core outward: each layer declared with `layers` has a title and an `order` (0 is the core), nodes join a layer with `layer`, and a child inherits its parent's layer. Only nodes whose parent is not in the same layer are members of the ring, so placing a container or group in a layer stands for what is inside it. Hexagonal adapters sit on the sides: `side: "driving"` on the left, `side: "driven"` on the right, with the core in the middle.
+
+A link from a node in a layer nearer the core to one further out points outward. `outwardLinks(blueprint)` finds them, each ring's crossing counts the links between a member pair, and the board shows a `↗ n out` badge on a member that has them. `layerIndex`, `layerMembers`, `layerMemberOf`, `layoutLayers` and `renderLayersSvg` are pure. The view id is `layers`: `light blueprint:build` writes `blueprints/site/svg/layers.light.svg`, `blueprints/site/svg/layers.dark.svg` and `blueprints/site/views/layers.svg`. The explorer's Layers page (`#/layers`, `#/layers?n=<id>`) shows the rings and every outward link; hovering a part lights its own. The inward arrow and label say `Dependencies point inward`.
+
+With `dependencyRule: "show"` (the default) outward links are only drawn. With `dependencyRule: "check"` in `blueprint.ts`, `light blueprint:check` reports each as a `layer-direction` warning.
+
 ## Tours
 
 A tour is a named list of steps. `step.title` and `step.text` are the tour card, with the text rendered as Markdown, and the step chooses the page behind the card: `flow` opens `#/flows/<id>`, `machine` opens `#/lifecycles/<id>`, `focus` opens that node's map level when it has children or its parent's level with it selected when it is a leaf, and `highlight` lights those nodes on the map. A step with `highlight` but no `focus` opens the map of the first highlighted node's parent; a step with none of these opens the top map. The overview lists tours; a tour card shows the step count, Back, Next and Finish, and keeps the position in `#/tour/<id>/<step>`.
@@ -320,9 +344,9 @@ A tour is a named list of steps. `step.title` and `step.text` are the tour card,
 |---|---|---|
 | `invalid-id` | error | a record id that is not letters, digits, underscores, dots or dashes, starting with a letter or digit |
 | `duplicate-id` | error | a record id defined more than once for the same record type; the first wins and both files are named |
-| `unknown-ref` | error | a link end, field `ref`, milestone, zone, flow step node, machine `of`/state, tour `focus`/`highlight`/`flow`/`machine`, decision `affects`/`supersedes` or annotation naming an unknown record; a notes file for an unknown node is a warning |
+| `unknown-ref` | error | a link end, field `ref`, milestone, zone, layer, flow step node, machine `of`/state, tour `focus`/`highlight`/`flow`/`machine`, decision `affects`/`supersedes` or annotation naming an unknown record; a notes file for an unknown node is a warning |
 | `parent-cycle` | error | a node whose parent chain loops; the cycle is broken and the node treated as a root |
-| `invalid-value` | error | an unknown node kind, status, link kind, decision or milestone status, frame kind, a field `key` other than `pk`/`fk`, a malformed `cardinality`, or a field `ref` pointing at a non-entity node |
+| `invalid-value` | error | an unknown node kind, status, side, link kind, decision or milestone status, frame kind, a field `key` other than `pk`/`fk`, a malformed `cardinality`, or a field `ref` pointing at a non-entity node |
 | `empty` | error | a flow with no steps, a frame with no steps or branches or an empty branch, a machine with no states, a tour with no steps, or a message or note with empty text |
 | `machine-initial` | error | a machine whose initial state is not one of its states |
 | `load` | error | a config, part or source that could not be loaded, or both/missing config files |
@@ -333,6 +357,7 @@ A tour is a named list of steps. `step.title` and `step.text` are the tour card,
 | `state-unreachable` | warning | a machine state not reachable from the initial state through transitions |
 | `unused` | warning | a zone or milestone that nothing names |
 | `self-link` | warning | a link whose `from` equals its `to` |
+| `layer-direction` | warning | with `dependencyRule: "check"`, a link from a node in an inner layer to one in an outer layer |
 
 Every finding has `rule`, `severity`, `message`, and `at` (the origin file) and `id` when it is about a record.
 
@@ -342,7 +367,7 @@ Every finding has `rule`, `severity`, `message`, and `at` (the origin file) and 
 
 - `#/` is the overview: the title, summary, counts by kind, the status bar, the top map, "Start here" cards for the children of root systems, milestones, and decisions.
 - `#/map` shows the top map level, and `#/map/<focus>` shows the level whose frame is that node; `?n=<node>` selects a node and `?e=<from->to>` selects a drawn edge.
-- `#/decisions` lists the decisions with the selected one open; `#/roadmap` lists milestones in order with the parts each touches.
+- `#/decisions` lists the decisions with the selected one open; `#/roadmap` lists milestones in order with the parts each touches; `#/layers` shows the architecture rings and outward links, with `?n=<node>` selecting a member.
 
 On the map, drag pans and the wheel or a pinch zooms. The view fits the board no smaller than 0.5, so a wide level starts at its upstream edge. Hovering a card lights its links and fades the rest. A click selects a card or an edge; double-clicking a card with children zooms into it as the next level's frame, and double-clicking a neighbour goes to the neighbour's level. Esc clears the selection, then goes up a level; Enter opens the selected card. The All, Now and Next lens fades planned work or built work.
 

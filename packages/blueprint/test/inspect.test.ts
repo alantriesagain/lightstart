@@ -56,4 +56,26 @@ ok("inspect prints the notes", app.includes("notes:") && app.includes("Long note
 eq("inspect is deterministic", inspectNode(blueprint, "app") ?? "", app);
 eq("inspect answers null for an unknown id", String(inspectNode(blueprint, "missing")), "null");
 
+{
+  const layered = mergeParts(
+    { title: "Layers" },
+    [
+      {
+        origin: { file: "model/layers.ts" },
+        part: {
+          nodes: {
+            edge: { kind: "component", summary: "Edge", layer: "adapters", side: "driving" },
+            plain: { kind: "component", summary: "Plain" },
+          },
+          layers: { adapters: { title: "Adapters", order: 0 } },
+        },
+      },
+    ],
+    {},
+  ).blueprint;
+  const text = inspectNode(layered, "edge") ?? "";
+  ok("inspect prints the layer title and side", text.includes("layer: Adapters · driving"));
+  ok("inspect leaves out the layer line for an unlayered node", !(inspectNode(layered, "plain") ?? "").includes("layer:"));
+}
+
 done();

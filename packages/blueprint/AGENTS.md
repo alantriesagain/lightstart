@@ -18,6 +18,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `text.ts` | `measure`, `wrap`, `ellipsize`, `FONT_FAMILY`, `MONO_FAMILY`: Arial glyph widths with a system-font margin, the monospace advance, wrapping and ellipsis; pure |
 | `flow.ts` | `flowDeepest`, `flowViewId`, `layoutFlow`, `renderFlowSvg`: a flow as a sequence diagram at a chosen depth, folding participants and internal messages, keeping written step numbers, fitting labels between lanes and enclosing and nesting frames; pure |
 | `machine.ts` | `machineViewId`, `layoutMachine`, `transitionText`, `transitionLabel`, `renderMachineSvg`: a state machine placed with elkjs (unknown transition ends left out, start dot left of the initial state, states not overlapping), short transition labels, final-state rings; node-only |
+| `layers.ts` | `layerIndex`, `layerMembers`, `layerMemberOf`, `outwardLinks`, `layoutLayers`, `renderLayersSvg`: architecture rings from the core outward, hexagonal sides, outward links and crossings, the members' badges and inward text; pure |
 | `data.ts` | `dataViewId`, `dataViews`, `layoutData`, `renderDataSvg`, `End`: data views with entities as tables, `ref` relations merged both ways with crow's-foot ends, outside entities as compact tables, placed with elkjs; node-only |
 | `scene.ts` | `mapScene`, `mapViews`, `mapViewId`, `CARD`: one map level's members, frame focus, neighbours, edges rolled up and merged both ways, context and reversed flags, aggregated labels; pure |
 | `layout.ts` | `layoutMap`: places a level with elkjs (layered, deterministic, packed when most members are unconnected), answers absolute boxes, routes and label boxes; async |
@@ -46,6 +47,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `explorer/pages.ts` | The overview, decisions and roadmap pages |
 | `explorer/flows.ts` | The flows and lifecycles pages: lists, a flow drawn live at a chosen depth with its steps in order, prebuilt lifecycle/data boards and their panels |
 | `explorer/tours.ts` | `tourTarget`, `tourCard`, `toursSection`: the page a tour step shows (flow, machine, focus, highlight or top map), the tour card and the overview's tour list |
+| `explorer/layers.ts` | The layers page: the rings board, outward links lit on hover or by toggle, member selection, and the side panel of rings and outward links |
 | `explorer/nav.ts` | `outline` in the sidebar and `openSearch` over nodes, decisions and milestones (`/` or ⌘K) |
 | `cli/commands/blueprint.ts` | `light blueprint [--build] [--port n] [--host h]`: build and print the summary and findings, then serve the explorer unless `--build` |
 | `cli/commands/blueprint/build.ts` | `light blueprint:build` |
