@@ -68,7 +68,12 @@ const nodePanel = (item: BlueprintNode): HTMLElement => {
         : null,
       item.tech ? h("div.tech", {}, item.tech) : null,
       item.summary ? h("p.summary", {}, item.summary) : null,
-      inside > 0 ? h("button.primary", { onclick: () => go({ page: "map", focus: item.id }) }, `Open · ${inside} inside`, icon("chevron-right")) : null,
+      inside > 0 || item.children.some((id) => node(id)?.kind === "entity")
+        ? h("div.actions", {},
+            inside > 0 ? h("button.primary", { onclick: () => go({ page: "map", focus: item.id }) }, `Open · ${inside} inside`, icon("chevron-right")) : null,
+            item.children.some((id) => node(id)?.kind === "entity") ? h("button.secondary", { onclick: () => go({ page: "data", id: item.id }) }, icon("database"), "Data") : null)
+        : null,
+      item.kind === "entity" && item.parent ? h("div.actions", {}, h("button.secondary", { onclick: () => go({ page: "data", id: item.parent!, select: item.id }) }, icon("database"), "In its data view")) : null,
     ),
     item.notes ? section("Notes", markdown(item.notes)) : null,
     section("Inside", item.children.length ? h("ul.chips", {}, item.children.map((child) => h("li", {}, nodeLink(child)))) : null),
@@ -117,7 +122,7 @@ const edgePanel = (focus: string | undefined, edge: string): HTMLElement | null 
 
 /** The inspector for a route's selected node or edge, or null when nothing is selected. */
 export const inspector = (route: Route): HTMLElement | null => {
-  if (route.page === "flows") return route.select && node(route.select) ? nodePanel(node(route.select)!) : null;
+  if (route.page === "flows" || route.page === "lifecycles" || route.page === "data") return route.select && node(route.select) ? nodePanel(node(route.select)!) : null;
   if (route.page !== "map") return null;
   if (route.edge) return edgePanel(route.focus, route.edge);
   const item = node(route.select);

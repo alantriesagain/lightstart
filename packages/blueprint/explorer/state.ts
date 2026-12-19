@@ -11,9 +11,11 @@ import type { Blueprint, BlueprintNode, Status } from "../types.ts";
  */
 export type Route =
   | { page: "overview" }
-  | { page: "map"; focus?: string; select?: string; edge?: string; flow?: string }
+  | { page: "map"; focus?: string; select?: string; edge?: string; flow?: string; lit?: string[] }
   | { page: "flows"; id?: string; depth?: number; select?: string }
   | { page: "lifecycles"; id?: string; select?: string }
+  | { page: "data"; id?: string; select?: string }
+  | { page: "tour"; id: string; step: number }
   | { page: "decisions"; select?: string }
   | { page: "roadmap"; select?: string };
 
@@ -64,7 +66,8 @@ export const parseHash = (hash: string): Route => {
   if (parts[0] === "flows") {
     return { page: "flows", ...(parts[1] ? { id: parts[1] } : {}), ...(Number.isInteger(depth) && depth > 0 ? { depth } : {}), ...(select ? { select } : {}) };
   }
-  if (parts[0] === "lifecycles") return { page: "lifecycles", ...(parts[1] ? { id: parts[1] } : {}), ...(select ? { select } : {}) };
+  if (parts[0] === "tour" && parts[1]) return { page: "tour", id: parts[1], step: Math.max(1, Number(parts[2]) || 1) };
+  if (parts[0] === "lifecycles" || parts[0] === "data") return { page: parts[0], ...(parts[1] ? { id: parts[1] } : {}), ...(select ? { select } : {}) };
   if (parts[0] === "decisions") return { page: "decisions", ...(select ? { select } : {}) };
   if (parts[0] === "roadmap") return { page: "roadmap", ...(select ? { select } : {}) };
   return { page: "overview" };
@@ -73,14 +76,15 @@ export const parseHash = (hash: string): Route => {
 /** The hash that names a route. */
 export const formatHash = (route: Route): string => {
   const query = new URLSearchParams();
-  if ("select" in route && route.select) query.set("n", route.select);
+  if (route.page !== "tour" && "select" in route && route.select) query.set("n", route.select);
   if (route.page === "map" && route.edge) query.set("e", route.edge);
   if (route.page === "map" && route.flow) query.set("f", route.flow);
   if (route.page === "flows" && route.depth) query.set("d", String(route.depth));
   const tail = query.size ? `?${query.toString()}` : "";
   if (route.page === "map") return `#/map${route.focus ? `/${encodeURIComponent(route.focus)}` : ""}${tail}`;
-  if ((route.page === "flows" || route.page === "lifecycles") && route.id) return `#/${route.page}/${encodeURIComponent(route.id)}${tail}`;
+  if ((route.page === "flows" || route.page === "lifecycles" || route.page === "data") && route.id) return `#/${route.page}/${encodeURIComponent(route.id)}${tail}`;
   if (route.page === "overview") return "#/";
+  if (route.page === "tour") return `#/tour/${encodeURIComponent(route.id)}/${route.step}`;
   return `#/${route.page}${tail}`;
 };
 
@@ -114,7 +118,7 @@ export const pathOf = (id: string): BlueprintNode[] => {
 export const descendants = (id: string): number => (node(id)?.children ?? []).reduce((sum, child) => sum + 1 + descendants(child), 0);
 
 /** The map route that shows `id` as a card, selected. */
-export const routeTo = (id: string): Route => {
+export const routeTo = (id: string): Extract<Route, { page: "map" }> => {
   const parent = node(id)?.parent;
   return { page: "map", ...(parent ? { focus: parent } : {}), select: id };
 };
