@@ -145,6 +145,11 @@ export type LayerInput = {
   title: string;
   order: number;
   summary?: string;
+  /**
+   * A concern across every layer (observability, security, configuration): drawn as the outermost
+   * band, and a link into it never counts as pointing outward.
+   */
+  crossCutting?: boolean;
 };
 
 export type ZoneInput = {

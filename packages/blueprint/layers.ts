@@ -38,13 +38,17 @@ export const layerMemberOf = (blueprint: Blueprint, id: string, shown: ReadonlyS
   return undefined;
 };
 
+/** Whether a link runs from a layer nearer the core to one further out that is not cross-cutting. */
+export const pointsOutward = (blueprint: Blueprint, link: BlueprintLink): boolean => {
+  const target = blueprint.nodes[link.to];
+  if (target?.layer !== undefined && blueprint.layers[target.layer]?.crossCutting) return false;
+  const from = layerIndex(blueprint, blueprint.nodes[link.from]);
+  const to = layerIndex(blueprint, target);
+  return from >= 0 && to >= 0 && from < to;
+};
+
 /** Links whose source sits in a layer nearer the core than their target: a dependency pointing outward. */
-export const outwardLinks = (blueprint: Blueprint): BlueprintLink[] =>
-  blueprint.links.filter((link) => {
-    const from = layerIndex(blueprint, blueprint.nodes[link.from]);
-    const to = layerIndex(blueprint, blueprint.nodes[link.to]);
-    return from >= 0 && to >= 0 && from < to;
-  });
+export const outwardLinks = (blueprint: Blueprint): BlueprintLink[] => blueprint.links.filter((link) => pointsOutward(blueprint, link));
 
 /** A node's place on a ring. */
 export type RingSector = { id: string; node: BlueprintNode; a0: number; a1: number; lines: string[]; x: number; y: number };
@@ -190,7 +194,7 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
     return `<text class="outward-count" x="${n(sector.x)}" y="${n(y)}" text-anchor="middle">↗ ${count} out</text>`;
   };
   for (const ring of [...layout.rings].reverse()) {
-    parts.push(`<circle class="ring ring-${ring.index % 6}" cx="${n(cx)}" cy="${n(cy)}" r="${n(ring.outer)}"/>`);
+    parts.push(`<circle class="ring ring-${ring.index % 6}${ring.layer.crossCutting ? " across" : ""}" cx="${n(cx)}" cy="${n(cy)}" r="${n(ring.outer)}"/>`);
   }
   for (const ring of layout.rings) {
     const titleR = ring.inner === 0 ? 0 : (ring.inner + ring.outer) / 2;

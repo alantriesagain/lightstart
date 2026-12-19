@@ -332,6 +332,8 @@ A link from a node in a layer nearer the core to one further out points outward.
 
 With `dependencyRule: "show"` (the default) outward links are only drawn. With `dependencyRule: "check"` in `blueprint.ts`, `light blueprint:check` reports each as a `layer-direction` warning.
 
+A layer marked `crossCutting: true` (observability, security, configuration) is a concern across every layer: it is drawn as the outermost band, after the other rings whatever its `order`, and a link into it never counts as pointing outward, so code writing to a journal is not reported as depending on an outer ring.
+
 ## Tours
 
 A tour is a named list of steps. `step.title` and `step.text` are the tour card, with the text rendered as Markdown, and the step chooses the page behind the card: `flow` opens `#/flows/<id>`, `machine` opens `#/lifecycles/<id>`, `focus` opens that node's map level when it has children or its parent's level with it selected when it is a leaf, and `highlight` lights those nodes on the map. A step with `highlight` but no `focus` opens the map of the first highlighted node's parent; a step with none of these opens the top map. The overview lists tours; a tour card shows the step count, Back, Next and Finish, and keeps the position in `#/tour/<id>/<step>`.
