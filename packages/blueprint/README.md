@@ -198,6 +198,45 @@ export default defineSource({
 
 A source's `run(ctx)` receives a `SourceContext` whose paths are relative to the project root: `root`, `glob(pattern)` (segments, `*` and `**`), `exists(path)`, `read(path)` and `readJson(path)`. Its part's nodes carry an origin of `{ file: <module path>, source: <name> }`; an inline source uses the config file as its origin. Sources run in config order before the parts. A source that throws is a `load` error and the other sources and parts continue.
 
+### Built-in sources
+
+`@lightstart/blueprint` ships three node-only source factories. All paths they report in `source` are project-relative with forward slashes, and all ids are sanitized to `/^[A-Za-z0-9][A-Za-z0-9_.-]*$/` (other characters in a file base name become `-`). Their output is deterministic.
+
+**`lightModels(dir, { under?, prefix?, name? })`** — default name `light-models`, prefix `model.`. Globs `<dir>/**/*.ts` and `<dir>/**/*.js`, skipping `*.test.*`, `*.d.ts`, `index.*`, and paths under `node_modules` or `test/`. It imports each module and reads the default export's `.name` and `.schema`. A module that cannot be imported is skipped; the source prints one `console.warn` line prefixed `[@lightstart/blueprint]` with the count. Each model becomes an `entity` node `${prefix}${name}`, with `name`, `parent: under` when given, `source: [file]`, `tags: ["model", "store:<store>"]` when `$store` is set, and a `summary` from its `@file` JSDoc header or first top-level JSDoc block before `export type`/`export default`. Fields start with `{ name: "id", type: "string", key: "pk" }`, then each schema field except `$` keys: plain fields have `$type` with `?` when optional; `belongs`/`one` become `→ <target>` with `key: "fk"` for `belongs`, `cardinality: "1"` and `ref: <prefix><target>` when that model was read; `many`/`belongs_many` become `→ <target>[]` with `cardinality: "*"`. A relationship to an unread model keeps its type and drops `ref`. Nodes are ordered by id.
+
+**`lightApp(dir, { under?, prefix?, models?, modelPrefix?, name? })`** — default name `light-app`, prefix `${under ?? "app"}.`. Reads `src/controllers/*.{js,ts}`, `src/views/*.{js,ts}`, and unless `models: false`, `src/models/*.{js,ts}` (tests skipped). It creates `group` nodes `${prefix}controllers` ("Controllers"), `${prefix}views` ("Views") and, when models are read and at least one exists, `${prefix}models` ("Models"), each with `parent: under`. Each controller is a `component` `${prefix}controller.<base>` tagged `["controller"]`, each view a `component` `${prefix}view.<base>` tagged `["view"]`, each with `parent` its group, `source` its file and a JSDoc summary. Models are built as `lightModels` would with `parent` the models group and id prefix `modelPrefix` (default `model.`). Links come from static imports parsed by regex (`import … from "…"`, `import "…"`, `export … from "…"`; `import type` and `export type` ignored): view → controller (`label: "uses"`), controller → controller (`label: "uses"`), controller → model (`kind: "reads"`, `label: "model"`), and view → controller for a `sync: "<name>"` literal where that controller exists (`label: "sync"`). One link per pair, deterministic order. With `models: false`, model links still point to `${modelPrefix ?? "model."}<name>`, taking the model file's base name or the last path segment of a package import containing `/models/`.
+
+**`workspace(globs, { under?, prefix?, name?, kind? })`** — default name `workspace`, prefix `pkg.`, kind `component`. For each folder matched by `globs` holding a `package.json`, it creates a node `${prefix}${folder base name}` with `kind`, `name` from `package.json`, `tech: "package"`, `summary` from `description`, `source: ["<folder>/package.json"]` and `parent: under`. Each matched package links to every other matched package named in its `dependencies` or `devDependencies` with `kind: "depends"`.
+
+```ts
+import { defineBlueprint, lightApp, lightModels, workspace } from "@lightstart/blueprint";
+
+export default defineBlueprint({
+  title: "My app",
+  sources: [
+    lightModels("src/models", { under: "app" }),
+    lightApp(".", { under: "app" }),
+    workspace(["packages/*"], { under: "repo" }),
+  ],
+  parts: ["model/**/*.ts"],
+});
+```
+
+A part annotates a source's node with `annotate`, naming it by its id; scalar details replace the node's, while `source`, `tags` and `zone` append without duplicates and the annotating origin is recorded in `annotatedBy`. The `under` node a source points at can be defined by a part:
+
+```ts
+import { part } from "@lightstart/blueprint";
+
+export default part({
+  nodes: {
+    app: { kind: "system", summary: "My app" },
+  },
+  annotate: {
+    "model.user": { status: "built", tags: ["core"], icon: "user" },
+  },
+});
+```
+
 ## Commands
 
 - `light blueprint [--build] [--port 5190] [--host 127.0.0.1]` builds the blueprint, prints its findings and counts, and unless `--build` is given serves `blueprints/site/` through `serveBlueprint`. It rebuilds 150 ms after a file under `blueprints/` changes, ignoring `site/`, `renders/` and `MODEL.md`, and reloads open pages through an event stream at `/__reload` injected into the served `index.html` only. A rebuild with errors keeps the last good site and reports them. The port takes the next of 20 when busy; `0` asks the system, and the host defaults to `127.0.0.1`. `serveUntilSignal` closes the server on SIGINT or SIGTERM.
