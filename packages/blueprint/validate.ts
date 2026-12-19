@@ -2,7 +2,7 @@
  * @file The blueprint check rules over a merged model: what names an unknown record, what is empty
  * or invalid, and the warnings that point at a model that can be clearer. Pure: no disk.
  */
-import { layerIndex } from "./layers.ts";
+import { pointsOutward } from "./layers.ts";
 import type { Blueprint, Finding, FlowStep, Status } from "./types.ts";
 
 /** One rule's severity and what it reports. */
@@ -179,9 +179,7 @@ export const validateBlueprint = (blueprint: Blueprint, options: Options = {}): 
       }
     }
     if (blueprint.dependencyRule === "check") {
-      const from = layerIndex(blueprint, nodes[link.from]);
-      const to = layerIndex(blueprint, nodes[link.to]);
-      if (from >= 0 && to >= 0 && from < to) {
+      if (pointsOutward(blueprint, link)) {
         warn("layer-direction", `link "${link.id}" points outward, from layer "${nodes[link.from]!.layer}" to "${nodes[link.to]!.layer}"`, at, link.id);
       }
     }

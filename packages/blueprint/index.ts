@@ -41,3 +41,5 @@ export type { RefreshStatus } from "./guide.ts";
 export { placeBlock, README_END, README_START, readmeBlock, writeReadme } from "./readme.ts";
 export type { ReadmeBlock } from "./readme.ts";
 export { copyTemplate, templateNames } from "./new.ts";
+export { LAYERS_VIEW, layerIndex, layerMemberOf, layerMembers, layoutLayers, outwardLinks, pointsOutward, renderLayersSvg } from "./layers.ts";
+export type { LayersLayout, Ring, RingCrossing, RingSector } from "./layers.ts";

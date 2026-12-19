@@ -97,4 +97,35 @@ ok("renderLayersSvg draws the outward count badge", svg.includes("↗ 2 out"));
 ok("renderLayersSvg says dependencies point inward", svg.includes("Dependencies point inward"));
 ok("renderLayersSvg differs in the dark palette", svg !== dark);
 
+{
+  const crossing = mergeParts(
+    { title: "Across" },
+    [
+      {
+        origin: { file: "model/x.ts" },
+        part: {
+          layers: {
+            logs: { title: "Observability", order: 0, crossCutting: true },
+            core: { title: "Core", order: 1 },
+            edge: { title: "Edge", order: 2 },
+          },
+          nodes: {
+            c: { kind: "component", summary: "c", layer: "core" },
+            e: { kind: "component", summary: "e", layer: "edge" },
+            j: { kind: "store", summary: "j", layer: "logs" },
+          },
+          links: [
+            { from: "c", to: "j", label: "log lines" },
+            { from: "c", to: "e", label: "calls out" },
+          ],
+        },
+      },
+    ],
+    {},
+  ).blueprint;
+  eq("a cross-cutting layer is ordered outermost", JSON.stringify(Object.keys(crossing.layers)), JSON.stringify(["core", "edge", "logs"]));
+  eq("a link into a cross-cutting layer does not point outward", JSON.stringify(outwardLinks(crossing).map((link) => link.to)), JSON.stringify(["e"]));
+  ok("a cross-cutting ring is drawn as a band", renderLayersSvg(layoutLayers(crossing)!, { theme: "light", icon: () => undefined }).includes("ring-2 across"));
+}
+
 done();
