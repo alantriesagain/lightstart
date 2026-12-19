@@ -437,9 +437,7 @@ export const mergeParts = (
   for (const record of rawZones) zones[record.id] = { ...record.input, id: record.id, origin: record.origin };
 
   const layers: Blueprint["layers"] = {};
-  const byOrder = [...rawLayers].sort(
-    (a, b) => Number(a.input.crossCutting === true) - Number(b.input.crossCutting === true) || a.input.order - b.input.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+  const byOrder = [...rawLayers].sort((a, b) => a.input.order - b.input.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const record of byOrder) layers[record.id] = { ...record.input, id: record.id, origin: record.origin };
 
   const decisions: Blueprint["decisions"] = {};

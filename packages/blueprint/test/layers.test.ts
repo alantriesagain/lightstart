@@ -105,8 +105,8 @@ ok("renderLayersSvg differs in the dark palette", svg !== dark);
         origin: { file: "model/x.ts" },
         part: {
           layers: {
-            logs: { title: "Observability", order: 0, crossCutting: true },
-            core: { title: "Core", order: 1 },
+            core: { title: "Core", order: 0 },
+            logs: { title: "Observability", order: 1, crossCutting: true },
             edge: { title: "Edge", order: 2 },
           },
           nodes: {
@@ -123,9 +123,9 @@ ok("renderLayersSvg differs in the dark palette", svg !== dark);
     ],
     {},
   ).blueprint;
-  eq("a cross-cutting layer is ordered outermost", JSON.stringify(Object.keys(crossing.layers)), JSON.stringify(["core", "edge", "logs"]));
+  eq("a cross-cutting layer keeps its order", JSON.stringify(Object.keys(crossing.layers)), JSON.stringify(["core", "logs", "edge"]));
   eq("a link into a cross-cutting layer does not point outward", JSON.stringify(outwardLinks(crossing).map((link) => link.to)), JSON.stringify(["e"]));
-  ok("a cross-cutting ring is drawn as a band", renderLayersSvg(layoutLayers(crossing)!, { theme: "light", icon: () => undefined }).includes("ring-2 across"));
+  ok("a cross-cutting ring is drawn as a band", renderLayersSvg(layoutLayers(crossing)!, { theme: "light", icon: () => undefined }).includes("ring-1 across"));
 }
 
 done();
