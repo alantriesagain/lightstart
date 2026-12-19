@@ -83,6 +83,7 @@ export const layersPanel = (): HTMLElement => {
       h("div.kind-line", {}, h("span.kind", {}, "Layers")),
       h("h2", {}, "From the core outward"),
       h("p.summary", {}, "Each ring may depend on the rings inside it. A link from an inner ring to an outer one points outward; hover a part to see its own."),
+      h("p.muted", {}, h("strong.outward-note", {}, "↗ n outward"), " on a part counts its links, and those of everything inside it, to a part in an outer ring. Links into a cross-cutting ring are not counted."),
     ),
     h("section.insp-section", {}, h("h3", {}, "Rings"),
       h("ol.rings", {}, Object.values(blueprint.layers).map((layer) =>

@@ -126,7 +126,8 @@ const TITLE = { size: 10.5 };
 /** The badge on a part with links to outer rings. */
 const badgeText = (count: number): string => `↗ ${count} outward`;
 const GAP_ARROW = 36;
-const MARGIN = 56;
+const MARGIN = 24;
+const LEGEND = 44;
 
 const polar = (cx: number, cy: number, r: number, a: number): { x: number; y: number } => ({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
 
@@ -239,7 +240,7 @@ export const layoutLayers = (blueprint: Blueprint): LayersLayout | null => {
       sector.y += cy;
     }
   }
-  return { id: LAYERS_VIEW, title: `${blueprint.title}: layers`, w: size, h: size + 40, cx, cy, rings, crossings: [...crossings.values()] };
+  return { id: LAYERS_VIEW, title: `${blueprint.title}: layers`, w: size, h: size, cx, cy, rings, crossings: [...crossings.values()] };
 };
 
 /**
@@ -340,15 +341,24 @@ export const renderLayersSvg = (layout: LayersLayout, options: SvgOptions): stri
   const core = layout.rings[0]!.outer;
   const y = cy;
   parts.push(
-    `<g class="inward"><path class="inward-arrow" d="M${n(cx - outer - 30)} ${n(y - 7)} L${n(cx - core - 22)} ${n(y - 7)} L${n(cx - core - 22)} ${n(y - 15)} L${n(cx - core - 4)} ${n(y)} L${n(cx - core - 22)} ${n(y + 15)} L${n(cx - core - 22)} ${n(y + 7)} L${n(cx - outer - 30)} ${n(y + 7)} Z"/>` +
-      `<text class="inward-text" x="${n(cx - outer - 26)}" y="${n(y - 14)}">Dependencies point inward</text></g>`,
+    `<g class="inward"><path class="inward-arrow" d="M${n(Math.max(2, cx - outer - 20))} ${n(y - 7)} L${n(cx - core - 22)} ${n(y - 7)} L${n(cx - core - 22)} ${n(y - 15)} L${n(cx - core - 4)} ${n(y)} L${n(cx - core - 22)} ${n(y + 15)} L${n(cx - core - 22)} ${n(y + 7)} L${n(Math.max(2, cx - outer - 20))} ${n(y + 7)} Z"/>` +
+      `<text class="inward-text" x="${n(Math.max(4, cx - outer - 16))}" y="${n(y - 14)}">Dependencies point inward</text></g>`,
   );
   const outward = layout.crossings.reduce((sum, crossing) => sum + crossing.links.length, 0);
-  parts.push(
-    `<text class="legend" x="20" y="22"><tspan class="outward-key">↗ n outward</tspan>: links from a part, or anything inside it, to a part in an outer ring.</text>` +
-      `<text class="legend muted-legend" x="20" y="40">${
+  const legend =
+    `<text class="legend" x="20" y="18"><tspan class="outward-key">↗ n outward</tspan>: links from a part, or anything inside it, to a part in an outer ring.</text>` +
+      `<text class="legend muted-legend" x="20" y="34">${
         outward ? `${outward} link${outward === 1 ? "" : "s"} in all. Dependencies should point inward; links into a cross-cutting ring are not counted.` : "Every link points inward or stays in its ring."
-      }</text>`,
-  );
-  return boardDocument({ id: layout.id, width: layout.w, height: layout.h, theme: options.theme, crumb: "Layers", title: layout.title, ...(options.bare ? { bare: true } : {}), body: parts.join("") });
+      }</text>`;
+  const body = options.bare ? parts.join("") : `${legend}<g transform="translate(0 ${LEGEND})">${parts.join("")}</g>`;
+  return boardDocument({
+    id: layout.id,
+    width: layout.w,
+    height: layout.h + (options.bare ? 0 : LEGEND),
+    theme: options.theme,
+    crumb: "Layers",
+    title: layout.title,
+    ...(options.bare ? { bare: true } : {}),
+    body,
+  });
 };
