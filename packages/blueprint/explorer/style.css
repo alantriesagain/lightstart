@@ -166,6 +166,12 @@ body[data-page="map"] .main { overflow: hidden; background: var(--ui-canvas); }
 .layer svg.flow-lit g.link.in-flow path.head { fill: var(--planned); fill-opacity: 1; }
 .layer g.lane-head { cursor: pointer; }
 .layer g.lane-head.sel > rect.lane { stroke: var(--system); stroke-width: 2.5; }
+.layer svg g.link.outward.on { visibility: visible; }
+.layer svg.hl g.ring-member:not(.on) { opacity: 1; }
+.layer g.ring-member.sel .sector { fill: var(--system); fill-opacity: 0.12; }
+.layer g.ring-member:hover .sector { fill: var(--text); fill-opacity: 0.05; }
+.rings { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rings p { margin: 2px 0 6px; font-size: 12.5px; }
 .seg-label { display: inline-grid; place-items: center; padding: 0 8px 0 6px; color: var(--ui-muted); font-size: 12px; }
 .map-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
 .segmented, .zoom { display: flex; padding: 3px; gap: 2px; border: 1px solid var(--ui-line); border-radius: 9px; background: var(--ui-raised); box-shadow: var(--ui-shadow); }

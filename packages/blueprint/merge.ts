@@ -28,6 +28,8 @@ import type {
   Status,
   TourInput,
   ZoneInput,
+  LayerInput,
+  Side,
 } from "./types.ts";
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -55,6 +57,8 @@ type RawNode = {
   tags: string[];
   zones: string[];
   icon?: string;
+  layer?: string;
+  side?: Side;
   parent?: string;
   fields: Field[];
   origin: Origin;
@@ -128,6 +132,8 @@ export const mergeParts = (
   const rawMachines: RawMachine[] = [];
   const machineOrigins = new Map<string, Origin>();
   const rawZones: RawZone[] = [];
+  const rawLayers: Array<{ id: string; input: LayerInput; origin: Origin }> = [];
+  const layerOrigins = new Map<string, Origin>();
   const zoneOrigins = new Map<string, Origin>();
   const rawDecisions: RawDecision[] = [];
   const decisionOrigins = new Map<string, Origin>();
@@ -181,6 +187,8 @@ export const mergeParts = (
         tags: input.tags !== undefined ? [...input.tags] : [],
         zones: asStringList(input.zone),
         ...(input.icon !== undefined ? { icon: input.icon } : {}),
+        ...(input.layer !== undefined ? { layer: input.layer } : {}),
+        ...(input.side !== undefined ? { side: input.side } : {}),
         ...((input.parent ?? part.parent) !== undefined ? { parent: input.parent ?? part.parent } : {}),
         fields: input.fields !== undefined ? [...input.fields] : [],
         origin,
@@ -219,6 +227,7 @@ export const mergeParts = (
     collect("flow", part.flows, origin, flowOrigins, rawFlows);
     collect("machine", part.machines, origin, machineOrigins, rawMachines);
     collect("zone", part.zones, origin, zoneOrigins, rawZones);
+    collect("layer", part.layers, origin, layerOrigins, rawLayers);
     collect("decision", part.decisions, origin, decisionOrigins, rawDecisions);
     collect("milestone", part.milestones, origin, milestoneOrigins, rawMilestones);
     collect("tour", part.tours, origin, tourOrigins, rawTours);
@@ -241,6 +250,8 @@ export const mergeParts = (
     if (details.status !== undefined) node.status = details.status;
     if (details.milestone !== undefined) node.milestone = details.milestone;
     if (details.icon !== undefined) node.icon = details.icon;
+    if (details.layer !== undefined) node.layer = details.layer;
+    if (details.side !== undefined) node.side = details.side;
     appendUnique(node.source, asStringList(details.source));
     if (details.tags !== undefined) appendUnique(node.tags, details.tags);
     appendUnique(node.zones, asStringList(details.zone));
@@ -289,6 +300,7 @@ export const mergeParts = (
     if (node.parent === undefined) roots.push(id);
   }
 
+  const layersOf = new Map<string, string>();
   const statuses = new Map<string, Status>();
   const depths = new Map<string, number>();
   const orderedIds: string[] = [];
@@ -301,6 +313,8 @@ export const mergeParts = (
       status = parent !== undefined && INHERITED.has(parent) ? parent : "built";
     }
     statuses.set(id, status);
+    const layer = node.layer ?? (node.parent !== undefined ? layersOf.get(node.parent) : undefined);
+    if (layer !== undefined) layersOf.set(id, layer);
     depths.set(id, depth);
     orderedIds.push(id);
     for (const child of node.children) visit(child, depth + 1);
@@ -342,6 +356,8 @@ export const mergeParts = (
       source: node.source,
       tags: node.tags,
       zones: node.zones,
+      ...(layersOf.has(id) ? { layer: layersOf.get(id)! } : {}),
+      ...(node.side !== undefined ? { side: node.side } : {}),
       ...(node.icon !== undefined ? { icon: node.icon } : {}),
       ...(node.parent !== undefined ? { parent: node.parent } : {}),
       children: children.filter((child) => statuses.has(child)),
@@ -420,6 +436,10 @@ export const mergeParts = (
   const zones: Blueprint["zones"] = {};
   for (const record of rawZones) zones[record.id] = { ...record.input, id: record.id, origin: record.origin };
 
+  const layers: Blueprint["layers"] = {};
+  const byOrder = [...rawLayers].sort((a, b) => a.input.order - b.input.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const record of byOrder) layers[record.id] = { ...record.input, id: record.id, origin: record.origin };
+
   const decisions: Blueprint["decisions"] = {};
   for (const record of rawDecisions) {
     const status: DecisionStatus = record.input.status ?? "accepted";
@@ -452,6 +472,8 @@ export const mergeParts = (
     flows: resultFlows,
     machines: resultMachines,
     zones,
+    layers,
+    ...(config.dependencyRule !== undefined ? { dependencyRule: config.dependencyRule } : {}),
     decisions,
     milestones,
     tours,

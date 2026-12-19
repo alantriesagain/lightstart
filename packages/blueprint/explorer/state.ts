@@ -16,6 +16,7 @@ export type Route =
   | { page: "lifecycles"; id?: string; select?: string }
   | { page: "data"; id?: string; select?: string }
   | { page: "tour"; id: string; step: number }
+  | { page: "layers"; select?: string }
   | { page: "decisions"; select?: string }
   | { page: "roadmap"; select?: string };
 
@@ -31,7 +32,7 @@ export const app: {
   lens: Lens;
   theme: "light" | "dark";
 } = {
-  blueprint: { v: 1, title: "", roots: [], nodes: {}, links: [], flows: {}, machines: {}, zones: {}, decisions: {}, milestones: {}, tours: {} },
+  blueprint: { v: 1, title: "", roots: [], nodes: {}, links: [], flows: {}, machines: {}, zones: {}, layers: {}, decisions: {}, milestones: {}, tours: {} },
   icons: {},
   route: { page: "overview" },
   previous: null,
@@ -66,6 +67,7 @@ export const parseHash = (hash: string): Route => {
   if (parts[0] === "flows") {
     return { page: "flows", ...(parts[1] ? { id: parts[1] } : {}), ...(Number.isInteger(depth) && depth > 0 ? { depth } : {}), ...(select ? { select } : {}) };
   }
+  if (parts[0] === "layers") return { page: "layers", ...(select ? { select } : {}) };
   if (parts[0] === "tour" && parts[1]) return { page: "tour", id: parts[1], step: Math.max(1, Number(parts[2]) || 1) };
   if (parts[0] === "lifecycles" || parts[0] === "data") return { page: parts[0], ...(parts[1] ? { id: parts[1] } : {}), ...(select ? { select } : {}) };
   if (parts[0] === "decisions") return { page: "decisions", ...(select ? { select } : {}) };

@@ -44,7 +44,14 @@ export type NodeDetails = {
   tags?: string[];
   zone?: string | string[];
   icon?: string;
+  /** The architecture layer this node sits in; its children inherit it. */
+  layer?: string;
+  /** Which side of the hexagon an adapter is on: `driving` calls in, `driven` is called out to. */
+  side?: Side;
 };
+
+/** Which side of the system an adapter is on, in hexagonal terms. */
+export type Side = "driving" | "driven";
 
 /** A node as a part writes it; its id is the record's key. */
 export type NodeInput = NodeDetails & {
@@ -130,6 +137,16 @@ export type MachineInput = {
 };
 
 /** A region that cuts across the tree, such as a trust zone; nodes join it by `zone`. */
+/**
+ * A layer of the architecture, as onion, clean and hexagonal styles draw it: rings from the core
+ * (\`order\` 0) outward, dependencies allowed to point inward only.
+ */
+export type LayerInput = {
+  title: string;
+  order: number;
+  summary?: string;
+};
+
 export type ZoneInput = {
   title: string;
   summary?: string;
@@ -190,6 +207,7 @@ export type PartInput = {
   flows?: Record<string, FlowInput>;
   machines?: Record<string, MachineInput>;
   zones?: Record<string, ZoneInput>;
+  layers?: Record<string, LayerInput>;
   decisions?: Record<string, DecisionInput>;
   milestones?: Record<string, MilestoneInput>;
   tours?: Record<string, TourInput>;
@@ -220,6 +238,11 @@ export type BlueprintConfig = {
   sources?: Array<Source | string>;
   /** Where the built site is published, for links from a README. */
   site?: { url?: string; base?: string };
+  /**
+   * What a link from an inner layer to an outer one does: drawn in the layers view (\`show\`, the
+   * default), or also reported by \`blueprint:check\` as \`layer-direction\` (\`check\`).
+   */
+  dependencyRule?: "show" | "check";
 };
 
 /** A field as the model holds it. */
@@ -238,6 +261,9 @@ export type BlueprintNode = {
   tags: string[];
   zones: string[];
   icon?: string;
+  /** The layer, its own or the nearest ancestor's. */
+  layer?: string;
+  side?: Side;
   parent?: string;
   /** Child ids, in the order they were defined. */
   children: string[];
@@ -300,6 +326,9 @@ export type Blueprint = {
   flows: Record<string, BlueprintFlow>;
   machines: Record<string, BlueprintMachine>;
   zones: Record<string, Identified<ZoneInput>>;
+  /** Ordered from the core outward. */
+  layers: Record<string, Identified<LayerInput>>;
+  dependencyRule?: "show" | "check";
   decisions: Record<string, Identified<DecisionInput> & { status: DecisionStatus }>;
   /** Sorted by `order`, then by id. */
   milestones: Record<string, Identified<MilestoneInput> & { status: MilestoneStatus }>;

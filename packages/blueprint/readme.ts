@@ -30,6 +30,7 @@ const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/
 const viewLink = (url: string, view: string): string => {
   const base = url.endsWith("/") ? url : `${url}/`;
   if (view === "map") return `${base}#/map`;
+  if (view === "layers") return `${base}#/layers`;
   const [kind, ...rest] = view.split(".");
   const id = encodeURIComponent(rest.join("."));
   if (kind === "map") return `${base}#/map/${id}`;

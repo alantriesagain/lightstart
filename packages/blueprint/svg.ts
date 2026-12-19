@@ -60,12 +60,14 @@ export const PALETTES: Record<ThemeName, string> = {
 --text:#101828;--text-2:#3d4757;--muted:#687385;--edge:#8a94a4;--edge-text:#3d4757;--shadow:rgba(16,24,40,.07);
 --person:#7357e8;--system:#2563d9;--container:#0b8577;--component:#4a59c9;--store:#b56a00;--external:#687385;--entity:#24804a;--group:#5b6878;
 --s-building:#b54708;--s-building-bg:#fef0c7;--s-next:#6941c6;--s-next-bg:#f1edfe;--s-decided:#175cd3;--s-decided-bg:#e8f1fd;
---s-later:#4b5565;--s-later-bg:#eef0f3;--s-retired:#b42318;--s-retired-bg:#fdecea;--planned:#7c5ce6;`,
+--s-later:#4b5565;--s-later-bg:#eef0f3;--s-retired:#b42318;--s-retired-bg:#fdecea;--planned:#7c5ce6;
+--ring-0:#e6dcf7;--ring-1:#f7d9dd;--ring-2:#fbf0cc;--ring-3:#d9eed7;--ring-4:#fbe2cb;--ring-5:#d3e8f5;--ring-line:#9aa4b2;--outward:#d92d20;--inward:#d6246e;`,
   dark: `--bg:#0d1015;--frame:#141921;--frame-line:#2a313c;--card:#1a1f28;--ghost:#151a21;--line:#2c3440;--ghost-line:#3d4654;
 --text:#f1f3f6;--text-2:#c3c9d2;--muted:#8d97a6;--edge:#6d7787;--edge-text:#c3c9d2;--shadow:rgba(0,0,0,.35);
 --person:#a48afb;--system:#6ea1ff;--container:#2ec4b0;--component:#8d99f2;--store:#f0a43a;--external:#98a2b3;--entity:#5cc787;--group:#a3afbd;
 --s-building:#fdb022;--s-building-bg:#3a2a0a;--s-next:#b9a5fb;--s-next-bg:#2a2245;--s-decided:#84b5ff;--s-decided-bg:#14284a;
---s-later:#aab3c0;--s-later-bg:#232a34;--s-retired:#f97066;--s-retired-bg:#3e1714;--planned:#a48afb;`,
+--s-later:#aab3c0;--s-later-bg:#232a34;--s-retired:#f97066;--s-retired-bg:#3e1714;--planned:#a48afb;
+--ring-0:#2e2547;--ring-1:#3d2229;--ring-2:#38301a;--ring-3:#1d3524;--ring-4:#3b2b1a;--ring-5:#173041;--ring-line:#5b6574;--outward:#f97066;--inward:#f0609e;`,
 };
 
 const STYLE = (theme: ThemeName): string => `
@@ -124,6 +126,22 @@ svg.bp .state-ring{fill:none;stroke:var(--text-2);stroke-width:1.2;}
 svg.bp .state-name{fill:var(--text);font-size:13px;font-weight:600;}
 svg.bp .state-note{fill:var(--muted);font-size:11px;}
 svg.bp .initial{fill:var(--text-2);}
+svg.bp .ring{stroke:var(--ring-line);stroke-width:1.2;}
+${[0, 1, 2, 3, 4, 5].map((index) => `svg.bp .ring-${index}{fill:var(--ring-${index});}`).join("")}
+svg.bp .ring-title{fill:var(--text-2);font-size:10.5px;font-weight:700;letter-spacing:.08em;}
+svg.bp .ring-name{fill:var(--text);font-size:12.5px;font-weight:600;}
+svg.bp .ring-divider{stroke:var(--ring-line);stroke-width:1;}
+svg.bp .sector{fill:transparent;}
+svg.bp .ring-member.planned .ring-name{fill:var(--planned);font-style:italic;}
+svg.bp .ring-member.later{opacity:.6;}
+svg.bp .outward{visibility:hidden;}
+svg.bp.show-outward .outward{visibility:visible;}
+svg.bp .outward-count{fill:var(--outward);font-size:10.5px;font-weight:700;}
+svg.bp .outward-line{fill:none;stroke:var(--outward);stroke-width:1.6;stroke-opacity:.75;}
+svg.bp .outward-head{fill:var(--outward);}
+svg.bp .outward-key{fill:var(--outward);}
+svg.bp .inward-arrow{fill:var(--inward);}
+svg.bp .inward-text{fill:var(--inward);font-size:12px;font-weight:700;}
 svg.bp .er-head{fill:var(--entity);fill-opacity:.12;}
 svg.bp .er-field{fill:var(--text);font-size:12px;}
 svg.bp .er-pk-name{font-weight:600;}
