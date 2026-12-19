@@ -332,7 +332,7 @@ A link from a node in a layer nearer the core to one further out points outward.
 
 With `dependencyRule: "show"` (the default) outward links are only drawn. With `dependencyRule: "check"` in `blueprint.ts`, `light blueprint:check` reports each as a `layer-direction` warning.
 
-A layer marked `crossCutting: true` (observability, security, configuration) is a concern across every layer: it is drawn as the outermost band, after the other rings whatever its `order`, and a link into it never counts as pointing outward, so code writing to a journal is not reported as depending on an outer ring.
+A layer marked `crossCutting: true` (observability, security, configuration) is a concern across the other layers: it is drawn as a dashed ring at its `order` (outermost when it is a service outside the system, such as a hosted log platform; between the application and the platform when the system keeps its own journal), and a link into it never counts as pointing outward, so code writing to a journal is not reported as depending on an outer ring.
 
 ## Tours
 
