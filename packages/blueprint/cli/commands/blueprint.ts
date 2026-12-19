@@ -3,6 +3,7 @@
  * the explorer and rebuild as `blueprints/` changes; `--build` stops after the build.
  */
 import { defineCommand } from "@lightstart/cli";
+import { writeGuide, writeSkill } from "../../guide.ts";
 import { buildBlueprint, projectRoot, serveBlueprint, serveUntilSignal } from "../../index.ts";
 import type { Finding } from "../../index.ts";
 
@@ -27,6 +28,9 @@ export default defineCommand({
   },
   async run(ctx, { build, port, host }) {
     const projectDir = projectRoot(ctx.projectDir);
+    for (const [path, status] of [["blueprints/AGENTS.md", writeGuide(projectDir)], [".claude/skills/software-blueprint/SKILL.md", writeSkill(projectDir)]] as const) {
+      if (status === "created" || status === "updated") ctx.log.log(`${path}: ${status}`);
+    }
     const result = await buildBlueprint(projectDir);
     for (const finding of result.findings) ctx.log.log(formatFinding(finding));
     if (!result.ok) return 1;

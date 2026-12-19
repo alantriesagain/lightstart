@@ -64,8 +64,8 @@ const globFiles = (baseDir: string, pattern: string): string[] => {
     if (segment === "**") {
       walk(dirAbs, dirRel, index + 1);
       for (const entry of readEntries(dirAbs)) {
+        if (!entry.isDirectory() || entry.name === "node_modules" || entry.name.startsWith(".")) continue;
         const full = join(dirAbs, entry.name);
-        if (!isDir(full)) continue;
         walk(full, dirRel ? `${dirRel}/${entry.name}` : entry.name, index);
       }
       return;
