@@ -50,6 +50,7 @@ export const createMapPage = (): MapPage => {
   let svg: SVGSVGElement | null = null;
   let loading: Promise<void> = Promise.resolve();
   let shown: string | undefined;
+  let last: MapRoute | null = null;
 
   const lensButton = (lens: Lens, label: string, title: string): HTMLButtonElement =>
     h("button", {
@@ -114,13 +115,14 @@ export const createMapPage = (): MapPage => {
     if (route.select) svg.querySelector(`g.node[data-id="${CSS.escape(route.select)}"], g.focus[data-id="${CSS.escape(route.select)}"]`)?.classList.add("sel");
     if (route.edge) for (const item of svg.querySelectorAll(`[data-id="${CSS.escape(route.edge)}"]`)) item.classList.add("sel");
     const flow = route.flow ? app.blueprint.flows[route.flow] : undefined;
-    svg.classList.toggle("flow-lit", !!flow);
+    const ids = flow ? flow.participants : route.lit ?? [];
+    svg.classList.toggle("flow-lit", ids.length > 0);
     for (const item of svg.querySelectorAll(".in-flow")) item.classList.remove("in-flow");
-    if (!flow) return;
+    if (!ids.length) return;
     const shown = new Map<string, string>();
     for (const card of svg.querySelectorAll<SVGGElement>("g.node")) shown.set(card.dataset["id"] ?? "", card.dataset["id"] ?? "");
     const cardOf = (id: string): string | undefined => pathOf(id).map((item) => item.id).reverse().find((candidate) => shown.has(candidate));
-    const lit = new Set(flow.participants.map(cardOf).filter((id): id is string => !!id));
+    const lit = new Set(ids.map(cardOf).filter((id): id is string => !!id));
     for (const id of lit) svg.querySelector(`g.node[data-id="${CSS.escape(id)}"]`)?.classList.add("in-flow");
     for (const link of svg.querySelectorAll<SVGGElement>("g.link, g.link-label")) {
       const [from, to] = ends(link.dataset["id"] ?? "");
@@ -202,12 +204,13 @@ export const createMapPage = (): MapPage => {
       element.dataset["lens"] = app.lens;
       const target = mapViewId(route.focus);
       if (target !== view) {
-        const previous = app.previous?.page === "map" && view ? (app.previous as MapRoute) : null;
+        const previous = view ? last : null;
         view = target;
         loading = loading.then(() => transition(previous, route)).catch((error: unknown) => {
           canvas.layer.replaceChildren(h("p.empty", {}, `This level could not be loaded: ${String(error)}`));
         });
       }
+      last = route;
       await loading;
       mark(route);
       const selected = route.select ? svg?.querySelector(cardSelector(route.select)) : null;

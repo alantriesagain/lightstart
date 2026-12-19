@@ -4,7 +4,7 @@
  * beside them with the steps in order and the transitions in full.
  */
 import { flowDeepest, layoutFlow, renderFlowSvg } from "../flow.ts";
-import { machineViewId, transitionText } from "../machine.ts";
+import { transitionText } from "../machine.ts";
 import { KIND_ICONS } from "../svg.ts";
 import type { BlueprintFlow, FlowStep } from "../types.ts";
 import { createCanvas } from "./canvas.ts";
@@ -122,23 +122,56 @@ export const createFlowPage = (): BoardPage => {
   };
 };
 
-/** The lifecycle page: a state machine's board. */
-export const createLifecyclePage = (): BoardPage => {
+/**
+ * A page drawing one prebuilt board (a lifecycle or a data view) from \`views/<id>.svg\`; a click on a
+ * drawn node selects it.
+ */
+export const createBoardPage = (viewOf: (route: Route) => string | undefined): BoardPage => {
   const canvas = createCanvas();
   const element = h("section.map-page", {}, canvas.element);
   let drawn = "";
+  canvas.element.addEventListener("click", (event) => {
+    const route = app.route;
+    if (canvas.dragged() || (route.page !== "lifecycles" && route.page !== "data")) return;
+    const target = (event.target as Element).closest("g.node") as SVGGElement | null;
+    const select = target?.dataset["id"];
+    go({ page: route.page, ...(route.id ? { id: route.id } : {}), ...(select ? { select } : {}) }, true);
+  });
   return {
     element,
     async show(route) {
-      if (route.page !== "lifecycles" || !route.id || route.id === drawn) return;
-      drawn = route.id;
-      const response = await fetch(`views/${encodeURIComponent(machineViewId(route.id))}.svg`);
-      canvas.layer.innerHTML = response.ok ? await response.text() : "";
-      const svg = canvas.layer.querySelector("svg");
-      if (svg) canvas.setSize(Number(svg.getAttribute("width")), Number(svg.getAttribute("height")));
-      await canvas.fit();
+      const view = viewOf(route);
+      if (!view) return;
+      if (view !== drawn) {
+        drawn = view;
+        const response = await fetch(`views/${encodeURIComponent(view)}.svg`);
+        canvas.layer.innerHTML = response.ok ? await response.text() : "";
+        const svg = canvas.layer.querySelector("svg");
+        if (svg) canvas.setSize(Number(svg.getAttribute("width")), Number(svg.getAttribute("height")));
+        await canvas.fit(undefined, 0, 0.7);
+      }
+      for (const item of canvas.layer.querySelectorAll(".sel")) item.classList.remove("sel");
+      if ("select" in route && route.select) canvas.layer.querySelector(`g.node[data-id="${CSS.escape(route.select)}"]`)?.classList.add("sel");
     },
   };
+};
+
+/** The data list: every group of entities, with what it holds. */
+export const dataList = (): HTMLElement => {
+  const owners = Object.values(app.blueprint.nodes).filter((item) => item.children.some((id) => node(id)?.kind === "entity"));
+  return h("article.page", {},
+    h("h1", {}, "Data"),
+    h("p.lede", {}, "What the system keeps: each group of entities with its fields and the relations between them."),
+    h("ul.entries", {}, owners.map((owner) => {
+      const entities = owner.children.filter((id) => node(id)?.kind === "entity");
+      return h("li.entry", {},
+        h("div.entry-head", {}, h("a", { href: "#", onclick: (event) => (event.preventDefault(), go({ page: "data", id: owner.id })) }, h("strong", {}, owner.name)),
+          h("span.muted", {}, `${entities.length} entit${entities.length === 1 ? "y" : "ies"}`)),
+        owner.summary ? h("p", {}, owner.summary) : null,
+        h("ul.chips", {}, entities.map((id) => h("li", {}, nodeLink(id)))),
+      );
+    })),
+  );
 };
 
 const stepRows = (steps: FlowStep[], counter: { n: number }, depth: number): Child[] =>

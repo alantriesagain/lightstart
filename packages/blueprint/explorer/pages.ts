@@ -8,6 +8,7 @@ import type { NodeKind, Status } from "../types.ts";
 import { h, markdown, type Child } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { app, go, node, PLANNED, routeTo, STATUS_LABEL } from "./state.ts";
+import { toursSection } from "./tours.ts";
 
 const STATUS_ORDER: Status[] = ["built", "building", "decided", "next", "later", "retired"];
 
@@ -59,6 +60,7 @@ export const overviewPage = (): HTMLElement => {
       ),
       statusBar(),
     ),
+    toursSection(),
     h("section.picture", {},
       h("div.section-head", {}, h("h2", {}, "The whole picture"), h("button.primary", { onclick: () => go({ page: "map" }) }, "Open the map", icon("chevron-right"))),
       h("button.thumb", { onclick: () => go({ page: "map" }), title: "Open the map" }, h("img", { src: `svg/map.${app.theme}.svg`, alt: `The ${blueprint.title} map` })),

@@ -124,6 +124,15 @@ svg.bp .state-ring{fill:none;stroke:var(--text-2);stroke-width:1.2;}
 svg.bp .state-name{fill:var(--text);font-size:13px;font-weight:600;}
 svg.bp .state-note{fill:var(--muted);font-size:11px;}
 svg.bp .initial{fill:var(--text-2);}
+svg.bp .er-head{fill:var(--entity);fill-opacity:.12;}
+svg.bp .er-field{fill:var(--text);font-size:12px;}
+svg.bp .er-pk-name{font-weight:600;}
+svg.bp .er-type{fill:var(--muted);font-size:11px;font-family:${MONO_FAMILY};}
+svg.bp .er-key{font-size:9px;font-weight:700;letter-spacing:.04em;}
+svg.bp .er-pk{fill:var(--store);}
+svg.bp .er-fk{fill:var(--muted);}
+svg.bp .er-end{fill:none;stroke:var(--edge);stroke-width:1.4;}
+svg.bp .er-ring{fill:var(--bg);stroke:var(--edge);stroke-width:1.4;}
 ${(Object.keys(KIND_LABEL) as NodeKind[]).map((kind) => `svg.bp .k-${kind}{--k:var(--${kind});}`).join("\n")}
 ${(Object.keys(STATUS_LABEL) as Status[]).map((status) => `svg.bp .s-${status} .pill{fill:var(--s-${status}-bg);}svg.bp .s-${status} .pill-text{fill:var(--s-${status});}`).join("\n")}
 `;

@@ -25,6 +25,8 @@ export const UI_ICONS = [
   "corner-left-up",
   "workflow",
   "refresh-cw",
+  "database",
+  "compass",
 ] as const;
 
 /**
