@@ -29,6 +29,8 @@ const LIGHT_SKIP = /^(native\/(run|coverage|diagnostics)\.js|native\/assert\.ts|
 
 const LIGHT_KEEP_TS = /^native\/desktop\/ffi\.ts$/;
 
+const LIB_SKIP = /^native\/ffi\.json$/;
+
 const TS_SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bdeclare\s+module\s*)(["'])([^"']+)\.ts\2/g;
 
 /**
@@ -136,8 +138,9 @@ export const stage = (packageDir) => {
   rmSync(dist, { recursive: true, force: true });
   const source = /** @type {{ name?: string, exports?: Record<string, unknown>, scripts?: unknown, devDependencies?: unknown, [key: string]: unknown }} */ (JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")));
   const light = source.name === "@lightstart/light";
+  const lib = source.name === "@lightstart/lib";
   const keepTest = light || source.name === "@lightstart/app";
-  const files = walk(pkg, pkg, keepTest).filter((file) => !light || !LIGHT_SKIP.test(file));
+  const files = walk(pkg, pkg, keepTest).filter((file) => (!light || !LIGHT_SKIP.test(file)) && (!lib || !LIB_SKIP.test(file)));
   for (const file of files) {
     mkdirSync(dirname(join(dist, file)), { recursive: true });
     cpSync(join(pkg, file), join(dist, file), { preserveTimestamps: true });

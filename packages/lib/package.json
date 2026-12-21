@@ -1,16 +1,32 @@
 {
   "name": "@lightstart/lib",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "What the core's modules share, light-free: dynamic data narrowed to records, text and numbers, JSON written as text, files read and written whole, the paths a walk takes, a child process run to its end with its output capped, a watcher's closer and the latest-wins ticket, a log file and the command line, NDJSON lines.",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/lib"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./index.ts",
+    "./*.ts": "./*.ts",
     "./*": "./*"
   },
   "devDependencies": {
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   },
   "native": {
     "prepare": [
