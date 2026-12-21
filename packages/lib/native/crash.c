@@ -30,6 +30,8 @@
 #endif
 #elif defined(__APPLE__)
 #include <execinfo.h>
+#include <sys/resource.h>
+#include <sys/sysctl.h>
 #include <sys/wait.h>
 #include <mach-o/dyld.h>
 #define CRASH_HAVE_BACKTRACE 1
@@ -303,6 +305,26 @@ static void skip_piped_core(void) {
   if (getrlimit(RLIMIT_CORE, &lim) != 0 || lim.rlim_max == 0) return;
   lim.rlim_cur = 1;
   setrlimit(RLIMIT_CORE, &lim);
+}
+#endif
+
+#if defined(__APPLE__)
+/* macOS starts a shell's processes with a soft RLIMIT_NOFILE of 256, and its kqueue watches hold a
+ * descriptor per watched directory, so an app watching a project's tree runs out before its log is
+ * open. Raise the soft limit to the hard one before main, as node and Go do, capped at
+ * kern.maxfilesperproc (setrlimit refuses more, and the hard limit is often unlimited). */
+__attribute__((constructor)) static void raise_open_files(void) {
+  struct rlimit lim;
+  if (getrlimit(RLIMIT_NOFILE, &lim) != 0) return;
+  rlim_t top = lim.rlim_max;
+  int per_proc = 0;
+  size_t size = sizeof(per_proc);
+  if (sysctlbyname("kern.maxfilesperproc", &per_proc, &size, NULL, 0) == 0 && per_proc > 0 &&
+      (rlim_t)per_proc < top)
+    top = (rlim_t)per_proc;
+  if (lim.rlim_cur >= top) return;
+  lim.rlim_cur = top;
+  setrlimit(RLIMIT_NOFILE, &lim);
 }
 #endif
 
