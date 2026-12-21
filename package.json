@@ -20,7 +20,9 @@
     "verify:packages": "npm run packages:check && npm run packages:typecheck && npm run packages:test && npm run packages:coverage",
     "verify": "npm run lint && npm run typecheck && npm run check:root && npm --prefix packages/light run verify && npm run coverage:tasks && npm run verify:packages",
     "release:pack": "node scripts/release/pack.js",
-    "release:rehearse": "node scripts/release/rehearse.js"
+    "release:pack:github": "node scripts/release/pack.js --release",
+    "release:rehearse": "node scripts/release/rehearse.js",
+    "release:rehearse:urls": "node scripts/release/rehearse.js --urls"
   },
   "dependencies": {
     "@lightstart/light": "workspace:*",
