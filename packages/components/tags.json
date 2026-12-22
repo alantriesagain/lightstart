@@ -2533,6 +2533,53 @@
       ]
     }
   },
+  "lc-image-viewer": {
+    "module": "overlay/image-viewer.js",
+    "style": "overlay/image-viewer.css",
+    "extends": null,
+    "uses": [
+      "lc-icon"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Image Viewer Component",
+      "parts": [
+        {
+          "name": "lc-image-viewer-dialog",
+          "description": "The screen behind the picture"
+        },
+        {
+          "name": "lc-image-viewer-stage",
+          "description": "Where the picture is moved"
+        },
+        {
+          "name": "lc-image-viewer-image",
+          "description": "The picture; `data-waiting` while it is the small copy"
+        },
+        {
+          "name": "lc-image-viewer-spinner",
+          "description": "What turns while the picture is fetched"
+        },
+        {
+          "name": "lc-image-viewer-retry",
+          "description": "The button when it could not be had"
+        },
+        {
+          "name": "lc-image-viewer-close",
+          "description": "The close button"
+        }
+      ],
+      "slots": [],
+      "class": "lc-image-viewer",
+      "cssProperties": [
+        "--lc-image-viewer-background",
+        "--lc-image-viewer-button-background",
+        "--lc-image-viewer-button-border-radius",
+        "--lc-image-viewer-color",
+        "--lc-image-viewer-pulled"
+      ]
+    }
+  },
   "lc-input": {
     "module": "form/input.js",
     "style": "form/input.css",

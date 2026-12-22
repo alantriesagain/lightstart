@@ -56,7 +56,7 @@ Every component is documented by its `props` block and the `<component>.demo.js`
 | **display** (40) | audio, avatar, avatar-group, badge, bar-chart, button, calendar, circle, code-block, comment, conversation-row, data-table, editable, example, flow, icon, image, kanban, kbd, line-chart, link, link-preview, list, list-item, list-row, markdown, media-card, message, message-list, palette, pattern, pie-chart, sparkline, stat, story-circle, table, tag, text, tile, timeline |
 | **layout** (12) | card, container, divider, flex, grid, page, panel, prose, section, setting-row, split-pane, toolbar |
 | **navigation** (15) | accordion, breadcrumbs, language-switcher, menu, nav-item, nav-tree, navbar, pagination, sidebar, sidebar-section, tabs, toc, tree, tree-item, wizard |
-| **overlay** (11) | alert-dialog, bottom-sheet, command-palette, context-menu, drawer, dropdown, float-panel, modal, popover, scrim, tooltip |
+| **overlay** (12) | alert-dialog, bottom-sheet, command-palette, context-menu, drawer, dropdown, float-panel, image-viewer, modal, popover, scrim, tooltip |
 | **feedback** (8) | alert, empty-state, progress-bar, pull-indicator, skeleton, spinner, stepper, toast |
 | **app shell** (9) | app-container, app-header, app-shell, bottom-nav, page-header, scroller, stories, swipe-deck, title-bar |
 | **page sections** (14) | about-section, cta-section, faq-section, feature-grid, float-card, footer, hero-section, pricing-card, pricing-table, showcase-section, site-header, stats-section, steps-section, testimonial-section |

@@ -131,7 +131,6 @@
     color: var(--lc-conversation-row-muted-color, var(--text-muted, #6b7280));
   }
 
-  &[muted] [part~=lc-conversation-row-name],
   &[muted] [part~=lc-conversation-row-last] {
     color: var(--lc-conversation-row-muted-color, var(--text-muted, #6b7280));
   }

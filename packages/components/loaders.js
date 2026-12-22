@@ -61,6 +61,7 @@ export default {
   "lc-icon-picker": { module: () => import("./form/icon-picker.js"), demo: () => import("./form/icon-picker.demo.js") },
   "lc-image": { module: () => import("./display/image.js"), demo: () => import("./display/image.demo.js") },
   "lc-image-crop": { module: () => import("./form/image-crop.js"), demo: () => import("./form/image-crop.demo.js") },
+  "lc-image-viewer": { module: () => import("./overlay/image-viewer.js"), demo: () => import("./overlay/image-viewer.demo.js") },
   "lc-input": { module: () => import("./form/input.js"), demo: () => import("./form/input.demo.js") },
   "lc-join": { module: () => import("./form/join.js"), demo: () => import("./form/join.demo.js") },
   "lc-kanban": { module: () => import("./display/kanban.js"), demo: () => import("./display/kanban.demo.js") },

@@ -51,6 +51,12 @@ export default {
     required: "{label} é obrigatório",
     loadFailed: "Não deu para carregar",
   },
+  "lc-image-viewer": {
+    label: "Foto",
+    close: "Fechar",
+    loading: "Carregando",
+    retry: "Tentar de novo",
+  },
   "lc-modal": {
     close: "Fechar",
   },

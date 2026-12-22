@@ -1445,6 +1445,31 @@ Variables:
 | `--lc-image-crop-shade` | `rgb(0 0 0 / 0.45)` |
 | `--lc-image-crop-small-size` | `0.8125rem` |
 
+### lc-image-viewer
+
+Class: `lc-image-viewer`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-image-viewer-dialog` | The screen behind the picture |
+| `lc-image-viewer-stage` | Where the picture is moved |
+| `lc-image-viewer-image` | The picture; `data-waiting` while it is the small copy |
+| `lc-image-viewer-spinner` | What turns while the picture is fetched |
+| `lc-image-viewer-retry` | The button when it could not be had |
+| `lc-image-viewer-close` | The close button |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-image-viewer-background` | `#000` |
+| `--lc-image-viewer-button-background` | `rgb(0 0 0 / 0.55)` |
+| `--lc-image-viewer-button-border-radius` | `var(--radius-field, 0.5rem)` |
+| `--lc-image-viewer-color` | `#fff` |
+| `--lc-image-viewer-pulled` | `0` |
+
 ### lc-input
 
 Class: `lc-input`

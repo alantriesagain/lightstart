@@ -118,6 +118,7 @@
         "icon-picker": "form/icon-picker.js",
         "image": "display/image.js",
         "image-crop": "form/image-crop.js",
+        "image-viewer": "overlay/image-viewer.js",
         "input": "form/input.js",
         "join": "form/join.js",
         "kanban": "display/kanban.js",
