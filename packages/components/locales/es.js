@@ -212,4 +212,27 @@ export default {
   "lc-avatar-group": {
     more: "{count} más",
   },
+  "lc-message": {
+    sending: "Enviando",
+    sent: "Enviado",
+    delivered: "Entregado",
+    read: "Leído",
+    failed: "Error",
+    retry: "Reintentar",
+  },
+  "lc-message-list": {
+    label: "Mensajes",
+    jump: "Ir al último",
+  },
+  "lc-conversation-row": {
+    muted: "Silenciada",
+    pinned: "Fijada",
+    unread: "{count} sin leer",
+    typing: "escribiendo…",
+  },
+  "lc-composer": {
+    label: "Mensaje",
+    placeholder: "Escribe un mensaje",
+    send: "Enviar",
+  },
 };

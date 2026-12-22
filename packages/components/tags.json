@@ -1526,6 +1526,97 @@
       ]
     }
   },
+  "lc-composer": {
+    "module": "form/composer.js",
+    "style": "form/composer.css",
+    "extends": null,
+    "uses": [
+      "lc-icon"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Composer Component",
+      "parts": [
+        {
+          "name": "lc-composer-shell",
+          "description": "The composer surface"
+        },
+        {
+          "name": "lc-composer-above",
+          "description": "The slot wrapper above the row"
+        },
+        {
+          "name": "lc-composer-row",
+          "description": "The row holding start, textarea, send and end"
+        },
+        {
+          "name": "lc-composer-start",
+          "description": "The start slot wrapper"
+        },
+        {
+          "name": "lc-composer-input",
+          "description": "The textarea"
+        },
+        {
+          "name": "lc-composer-send",
+          "description": "The Send button"
+        },
+        {
+          "name": "lc-composer-end",
+          "description": "The end slot wrapper"
+        }
+      ],
+      "slots": [
+        {
+          "name": "start",
+          "description": "A control before the textarea, such as an attach button"
+        },
+        {
+          "name": "end",
+          "description": "Shown in place of Send while the text is empty"
+        },
+        {
+          "name": "above",
+          "description": "Content above the row, such as a reply being quoted"
+        }
+      ],
+      "class": "lc-composer",
+      "cssProperties": [
+        "--lc-composer-above-color",
+        "--lc-composer-above-font-size",
+        "--lc-composer-background",
+        "--lc-composer-border-color",
+        "--lc-composer-border-radius",
+        "--lc-composer-border-width",
+        "--lc-composer-color",
+        "--lc-composer-disabled-opacity",
+        "--lc-composer-focus-color",
+        "--lc-composer-font-size",
+        "--lc-composer-font-weight",
+        "--lc-composer-gap",
+        "--lc-composer-input-background",
+        "--lc-composer-input-border-color",
+        "--lc-composer-input-border-radius",
+        "--lc-composer-input-border-width",
+        "--lc-composer-input-color",
+        "--lc-composer-input-padding-block",
+        "--lc-composer-input-padding-inline",
+        "--lc-composer-input-shadow",
+        "--lc-composer-line-height",
+        "--lc-composer-padding",
+        "--lc-composer-placeholder-color",
+        "--lc-composer-row-gap",
+        "--lc-composer-send-background",
+        "--lc-composer-send-border-color",
+        "--lc-composer-send-border-radius",
+        "--lc-composer-send-border-width",
+        "--lc-composer-send-color",
+        "--lc-composer-send-size",
+        "--lc-composer-shadow",
+        "--lc-composer-target"
+      ]
+    }
+  },
   "lc-container": {
     "module": "layout/container.js",
     "style": "layout/container.css",
@@ -1578,6 +1669,117 @@
         "--lc-context-menu-min-width",
         "--lc-context-menu-separator",
         "--lc-context-menu-shadow"
+      ]
+    }
+  },
+  "lc-conversation-row": {
+    "module": "display/conversation-row.js",
+    "style": "display/conversation-row.css",
+    "extends": null,
+    "uses": [
+      "lc-avatar",
+      "lc-badge",
+      "lc-icon"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Conversation Row Component",
+      "parts": [
+        {
+          "name": "lc-conversation-row-button",
+          "description": "The button wrapping the row"
+        },
+        {
+          "name": "lc-conversation-row-avatar",
+          "description": "The avatar"
+        },
+        {
+          "name": "lc-conversation-row-text",
+          "description": "The name and last-line column"
+        },
+        {
+          "name": "lc-conversation-row-top",
+          "description": "The name line"
+        },
+        {
+          "name": "lc-conversation-row-name",
+          "description": "The conversation name"
+        },
+        {
+          "name": "lc-conversation-row-bottom",
+          "description": "The last-line row"
+        },
+        {
+          "name": "lc-conversation-row-last",
+          "description": "The last message preview (or typing text)"
+        },
+        {
+          "name": "lc-conversation-row-trailing",
+          "description": "The time and state column"
+        },
+        {
+          "name": "lc-conversation-row-time",
+          "description": "The formatted time"
+        },
+        {
+          "name": "lc-conversation-row-meta",
+          "description": "The pinned, muted and unread marks"
+        },
+        {
+          "name": "lc-conversation-row-pinned",
+          "description": "The pin icon when `pinned`"
+        },
+        {
+          "name": "lc-conversation-row-muted",
+          "description": "The muted icon when `muted`"
+        },
+        {
+          "name": "lc-conversation-row-unread",
+          "description": "The unread count badge"
+        }
+      ],
+      "slots": [
+        {
+          "name": "mark",
+          "description": "A provider's mark beside the name"
+        },
+        {
+          "name": "status",
+          "description": "Something before the last line, such as a delivery tick"
+        }
+      ],
+      "class": "lc-conversation-row",
+      "cssProperties": [
+        "--lc-conversation-row-active-background",
+        "--lc-conversation-row-active-border-color",
+        "--lc-conversation-row-background",
+        "--lc-conversation-row-border-color",
+        "--lc-conversation-row-border-radius",
+        "--lc-conversation-row-border-width",
+        "--lc-conversation-row-color",
+        "--lc-conversation-row-focus-color",
+        "--lc-conversation-row-gap",
+        "--lc-conversation-row-hover-background",
+        "--lc-conversation-row-last-color",
+        "--lc-conversation-row-last-font-size",
+        "--lc-conversation-row-line-gap",
+        "--lc-conversation-row-meta-gap",
+        "--lc-conversation-row-min-height",
+        "--lc-conversation-row-muted-color",
+        "--lc-conversation-row-name-color",
+        "--lc-conversation-row-name-font-size",
+        "--lc-conversation-row-name-font-weight",
+        "--lc-conversation-row-padding-block",
+        "--lc-conversation-row-padding-inline",
+        "--lc-conversation-row-pinned-color",
+        "--lc-conversation-row-text-gap",
+        "--lc-conversation-row-time-color",
+        "--lc-conversation-row-time-font-size",
+        "--lc-conversation-row-trailing-gap",
+        "--lc-conversation-row-transition",
+        "--lc-conversation-row-typing-color",
+        "--lc-conversation-row-unread-background",
+        "--lc-conversation-row-unread-color"
       ]
     }
   },
@@ -2838,6 +3040,206 @@
         "--lc-sidebar-nested-item-padding",
         "--lc-sidebar-section-margin",
         "--lc-sidebar-section-padding"
+      ]
+    }
+  },
+  "lc-message": {
+    "module": "display/message.js",
+    "style": "display/message.css",
+    "extends": null,
+    "uses": [
+      "lc-icon"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Message Component",
+      "parts": [
+        {
+          "name": "lc-message-bubble",
+          "description": "The message surface"
+        },
+        {
+          "name": "lc-message-author",
+          "description": "The speaker's name above the first message of a run"
+        },
+        {
+          "name": "lc-message-text",
+          "description": "The text"
+        },
+        {
+          "name": "lc-message-content",
+          "description": "The default slot"
+        },
+        {
+          "name": "lc-message-quote",
+          "description": "The quote slot"
+        },
+        {
+          "name": "lc-message-media",
+          "description": "The media slot"
+        },
+        {
+          "name": "lc-message-reactions",
+          "description": "The reactions slot"
+        },
+        {
+          "name": "lc-message-meta",
+          "description": "The time and delivery state row"
+        },
+        {
+          "name": "lc-message-time",
+          "description": "The formatted time"
+        },
+        {
+          "name": "lc-message-state",
+          "description": "The delivery state mark"
+        },
+        {
+          "name": "lc-message-retry",
+          "description": "The Retry button of a failed message"
+        }
+      ],
+      "slots": [
+        {
+          "name": "quote",
+          "description": "A quoted message above the text"
+        },
+        {
+          "name": "media",
+          "description": "Images or video above the text"
+        },
+        {
+          "name": "default",
+          "description": "Rich content, under `text` when there is any"
+        },
+        {
+          "name": "reactions",
+          "description": "Reaction chips under the text"
+        }
+      ],
+      "class": "lc-message",
+      "cssProperties": [
+        "--lc-message-author-color",
+        "--lc-message-author-font-size",
+        "--lc-message-author-font-weight",
+        "--lc-message-author-role-color",
+        "--lc-message-background",
+        "--lc-message-border-color",
+        "--lc-message-border-end-end-radius",
+        "--lc-message-border-end-start-radius",
+        "--lc-message-border-radius",
+        "--lc-message-border-start-end-radius",
+        "--lc-message-border-start-start-radius",
+        "--lc-message-border-width",
+        "--lc-message-bubble-gap",
+        "--lc-message-color",
+        "--lc-message-failed-color",
+        "--lc-message-first-margin-block-start",
+        "--lc-message-font-size",
+        "--lc-message-line-height",
+        "--lc-message-max-width",
+        "--lc-message-media-border-radius",
+        "--lc-message-meta-gap",
+        "--lc-message-meta-margin-block-start",
+        "--lc-message-mine-background",
+        "--lc-message-mine-border-color",
+        "--lc-message-mine-border-end-end-radius",
+        "--lc-message-mine-border-end-start-radius",
+        "--lc-message-mine-border-radius",
+        "--lc-message-mine-border-start-end-radius",
+        "--lc-message-mine-border-start-start-radius",
+        "--lc-message-mine-color",
+        "--lc-message-mine-shadow",
+        "--lc-message-padding-block",
+        "--lc-message-padding-inline",
+        "--lc-message-quote-border-color",
+        "--lc-message-quote-border-width",
+        "--lc-message-quote-color",
+        "--lc-message-quote-font-size",
+        "--lc-message-quote-padding-block",
+        "--lc-message-quote-padding-inline",
+        "--lc-message-reactions-gap",
+        "--lc-message-read-color",
+        "--lc-message-retry-background",
+        "--lc-message-retry-border-color",
+        "--lc-message-retry-border-radius",
+        "--lc-message-retry-border-width",
+        "--lc-message-retry-color",
+        "--lc-message-retry-focus-color",
+        "--lc-message-retry-font-size",
+        "--lc-message-retry-margin-block-start",
+        "--lc-message-retry-min-height",
+        "--lc-message-retry-padding-block",
+        "--lc-message-retry-padding-inline",
+        "--lc-message-shadow",
+        "--lc-message-stack-margin-block-start",
+        "--lc-message-state-color",
+        "--lc-message-time-color",
+        "--lc-message-time-font-size"
+      ]
+    }
+  },
+  "lc-message-list": {
+    "module": "display/message-list.js",
+    "style": "display/message-list.css",
+    "extends": null,
+    "uses": [
+      "lc-badge",
+      "lc-icon",
+      "lc-spinner"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Message List Component",
+      "parts": [
+        {
+          "name": "lc-message-list-viewport",
+          "description": "The scrolling box, role=\"log\""
+        },
+        {
+          "name": "lc-message-list-content",
+          "description": "The column inside it"
+        },
+        {
+          "name": "lc-message-list-loading",
+          "description": "The small busy mark at the top"
+        },
+        {
+          "name": "lc-message-list-jump",
+          "description": "The round jump-to-latest button"
+        },
+        {
+          "name": "lc-message-list-unread",
+          "description": "The badge with the unread count on that button"
+        }
+      ],
+      "slots": [
+        {
+          "name": "default",
+          "description": "The messages"
+        }
+      ],
+      "class": "lc-message-list",
+      "cssProperties": [
+        "--lc-message-list-background",
+        "--lc-message-list-color",
+        "--lc-message-list-gap",
+        "--lc-message-list-jump-background",
+        "--lc-message-list-jump-border-color",
+        "--lc-message-list-jump-border-radius",
+        "--lc-message-list-jump-border-width",
+        "--lc-message-list-jump-color",
+        "--lc-message-list-jump-focus-color",
+        "--lc-message-list-jump-inset-block",
+        "--lc-message-list-jump-inset-inline",
+        "--lc-message-list-jump-shadow",
+        "--lc-message-list-jump-size",
+        "--lc-message-list-loading-inset",
+        "--lc-message-list-padding-block",
+        "--lc-message-list-padding-inline",
+        "--lc-message-list-scrollbar-width",
+        "--lc-message-list-unread-background",
+        "--lc-message-list-unread-color"
       ]
     }
   },

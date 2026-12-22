@@ -1,6 +1,6 @@
 # light's components
 
-135 web components in nine categories, with the mixins, libs and two stores they are built from. They are `@lightstart/components` and depend on light alone: a component reads its host through light (`env`, `navigation`, `translate`, `trackWork`, `@lightstart/light/theme`).
+139 web components in nine categories, with the mixins, libs and two stores they are built from. They are `@lightstart/components` and depend on light alone: a component reads its host through light (`env`, `navigation`, `translate`, `trackWork`, `@lightstart/light/theme`).
 
 ```html
 <lc-card>
@@ -52,8 +52,8 @@ Every component is documented by its `props` block and the `<component>.demo.js`
 
 | Category | Components |
 |---|---|
-| **form** (25) | auth-form, checkbox, color-picker, day-strip, file-upload, form, icon-picker, image-crop, input, join, label, month-picker, number-input, radio, radio-group, rating, ruler, search, segmented, select, slider, switch, textarea, time, week-hours |
-| **display** (36) | avatar, avatar-group, badge, bar-chart, button, calendar, circle, code-block, comment, data-table, editable, example, flow, icon, image, kanban, kbd, line-chart, link, link-preview, list, list-item, list-row, markdown, media-card, palette, pattern, pie-chart, sparkline, stat, story-circle, table, tag, text, tile, timeline |
+| **form** (26) | auth-form, checkbox, color-picker, composer, day-strip, file-upload, form, icon-picker, image-crop, input, join, label, month-picker, number-input, radio, radio-group, rating, ruler, search, segmented, select, slider, switch, textarea, time, week-hours |
+| **display** (39) | avatar, avatar-group, badge, bar-chart, button, calendar, circle, code-block, comment, conversation-row, data-table, editable, example, flow, icon, image, kanban, kbd, line-chart, link, link-preview, list, list-item, list-row, markdown, media-card, message, message-list, palette, pattern, pie-chart, sparkline, stat, story-circle, table, tag, text, tile, timeline |
 | **layout** (12) | card, container, divider, flex, grid, page, panel, prose, section, setting-row, split-pane, toolbar |
 | **navigation** (15) | accordion, breadcrumbs, language-switcher, menu, nav-item, nav-tree, navbar, pagination, sidebar, sidebar-section, tabs, toc, tree, tree-item, wizard |
 | **overlay** (11) | alert-dialog, bottom-sheet, command-palette, context-menu, drawer, dropdown, float-panel, modal, popover, scrim, tooltip |

@@ -872,6 +872,59 @@ Variables:
 | `--lc-comment-time-color` | `var(--text-muted, #6b7280)` |
 | `--lc-comment-time-font-size` | `var(--text-xs, 0.75rem)` |
 
+### lc-composer
+
+Class: `lc-composer`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-composer-shell` | The composer surface |
+| `lc-composer-above` | The slot wrapper above the row |
+| `lc-composer-row` | The row holding start, textarea, send and end |
+| `lc-composer-start` | The start slot wrapper |
+| `lc-composer-input` | The textarea |
+| `lc-composer-send` | The Send button |
+| `lc-composer-end` | The end slot wrapper |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-composer-above-color` | `var(--text-muted, #6b7280)` |
+| `--lc-composer-above-font-size` | `var(--text-xs, 0.75rem)` |
+| `--lc-composer-background` | `var(--color-surface, #ffffff)` |
+| `--lc-composer-border-color` | `var(--border-color, #d2d5d0)` |
+| `--lc-composer-border-radius` | `var(--radius-field, var(--radius-md, 0.5rem))` |
+| `--lc-composer-border-width` | `var(--border-width, 1px)` |
+| `--lc-composer-color` | `var(--text-color, #101210)` |
+| `--lc-composer-disabled-opacity` | `0.6` |
+| `--lc-composer-focus-color` | `var(--color-primary, #101210)` |
+| `--lc-composer-font-size` | `max(16px, var(--text-base, 1rem))` |
+| `--lc-composer-font-weight` | `var(--font-normal, 400)` |
+| `--lc-composer-gap` | `0.25rem` |
+| `--lc-composer-input-background` | `var(--color-surface-light, transparent)` |
+| `--lc-composer-input-border-color` | `var(--border-color, #d2d5d0)` |
+| `--lc-composer-input-border-radius` | `var(--radius-field, var(--radius-md, 0.5rem))` |
+| `--lc-composer-input-border-width` | `1px` |
+| `--lc-composer-input-color` | `var(--text-color, #101210)` |
+| `--lc-composer-input-padding-block` | `0.5rem` |
+| `--lc-composer-input-padding-inline` | `0.75rem` |
+| `--lc-composer-input-shadow` | `none` |
+| `--lc-composer-line-height` | `1.5` |
+| `--lc-composer-padding` | `0.5rem` |
+| `--lc-composer-placeholder-color` | `var(--text-muted, #6b7280)` |
+| `--lc-composer-row-gap` | `0.375rem` |
+| `--lc-composer-send-background` | `var(--color-primary, #101210)` |
+| `--lc-composer-send-border-color` | `transparent` |
+| `--lc-composer-send-border-radius` | `var(--radius-selector, 999px)` |
+| `--lc-composer-send-border-width` | `0` |
+| `--lc-composer-send-color` | `var(--color-on-primary, #ffffff)` |
+| `--lc-composer-send-size` | `var(--lc-composer-target, 44px)` |
+| `--lc-composer-shadow` | `var(--shadow-field, none)` |
+| `--lc-composer-target` | `44px` |
+
 ### lc-container
 
 Class: `lc-container`
@@ -911,6 +964,63 @@ Variables:
 | `--lc-context-menu-min-width` | `200px` |
 | `--lc-context-menu-separator` | `var(--color-surface)` |
 | `--lc-context-menu-shadow` | `var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.35))` |
+
+### lc-conversation-row
+
+Class: `lc-conversation-row`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-conversation-row-button` | The button wrapping the row |
+| `lc-conversation-row-avatar` | The avatar |
+| `lc-conversation-row-text` | The name and last-line column |
+| `lc-conversation-row-top` | The name line |
+| `lc-conversation-row-name` | The conversation name |
+| `lc-conversation-row-bottom` | The last-line row |
+| `lc-conversation-row-last` | The last message preview (or typing text) |
+| `lc-conversation-row-trailing` | The time and state column |
+| `lc-conversation-row-time` | The formatted time |
+| `lc-conversation-row-meta` | The pinned, muted and unread marks |
+| `lc-conversation-row-pinned` | The pin icon when `pinned` |
+| `lc-conversation-row-muted` | The muted icon when `muted` |
+| `lc-conversation-row-unread` | The unread count badge |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-conversation-row-active-background` | `color-mix(in srgb, var(--color-primary, #101210) 10%, var(--color-surface, #ffffff))` |
+| `--lc-conversation-row-active-border-color` | `var(--lc-conversation-row-border-color, transparent)` |
+| `--lc-conversation-row-background` | `var(--color-surface, #ffffff)` |
+| `--lc-conversation-row-border-color` | `transparent` |
+| `--lc-conversation-row-border-radius` | `var(--radius-box, 0.75rem)` |
+| `--lc-conversation-row-border-width` | `0` |
+| `--lc-conversation-row-color` | `var(--text-color, #101210)` |
+| `--lc-conversation-row-focus-color` | `var(--color-focus, var(--color-primary, #101210))` |
+| `--lc-conversation-row-gap` | `0.75rem` |
+| `--lc-conversation-row-hover-background` | `var(--color-hover, var(--color-surface-light, #f8f9f7))` |
+| `--lc-conversation-row-last-color` | `var(--text-muted, #6b7280)` |
+| `--lc-conversation-row-last-font-size` | `var(--text-xs, 0.8125rem)` |
+| `--lc-conversation-row-line-gap` | `0.375rem` |
+| `--lc-conversation-row-meta-gap` | `0.25rem` |
+| `--lc-conversation-row-min-height` | `64px` |
+| `--lc-conversation-row-muted-color` | `var(--text-muted, #6b7280)` |
+| `--lc-conversation-row-name-color` | `var(--text-color, #101210)` |
+| `--lc-conversation-row-name-font-size` | `var(--text-sm, 0.9375rem)` |
+| `--lc-conversation-row-name-font-weight` | `var(--font-semibold, 600)` |
+| `--lc-conversation-row-padding-block` | `0.5rem` |
+| `--lc-conversation-row-padding-inline` | `0.75rem` |
+| `--lc-conversation-row-pinned-color` | `var(--text-muted, #6b7280)` |
+| `--lc-conversation-row-text-gap` | `0.125rem` |
+| `--lc-conversation-row-time-color` | `var(--text-muted, #6b7280)` |
+| `--lc-conversation-row-time-font-size` | `var(--text-xs, 0.6875rem)` |
+| `--lc-conversation-row-trailing-gap` | `0.25rem` |
+| `--lc-conversation-row-transition` | `120ms ease` |
+| `--lc-conversation-row-typing-color` | `var(--color-primary, #101210)` |
+| `--lc-conversation-row-unread-background` | `var(--color-primary, #101210)` |
+| `--lc-conversation-row-unread-color` | `var(--color-on-primary, #ffffff)` |
 
 ### lc-cta-section
 
@@ -1688,6 +1798,126 @@ Variables:
 | `--lc-sidebar-nested-item-padding` | `0.375rem 1rem` |
 | `--lc-sidebar-section-margin` | `0.5rem` |
 | `--lc-sidebar-section-padding` | `1rem` |
+
+### lc-message
+
+Class: `lc-message`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-message-bubble` | The message surface |
+| `lc-message-author` | The speaker's name above the first message of a run |
+| `lc-message-text` | The text |
+| `lc-message-content` | The default slot |
+| `lc-message-quote` | The quote slot |
+| `lc-message-media` | The media slot |
+| `lc-message-reactions` | The reactions slot |
+| `lc-message-meta` | The time and delivery state row |
+| `lc-message-time` | The formatted time |
+| `lc-message-state` | The delivery state mark |
+| `lc-message-retry` | The Retry button of a failed message |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-message-author-color` | `var(--lc-message-author-role-color, var(--text-secondary, #3f443f))` |
+| `--lc-message-author-font-size` | `var(--text-xs, 0.75rem)` |
+| `--lc-message-author-font-weight` | `var(--font-semibold, 600)` |
+| `--lc-message-author-role-color` | `var(--text-secondary, #3f443f)` |
+| `--lc-message-background` | `var(--color-surface, #ffffff)` |
+| `--lc-message-border-color` | `transparent` |
+| `--lc-message-border-end-end-radius` | `var(--lc-message-border-radius, var(--radius-box, 1rem))` |
+| `--lc-message-border-end-start-radius` | `var(--lc-message-border-radius, var(--radius-box, 1rem))` |
+| `--lc-message-border-radius` | `var(--radius-box, 1rem)` |
+| `--lc-message-border-start-end-radius` | `var(--lc-message-border-radius, var(--radius-box, 1rem))` |
+| `--lc-message-border-start-start-radius` | `var(--lc-message-border-radius, var(--radius-box, 1rem))` |
+| `--lc-message-border-width` | `0` |
+| `--lc-message-bubble-gap` | `0.375rem` |
+| `--lc-message-color` | `var(--text-color, #101210)` |
+| `--lc-message-failed-color` | `var(--color-danger, #dc2626)` |
+| `--lc-message-first-margin-block-start` | `0.75rem` |
+| `--lc-message-font-size` | `var(--text-sm, 0.9375rem)` |
+| `--lc-message-line-height` | `1.45` |
+| `--lc-message-max-width` | `min(80%, 34rem)` |
+| `--lc-message-media-border-radius` | `var(--radius-md, 0.5rem)` |
+| `--lc-message-meta-gap` | `0.25rem` |
+| `--lc-message-meta-margin-block-start` | `0.25rem` |
+| `--lc-message-mine-background` | `var(--color-primary, #101210)` |
+| `--lc-message-mine-border-color` | `var(--lc-message-border-color, transparent)` |
+| `--lc-message-mine-border-end-end-radius` | `var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))` |
+| `--lc-message-mine-border-end-start-radius` | `var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))` |
+| `--lc-message-mine-border-radius` | `var(--lc-message-border-radius, var(--radius-box, 1rem))` |
+| `--lc-message-mine-border-start-end-radius` | `var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))` |
+| `--lc-message-mine-border-start-start-radius` | `var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))` |
+| `--lc-message-mine-color` | `var(--color-on-primary, #ffffff)` |
+| `--lc-message-mine-shadow` | `var(--lc-message-shadow, var(--shadow-box, none))` |
+| `--lc-message-padding-block` | `0.5rem` |
+| `--lc-message-padding-inline` | `0.75rem` |
+| `--lc-message-quote-border-color` | `var(--border-color, #d2d5d0)` |
+| `--lc-message-quote-border-width` | `2px` |
+| `--lc-message-quote-color` | `var(--text-muted, #6b7280)` |
+| `--lc-message-quote-font-size` | `var(--text-xs, 0.75rem)` |
+| `--lc-message-quote-padding-block` | `0.25rem` |
+| `--lc-message-quote-padding-inline` | `0.5rem` |
+| `--lc-message-reactions-gap` | `0.25rem` |
+| `--lc-message-read-color` | `var(--color-primary, #101210)` |
+| `--lc-message-retry-background` | `var(--color-surface, #ffffff)` |
+| `--lc-message-retry-border-color` | `var(--border-color, #d2d5d0)` |
+| `--lc-message-retry-border-radius` | `var(--radius-field, 0.375rem)` |
+| `--lc-message-retry-border-width` | `1px` |
+| `--lc-message-retry-color` | `var(--text-color, #101210)` |
+| `--lc-message-retry-focus-color` | `var(--color-focus, var(--color-primary, #101210))` |
+| `--lc-message-retry-font-size` | `var(--text-xs, 0.75rem)` |
+| `--lc-message-retry-margin-block-start` | `0.25rem` |
+| `--lc-message-retry-min-height` | `32px` |
+| `--lc-message-retry-padding-block` | `0.25rem` |
+| `--lc-message-retry-padding-inline` | `0.625rem` |
+| `--lc-message-shadow` | `var(--shadow-box, none)` |
+| `--lc-message-stack-margin-block-start` | `0.125rem` |
+| `--lc-message-state-color` | `var(--lc-message-time-color, var(--text-muted, #6b7280))` |
+| `--lc-message-time-color` | `var(--text-muted, #6b7280)` |
+| `--lc-message-time-font-size` | `var(--text-xs, 0.6875rem)` |
+
+### lc-message-list
+
+Class: `lc-message-list`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-message-list-viewport` | The scrolling box, role="log" |
+| `lc-message-list-content` | The column inside it |
+| `lc-message-list-loading` | The small busy mark at the top |
+| `lc-message-list-jump` | The round jump-to-latest button |
+| `lc-message-list-unread` | The badge with the unread count on that button |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-message-list-background` | `var(--canvas-background, transparent)` |
+| `--lc-message-list-color` | `var(--text-color, #101210)` |
+| `--lc-message-list-gap` | `0` |
+| `--lc-message-list-jump-background` | `var(--color-surface, #ffffff)` |
+| `--lc-message-list-jump-border-color` | `var(--border-color, #d2d5d0)` |
+| `--lc-message-list-jump-border-radius` | `var(--radius-selector, 999px)` |
+| `--lc-message-list-jump-border-width` | `1px` |
+| `--lc-message-list-jump-color` | `var(--text-color, #101210)` |
+| `--lc-message-list-jump-focus-color` | `var(--color-focus, var(--color-primary, #101210))` |
+| `--lc-message-list-jump-inset-block` | `0.75rem` |
+| `--lc-message-list-jump-inset-inline` | `0.75rem` |
+| `--lc-message-list-jump-shadow` | `var(--shadow-md, 0 2px 8px rgba(16, 18, 16, 0.18))` |
+| `--lc-message-list-jump-size` | `2.5rem` |
+| `--lc-message-list-loading-inset` | `0.375rem` |
+| `--lc-message-list-padding-block` | `0.75rem` |
+| `--lc-message-list-padding-inline` | `0.75rem` |
+| `--lc-message-list-scrollbar-width` | `auto` |
+| `--lc-message-list-unread-background` | `var(--color-primary, #101210)` |
+| `--lc-message-list-unread-color` | `var(--color-on-primary, #ffffff)` |
 
 ### lc-modal
 

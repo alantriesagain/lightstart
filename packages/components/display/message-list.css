@@ -1,0 +1,81 @@
+:where(.lc-message-list, lc-message-list) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--lc-message-list-color, var(--text-color, #101210));
+  background: var(--lc-message-list-background, var(--canvas-background, transparent));
+
+  & [part~=lc-message-list-viewport] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    box-sizing: border-box;
+    scrollbar-width: var(--lc-message-list-scrollbar-width, auto);
+  }
+
+  & [part~=lc-message-list-content] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lc-message-list-gap, 0);
+    min-height: 100%;
+    box-sizing: border-box;
+    padding-block: var(--lc-message-list-padding-block, 0.75rem);
+    padding-inline: var(--lc-message-list-padding-inline, 0.75rem);
+  }
+
+  & [part~=lc-message-list-content] > slot {
+    display: block;
+  }
+
+  & [part~=lc-message-list-loading] {
+    position: absolute;
+    top: var(--lc-message-list-loading-inset, 0.375rem);
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  & [part~=lc-message-list-jump] {
+    position: absolute;
+    bottom: var(--lc-message-list-jump-inset-block, 0.75rem);
+    inset-inline-end: var(--lc-message-list-jump-inset-inline, 0.75rem);
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--lc-message-list-jump-size, 2.5rem);
+    height: var(--lc-message-list-jump-size, 2.5rem);
+    padding: 0;
+    border: var(--lc-message-list-jump-border-width, 1px) solid var(--lc-message-list-jump-border-color, var(--border-color, #d2d5d0));
+    border-radius: var(--lc-message-list-jump-border-radius, var(--radius-selector, 999px));
+    background: var(--lc-message-list-jump-background, var(--color-surface, #ffffff));
+    color: var(--lc-message-list-jump-color, var(--text-color, #101210));
+    box-shadow: var(--lc-message-list-jump-shadow, var(--shadow-md, 0 2px 8px rgba(16, 18, 16, 0.18)));
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--lc-message-list-jump-focus-color, var(--color-focus, var(--color-primary, #101210)));
+      outline-offset: 2px;
+    }
+  }
+
+  & [part~=lc-message-list-unread] {
+    position: absolute;
+    top: calc(var(--lc-message-list-jump-size, 2.5rem) * -0.125);
+    inset-inline-end: calc(var(--lc-message-list-jump-size, 2.5rem) * -0.125);
+    --lc-badge-background: var(--lc-message-list-unread-background, var(--color-primary, #101210));
+    --lc-badge-color: var(--lc-message-list-unread-color, var(--color-on-primary, #ffffff));
+  }
+}

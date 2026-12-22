@@ -1,0 +1,118 @@
+:where(.lc-composer, lc-composer) {
+  display: block;
+  min-width: 0;
+  font-family: inherit;
+  color: var(--lc-composer-color, var(--text-color, #101210));
+
+  & [part~=lc-composer-shell] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lc-composer-gap, 0.25rem);
+    box-sizing: border-box;
+    padding: var(--lc-composer-padding, 0.5rem);
+    background: var(--lc-composer-background, var(--color-surface, #ffffff));
+    border: var(--lc-composer-border-width, var(--border-width, 1px)) solid var(--lc-composer-border-color, var(--border-color, #d2d5d0));
+    border-radius: var(--lc-composer-border-radius, var(--radius-field, var(--radius-md, 0.5rem)));
+    box-shadow: var(--lc-composer-shadow, var(--shadow-field, none));
+  }
+
+  & [part~=lc-composer-above] {
+    min-width: 0;
+    color: var(--lc-composer-above-color, var(--text-muted, #6b7280));
+    font-size: var(--lc-composer-above-font-size, var(--text-xs, 0.75rem));
+  }
+
+  & [part~=lc-composer-above]:not(:has(> slot > *)) {
+    display: none;
+  }
+
+  & [part~=lc-composer-row] {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--lc-composer-row-gap, 0.375rem);
+    min-width: 0;
+    min-height: var(--lc-composer-target, 44px);
+  }
+
+  & [part~=lc-composer-start],
+  & [part~=lc-composer-end] {
+    display: flex;
+    align-items: center;
+    flex: none;
+  }
+
+  & [part~=lc-composer-start][hidden],
+  & [part~=lc-composer-end][hidden],
+  & [part~=lc-composer-send][hidden] {
+    display: none;
+  }
+
+  & [part~=lc-composer-start] slot > *,
+  & [part~=lc-composer-end] slot > * {
+    min-width: var(--lc-composer-target, 44px);
+    min-height: var(--lc-composer-target, 44px);
+  }
+
+  & [part~=lc-composer-input] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--lc-composer-target, 44px);
+    box-sizing: border-box;
+    padding-block: var(--lc-composer-input-padding-block, 0.5rem);
+    padding-inline: var(--lc-composer-input-padding-inline, 0.75rem);
+    font-family: inherit;
+    font-size: var(--lc-composer-font-size, max(16px, var(--text-base, 1rem)));
+    font-weight: var(--lc-composer-font-weight, var(--font-normal, 400));
+    line-height: var(--lc-composer-line-height, 1.5);
+    color: var(--lc-composer-input-color, var(--text-color, #101210));
+    background: var(--lc-composer-input-background, var(--color-surface-light, transparent));
+    border: var(--lc-composer-input-border-width, 1px) solid var(--lc-composer-input-border-color, var(--border-color, #d2d5d0));
+    border-radius: var(--lc-composer-input-border-radius, var(--radius-field, var(--radius-md, 0.5rem)));
+    box-shadow: var(--lc-composer-input-shadow, none);
+    resize: none;
+    outline: none;
+    overflow-y: hidden;
+
+    &::placeholder {
+      color: var(--lc-composer-placeholder-color, var(--text-muted, #6b7280));
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      border-color: var(--lc-composer-focus-color, var(--color-primary, #101210));
+    }
+
+    &:disabled {
+      opacity: var(--lc-composer-disabled-opacity, 0.6);
+      cursor: not-allowed;
+    }
+  }
+
+  & [part~=lc-composer-send] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--lc-composer-send-size, var(--lc-composer-target, 44px));
+    height: var(--lc-composer-send-size, var(--lc-composer-target, 44px));
+    min-width: var(--lc-composer-target, 44px);
+    min-height: var(--lc-composer-target, 44px);
+    padding: 0;
+    box-sizing: border-box;
+    border: var(--lc-composer-send-border-width, 0) solid var(--lc-composer-send-border-color, transparent);
+    border-radius: var(--lc-composer-send-border-radius, var(--radius-selector, 999px));
+    background: var(--lc-composer-send-background, var(--color-primary, #101210));
+    color: var(--lc-composer-send-color, var(--color-on-primary, #ffffff));
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--lc-composer-focus-color, var(--color-focus, var(--color-primary, #101210)));
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: var(--lc-composer-disabled-opacity, 0.6);
+      cursor: not-allowed;
+    }
+  }
+}

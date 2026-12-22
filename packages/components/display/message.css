@@ -1,0 +1,186 @@
+:where(.lc-message, lc-message) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--lc-message-color, var(--text-color, #101210));
+
+  &[mine] {
+    align-items: flex-end;
+  }
+
+  &[position="single"],
+  &[position="first"] {
+    margin-block-start: var(--lc-message-first-margin-block-start, 0.75rem);
+  }
+
+  &[position="middle"],
+  &[position="last"] {
+    margin-block-start: var(--lc-message-stack-margin-block-start, 0.125rem);
+  }
+
+  & [part~=lc-message-bubble] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lc-message-bubble-gap, 0.375rem);
+    max-width: var(--lc-message-max-width, min(80%, 34rem));
+    min-width: 0;
+    box-sizing: border-box;
+    padding-block: var(--lc-message-padding-block, 0.5rem);
+    padding-inline: var(--lc-message-padding-inline, 0.75rem);
+    background: var(--lc-message-background, var(--color-surface, #ffffff));
+    color: var(--lc-message-color, var(--text-color, #101210));
+    border: var(--lc-message-border-width, 0) solid var(--lc-message-border-color, transparent);
+    border-start-start-radius: var(--lc-message-border-start-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)));
+    border-start-end-radius: var(--lc-message-border-start-end-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)));
+    border-end-start-radius: var(--lc-message-border-end-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)));
+    border-end-end-radius: var(--lc-message-border-end-end-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)));
+    box-shadow: var(--lc-message-shadow, var(--shadow-box, none));
+    overflow-wrap: anywhere;
+  }
+
+  &[mine] [part~=lc-message-bubble] {
+    background: var(--lc-message-mine-background, var(--color-primary, #101210));
+    color: var(--lc-message-mine-color, var(--color-on-primary, #ffffff));
+    border-color: var(--lc-message-mine-border-color, var(--lc-message-border-color, transparent));
+    border-start-start-radius: var(--lc-message-mine-border-start-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-start-end-radius: var(--lc-message-mine-border-start-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-end-start-radius: var(--lc-message-mine-border-end-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-end-end-radius: var(--lc-message-mine-border-end-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    box-shadow: var(--lc-message-mine-shadow, var(--lc-message-shadow, var(--shadow-box, none)));
+  }
+
+  &[position="first"] [part~=lc-message-bubble] {
+    border-end-start-radius: min(0.25rem, var(--lc-message-border-start-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+  }
+
+  &[position="middle"] [part~=lc-message-bubble] {
+    border-start-start-radius: min(0.25rem, var(--lc-message-border-start-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-end-start-radius: min(0.25rem, var(--lc-message-border-start-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+  }
+
+  &[position="last"] [part~=lc-message-bubble] {
+    border-start-start-radius: min(0.25rem, var(--lc-message-border-start-start-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+  }
+
+  &[mine][position="first"] [part~=lc-message-bubble] {
+    border-end-start-radius: var(--lc-message-mine-border-end-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-end-end-radius: min(0.25rem, var(--lc-message-mine-border-end-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))));
+  }
+
+  &[mine][position="middle"] [part~=lc-message-bubble] {
+    border-start-start-radius: var(--lc-message-mine-border-start-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-start-end-radius: min(0.25rem, var(--lc-message-mine-border-start-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))));
+    border-end-start-radius: var(--lc-message-mine-border-end-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-end-end-radius: min(0.25rem, var(--lc-message-mine-border-end-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))));
+  }
+
+  &[mine][position="last"] [part~=lc-message-bubble] {
+    border-start-start-radius: var(--lc-message-mine-border-start-start-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem))));
+    border-start-end-radius: min(0.25rem, var(--lc-message-mine-border-start-end-radius, var(--lc-message-mine-border-radius, var(--lc-message-border-radius, var(--radius-box, 1rem)))));
+  }
+
+  & [part~=lc-message-author] {
+    font-size: var(--lc-message-author-font-size, var(--text-xs, 0.75rem));
+    font-weight: var(--lc-message-author-font-weight, var(--font-semibold, 600));
+    line-height: 1.3;
+    color: var(--lc-message-author-color, var(--lc-message-author-role-color, var(--text-secondary, #3f443f)));
+  }
+
+  & [part~=lc-message-text] {
+    display: block;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: var(--lc-message-font-size, var(--text-sm, 0.9375rem));
+    line-height: var(--lc-message-line-height, 1.45);
+    text-align: start;
+  }
+
+  & slot[part~=lc-message-quote],
+  & slot[part~=lc-message-media],
+  & slot[part~=lc-message-reactions] {
+    display: block;
+    min-width: 0;
+  }
+
+  & slot[part~=lc-message-content] {
+    display: contents;
+  }
+
+  & slot[part~=lc-message-quote]:empty,
+  & slot[part~=lc-message-media]:empty,
+  & slot[part~=lc-message-reactions]:empty {
+    display: none;
+  }
+
+  & slot[part~=lc-message-quote] {
+    padding-block: var(--lc-message-quote-padding-block, 0.25rem);
+    padding-inline: var(--lc-message-quote-padding-inline, 0.5rem);
+    border-inline-start: var(--lc-message-quote-border-width, 2px) solid var(--lc-message-quote-border-color, var(--border-color, #d2d5d0));
+    color: var(--lc-message-quote-color, var(--text-muted, #6b7280));
+    font-size: var(--lc-message-quote-font-size, var(--text-xs, 0.75rem));
+  }
+
+  & slot[part~=lc-message-media] > * {
+    display: block;
+    max-width: 100%;
+    border-radius: var(--lc-message-media-border-radius, var(--radius-md, 0.5rem));
+  }
+
+  & slot[part~=lc-message-reactions] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lc-message-reactions-gap, 0.25rem);
+  }
+
+  & [part~=lc-message-meta] {
+    display: flex;
+    align-items: center;
+    gap: var(--lc-message-meta-gap, 0.25rem);
+    margin-block-start: var(--lc-message-meta-margin-block-start, 0.25rem);
+    font-size: var(--lc-message-time-font-size, var(--text-xs, 0.6875rem));
+    line-height: 1.2;
+    color: var(--lc-message-time-color, var(--text-muted, #6b7280));
+  }
+
+  & [part~=lc-message-time] {
+    color: var(--lc-message-time-color, var(--text-muted, #6b7280));
+  }
+
+  & [part~=lc-message-state] {
+    display: inline-flex;
+    align-items: center;
+    color: var(--lc-message-state-color, var(--lc-message-time-color, var(--text-muted, #6b7280)));
+  }
+
+  & [part~=lc-message-state][data-state="read"] {
+    color: var(--lc-message-read-color, var(--color-primary, #101210));
+  }
+
+  & [part~=lc-message-state][data-state="failed"] {
+    color: var(--lc-message-failed-color, var(--color-danger, #dc2626));
+  }
+
+  & [part~=lc-message-retry] {
+    margin-block-start: var(--lc-message-retry-margin-block-start, 0.25rem);
+    min-height: var(--lc-message-retry-min-height, 32px);
+    padding-block: var(--lc-message-retry-padding-block, 0.25rem);
+    padding-inline: var(--lc-message-retry-padding-inline, 0.625rem);
+    border: var(--lc-message-retry-border-width, 1px) solid var(--lc-message-retry-border-color, var(--border-color, #d2d5d0));
+    border-radius: var(--lc-message-retry-border-radius, var(--radius-field, 0.375rem));
+    background: var(--lc-message-retry-background, var(--color-surface, #ffffff));
+    color: var(--lc-message-retry-color, var(--text-color, #101210));
+    font: inherit;
+    font-size: var(--lc-message-retry-font-size, var(--text-xs, 0.75rem));
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--lc-message-retry-focus-color, var(--color-focus, var(--color-primary, #101210)));
+      outline-offset: 2px;
+    }
+  }
+}
