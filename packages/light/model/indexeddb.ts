@@ -15,6 +15,7 @@
 import { idbError, idbLog, idbWarn } from "./events.ts";
 import { buildQueryResult, compileMatcher, parseOrder, validateQueryOptions } from "./query-builder.ts";
 import { schemaField } from "./fields.ts";
+import { withDefaults } from "./pipeline.ts";
 
 import type { ModelField, ModelSchema, QueryOptions, Row, StorageAdapter, WhereClause } from "./types.ts";
 
@@ -336,7 +337,7 @@ const IndexedDBAdapter: StorageAdapter = {
   },
 
   decode(this: IdbAdapter, model: string, row: Row) {
-    const out = { ...row };
+    const out = { ...withDefaults(this.models[model], row) };
     for (const [field, def] of fieldsOf(this.models[model])) {
       const value = out[field];
       if (value === undefined || value === null) continue;

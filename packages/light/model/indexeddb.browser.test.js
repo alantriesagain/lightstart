@@ -197,3 +197,29 @@ describe("a limited, ordered read", () => {
     await adapter.delete("line", "timeless");
   });
 });
+
+describe("the indexeddb adapter, a model that gained fields", () => {
+  const name = `light-gained-${Date.now()}`;
+  const older = { note: { title: T.string({ defaultValue: "" }), at: T.number({ defaultValue: 0 }) } };
+  const newer = { note: { ...older.note, draft: T.string({ defaultValue: "" }), tags: T.array({ defaultValue: [] }), seen: T.boolean({ defaultValue: false }), size: T.number() } };
+
+  it("answers the rows written before with the new fields' defaults, and does not write them", async () => {
+    const before = open(name, { models: older });
+    await before.insertMany("note", [{ id: "a", title: "one", at: 1 }, { id: "b", title: "two", at: 2 }]);
+    await before.close();
+    const after = open(name, { models: newer });
+    const whole = { title: "one", at: 1, draft: "", tags: [], seen: false };
+    assert.deepEqual(await after.get("note", "a"), { id: "a", ...whole });
+    const page = await after.query("note", { where: { draft: "", seen: false }, order: "at" });
+    assert.deepEqual(page.rows.map((row) => row.id), ["a", "b"]);
+    assert.notEqual(page.rows[0].tags, page.rows[1].tags, "each row has an array of its own");
+    assert.equal("size" in page.rows[0], false, "a field with no default stays absent");
+    const raw = await new Promise((resolve) => {
+      const asked = after.db.transaction("note").objectStore("note").get("a");
+      asked.onsuccess = () => resolve(asked.result);
+    });
+    assert.deepEqual(Object.keys(raw).sort(), ["at", "id", "title"]);
+    await after.close();
+    indexedDB.deleteDatabase(name);
+  });
+});
