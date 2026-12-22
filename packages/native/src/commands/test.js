@@ -16,8 +16,8 @@
  * run again alone.
  */
 import { existsSync, readdirSync } from "node:fs";
-import { basename, join, relative } from "node:path";
-import { assertFor, batchesOf, lateIn, passedInBatch, sectionIn, writeBatch } from "../batch.js";
+import { basename, dirname, join, relative } from "node:path";
+import { assertFor, batchesOf, lateIn, passedInBatch, pruneOutputs, sectionIn, writeBatch } from "../batch.js";
 import { ffiHeader, nativeOnly, nodeOnly, nodePreload, resolveFfi } from "../ffi.js";
 import { prepare, prepareProject } from "../prepare.js";
 import { Run, capture, pool } from "../run.js";
@@ -204,7 +204,7 @@ const runFiles = async (tests, flags, root) => {
       node = await capture("node", nodeArgs, { cwd: member.dir, env, timeoutMs: ms });
     }
     if (!withNative || (node !== null && (node.timedOut || lateIn(node.out) !== null))) return { node, native: null };
-    const nativeArgs = ["run", "--optimization", opt];
+    const nativeArgs = ["run", "--optimization", opt, "--no-keep-llvm"];
     if (manifest !== null) nativeArgs.push("--ffi", manifest);
     nativeArgs.push(path);
     const native = await capture(scriptc, nativeArgs, { cwd: member.dir, env, timeoutMs: ms });
@@ -298,6 +298,14 @@ const runFiles = async (tests, flags, root) => {
     flush();
   });
   flush();
+  /** @type {Map<string, Set<string>>} */
+  const testDirsByMember = new Map();
+  for (const t of tests) {
+    const dirs = testDirsByMember.get(t.member.dir);
+    if (dirs === undefined) testDirsByMember.set(t.member.dir, new Set([dirname(t.path)]));
+    else dirs.add(dirname(t.path));
+  }
+  for (const [memberDir, dirs] of testDirsByMember) pruneOutputs(memberDir, [...dirs]);
   /**
    * @param {number} n
    * @param {string} one

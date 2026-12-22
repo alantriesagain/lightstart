@@ -6,11 +6,11 @@
 // --batch 1 running every file alone.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { MARK, assertFor, batchProgram, batchable, batchesOf, passedInBatch } from "../src/batch.js";
+import { Batch, MARK, assertFor, batchProgram, batchable, batchesOf, passedInBatch, pruneOutputs, writeBatch } from "../src/batch.js";
 import { TestFile } from "../src/commands/test.js";
 import { findProject } from "../src/project.js";
 
@@ -180,4 +180,133 @@ test("natively a batch builds one program, its output the same as under node", a
   assert.equal(code, 0, out);
   assert.match(out, /PASS [^\n]*\/test\/a\.test\.ts\n/);
   assert.match(out, /2 tests in \d+ s, 1 at a time, dev builds, 1 program\n/);
+});
+
+/**
+ * Write a file with its mtime set to `ms`.
+ * @param {string} path
+ * @param {number} ms
+ */
+const writeAged = (path, ms) => {
+  writeFileSync(path, "x");
+  const date = new Date(ms);
+  utimesSync(path, date, date);
+};
+
+test("pruneOutputs: stale programs and outputs go, recent ones stay, old .ll and temporary files go, other things stay", () => {
+  const member = mkdtempSync(join(tmpdir(), "native-prune-"));
+  const lightTest = join(member, ".scriptc", "light-test");
+  const lightOut = join(lightTest, ".scriptc");
+  mkdirSync(lightOut, { recursive: true });
+  const now = Date.now();
+  const oldThreeDays = now - 4 * 24 * 60 * 60 * 1000;
+  const oldHour = now - 2 * 60 * 60 * 1000;
+  const oldDay = now - 2 * 24 * 60 * 60 * 1000;
+  const recent = now - 1000;
+  const recentHour = now - 10 * 60 * 1000;
+  const stale = "aaaaaaaaaaaaaaaa";
+  writeAged(join(lightTest, stale + ".ts"), oldThreeDays);
+  writeAged(join(lightOut, stale), oldThreeDays);
+  writeAged(join(lightOut, stale + ".ll"), oldThreeDays);
+  const kept = "bbbbbbbbbbbbbbbb";
+  writeAged(join(lightTest, kept + ".ts"), recent);
+  writeAged(join(lightOut, kept), recent);
+  writeAged(join(lightOut, kept + ".ll"), recent);
+  // An orphaned old output has no program beside it.
+  writeAged(join(lightOut, "cccccccccccccccc"), oldThreeDays);
+  writeAged(join(lightOut, "cccccccccccccccc.ll"), oldThreeDays);
+  const orphanRecent = "9999999999999999";
+  writeAged(join(lightOut, orphanRecent), recent);
+  // A program's old .ll goes while its executable stays; a recent .ll stays.
+  const withOldLl = "dddddddddddddddd";
+  writeAged(join(lightTest, withOldLl + ".ts"), recent);
+  writeAged(join(lightOut, withOldLl), recent);
+  writeAged(join(lightOut, withOldLl + ".ll"), oldHour);
+  const withNewLl = "eeeeeeeeeeeeeeee";
+  writeAged(join(lightTest, withNewLl + ".ts"), recent);
+  writeAged(join(lightOut, withNewLl), recent);
+  writeAged(join(lightOut, withNewLl + ".ll"), recentHour);
+  // Killed compilers' temporary files.
+  for (const prefix of [".scriptc-frontend-", ".scriptc-llvm-", ".scriptc-native-input-"]) {
+    writeAged(join(lightOut, prefix + "old"), oldDay);
+    writeAged(join(lightOut, prefix + "new"), recent);
+  }
+  // Another name, a folder and symbolic links stay.
+  writeAged(join(lightTest, "notes.txt"), oldThreeDays);
+  const folder = join(lightTest, "ffffffffffffffff.ts");
+  mkdirSync(folder);
+  utimesSync(folder, new Date(oldThreeDays), new Date(oldThreeDays));
+  const tempFolder = join(lightOut, ".scriptc-llvm-folder");
+  mkdirSync(tempFolder);
+  utimesSync(tempFolder, new Date(oldDay), new Date(oldDay));
+  const target = join(member, "target.ts");
+  writeAged(target, oldThreeDays);
+  const linkedProgram = join(lightTest, "1111111111111111.ts");
+  symlinkSync(target, linkedProgram);
+  const linkedOutput = join(lightOut, "2222222222222222");
+  symlinkSync(target, linkedOutput);
+  // A test file's own .scriptc holds old .ll and temporary leftovers.
+  const testDir = join(member, "test");
+  mkdirSync(join(testDir, ".scriptc"), { recursive: true });
+  writeAged(join(testDir, ".scriptc", "a.test.ll"), oldHour);
+  writeAged(join(testDir, ".scriptc", "a.test"), recent);
+  writeAged(join(testDir, ".scriptc", "b.test.ll"), recentHour);
+  writeAged(join(testDir, ".scriptc", ".scriptc-llvm-old"), oldDay);
+  // A linked .scriptc folder is not followed.
+  const external = mkdtempSync(join(tmpdir(), "native-prune-linked-"));
+  writeAged(join(external, "c.test.ll"), oldHour);
+  writeAged(join(external, ".scriptc-frontend-old"), oldDay);
+  const linkedDir = join(member, "linked");
+  mkdirSync(linkedDir);
+  symlinkSync(external, join(linkedDir, ".scriptc"), "dir");
+
+  pruneOutputs(member, [testDir, linkedDir], now);
+
+  assert.equal(existsSync(join(lightTest, stale + ".ts")), false);
+  assert.equal(existsSync(join(lightOut, stale)), false);
+  assert.equal(existsSync(join(lightOut, stale + ".ll")), false);
+  assert.equal(existsSync(join(lightTest, kept + ".ts")), true);
+  assert.equal(existsSync(join(lightOut, kept)), true);
+  assert.equal(existsSync(join(lightOut, kept + ".ll")), true);
+  assert.equal(existsSync(join(lightOut, "cccccccccccccccc")), false);
+  assert.equal(existsSync(join(lightOut, "cccccccccccccccc.ll")), false);
+  assert.equal(existsSync(join(lightOut, orphanRecent)), true);
+  assert.equal(existsSync(join(lightTest, withOldLl + ".ts")), true);
+  assert.equal(existsSync(join(lightOut, withOldLl)), true);
+  assert.equal(existsSync(join(lightOut, withOldLl + ".ll")), false);
+  assert.equal(existsSync(join(lightOut, withNewLl + ".ll")), true);
+  for (const prefix of [".scriptc-frontend-", ".scriptc-llvm-", ".scriptc-native-input-"]) {
+    assert.equal(existsSync(join(lightOut, prefix + "old")), false);
+    assert.equal(existsSync(join(lightOut, prefix + "new")), true);
+  }
+  assert.equal(existsSync(join(lightTest, "notes.txt")), true);
+  assert.equal(existsSync(folder), true);
+  assert.equal(existsSync(tempFolder), true);
+  assert.equal(existsSync(linkedProgram), true);
+  assert.equal(existsSync(linkedOutput), true);
+  assert.equal(existsSync(join(testDir, ".scriptc", "a.test.ll")), false);
+  assert.equal(existsSync(join(testDir, ".scriptc", "a.test")), true);
+  assert.equal(existsSync(join(testDir, ".scriptc", "b.test.ll")), true);
+  assert.equal(existsSync(join(testDir, ".scriptc", ".scriptc-llvm-old")), false);
+  assert.equal(existsSync(join(external, "c.test.ll")), true);
+  assert.equal(existsSync(join(external, ".scriptc-frontend-old")), true);
+});
+
+test("pruneOutputs: a missing folder does not throw", () => {
+  const member = mkdtempSync(join(tmpdir(), "native-prune-missing-"));
+  assert.doesNotThrow(() => pruneOutputs(join(member, "absent"), [join(member, "absent", "test")]));
+});
+
+test("writeBatch refreshes the mtime of an unchanged program", () => {
+  const app = makeApp({ "a.test.ts": passing("a") });
+  const member = findProject(app);
+  const file = new TestFile(member, join(app, "test", "a.test.ts"));
+  const batch = new Batch([file], null);
+  const program = writeBatch(batch, "/x/assert.ts", 0);
+  const past = new Date(Date.now() - 60_000);
+  utimesSync(program, past, past);
+  const before = statSync(program).mtimeMs;
+  const again = writeBatch(batch, "/x/assert.ts", 0);
+  assert.equal(again, program);
+  assert.ok(statSync(program).mtimeMs > before);
 });

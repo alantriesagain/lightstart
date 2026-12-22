@@ -9,7 +9,7 @@
  * the member and its files, so the same batch reuses scriptc's cache.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nativeOnly, nodeOnly } from "./ffi.js";
 
@@ -237,5 +237,123 @@ export const writeBatch = (batch, assert, timeoutMs) => {
   mkdirSync(dir, { recursive: true });
   const path = join(dir, id + ".ts");
   if (!existsSync(path) || readFileSync(path, "utf8") !== text) writeFileSync(path, text);
+  else {
+    const now = new Date();
+    utimesSync(path, now, now);
+  }
   return path;
+};
+
+// A program is reused by every run of its test list, so three days after its last use it goes.
+const PROGRAM_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+// Older versions of light test left these .ll files; an hour is past any running build.
+const LEFTOVER_LL_MAX_AGE_MS = 60 * 60 * 1000;
+// A killed compiler leaves temporary files; a day is past any compiler still running.
+const TEMP_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Names in `dir` when it is a real folder; empty when it is missing, unreadable or a symbolic link.
+ * @param {string} dir
+ * @returns {string[]}
+ */
+const entriesOf = (dir) => {
+  try {
+    if (!lstatSync(dir).isDirectory()) return [];
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Whether `path` is a regular file, without following a symbolic link.
+ * @param {string} path
+ * @returns {boolean}
+ */
+const regularFile = (path) => {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Remove `path` if it is a regular file; skip folders, symbolic links and anything that fails.
+ * @param {string} path
+ * @returns {void}
+ */
+const removeRegular = (path) => {
+  try {
+    if (lstatSync(path).isFile()) unlinkSync(path);
+  } catch {
+    // Cleaning must never fail a test run.
+  }
+};
+
+/**
+ * Delete test programs and compiler outputs that are no longer needed, never failing the run:
+ * programs in `.scriptc/light-test/` unused for three days and their outputs, orphaned outputs
+ * three days old, old `.ll` files and killed compilers' temporary files. Only regular files are
+ * removed; symbolic links and folders are left alone.
+ * @param {string} memberDir the member's folder
+ * @param {string[]} testDirs the folders holding its test files
+ * @param {number} [now]
+ * @returns {void}
+ */
+export const pruneOutputs = (memberDir, testDirs, now = Date.now()) => {
+  const lightTest = join(memberDir, ".scriptc", "light-test");
+  const lightOut = join(lightTest, ".scriptc");
+  for (const name of entriesOf(lightTest)) {
+    const match = /^([0-9a-f]{16})\.ts$/.exec(name);
+    if (match === null) continue;
+    const path = join(lightTest, name);
+    /** @type {import("node:fs").Stats} */
+    let info;
+    try {
+      info = lstatSync(path);
+    } catch {
+      continue;
+    }
+    if (!info.isFile() || now - info.mtimeMs <= PROGRAM_MAX_AGE_MS) continue;
+    const id = match[1];
+    removeRegular(path);
+    removeRegular(join(lightOut, id));
+    removeRegular(join(lightOut, id + ".ll"));
+  }
+  for (const name of entriesOf(lightOut)) {
+    const match = /^([0-9a-f]{16})(?:\.ll)?$/.exec(name);
+    if (match === null) continue;
+    const path = join(lightOut, name);
+    /** @type {import("node:fs").Stats} */
+    let info;
+    try {
+      info = lstatSync(path);
+    } catch {
+      continue;
+    }
+    if (!info.isFile() || now - info.mtimeMs <= PROGRAM_MAX_AGE_MS) continue;
+    if (regularFile(join(lightTest, match[1] + ".ts"))) continue;
+    removeRegular(path);
+  }
+  for (const dir of [lightOut, ...testDirs.map((d) => join(d, ".scriptc"))]) {
+    for (const name of entriesOf(dir)) {
+      const path = join(dir, name);
+      /** @type {import("node:fs").Stats} */
+      let info;
+      try {
+        info = lstatSync(path);
+      } catch {
+        continue;
+      }
+      if (!info.isFile()) continue;
+      const leftoverLl = /^[0-9a-f]{16}\.ll$/.test(name) || name.endsWith(".test.ll");
+      if (leftoverLl && now - info.mtimeMs > LEFTOVER_LL_MAX_AGE_MS) removeRegular(path);
+      else if (
+        (name.startsWith(".scriptc-frontend-") || name.startsWith(".scriptc-llvm-") || name.startsWith(".scriptc-native-input-")) &&
+        now - info.mtimeMs > TEMP_FILE_MAX_AGE_MS
+      )
+        removeRegular(path);
+    }
+  }
 };
