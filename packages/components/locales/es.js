@@ -212,6 +212,15 @@ export default {
   "lc-avatar-group": {
     more: "{count} más",
   },
+  "lc-audio": {
+    label: "Audio",
+    play: "Reproducir",
+    pause: "Pausar",
+    retry: "Reintentar",
+    failed: "No se pudo reproducir",
+    position: "{at} de {total}",
+    speed: "Velocidad {rate}×",
+  },
   "lc-message": {
     sending: "Enviando",
     sent: "Enviado",

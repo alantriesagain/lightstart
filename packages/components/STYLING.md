@@ -168,6 +168,48 @@ Variables:
 | `--lc-app-shell-max-width` | `none` |
 | `--lc-app-shell-nav-width` | `0px` |
 
+### lc-audio
+
+Class: `lc-audio`
+
+Parts:
+
+| Part | Description |
+|---|---|
+| `lc-audio-button` | Play, pause, or try again |
+| `lc-audio-spinner` | What the button holds while the sound is fetched |
+| `lc-audio-body` | The bars and the line under them |
+| `lc-audio-track` | The bars with the slider over them |
+| `lc-audio-bars` | The shape of the sound |
+| `lc-audio-bar` | One bar; `data-heard` once it was played |
+| `lc-audio-seek` | The slider over the bars |
+| `lc-audio-foot` | The line under the bars |
+| `lc-audio-time` | The length, or how far it has played |
+| `lc-audio-failed` | What it says when the sound cannot be played |
+| `lc-audio-rate` | The speed button |
+
+Variables:
+
+| Variable | Fallback |
+|---|---|
+| `--lc-audio-bar-background` | `currentColor` |
+| `--lc-audio-bar-heard-background` | `currentColor` |
+| `--lc-audio-bar-level` | — |
+| `--lc-audio-bar-opacity` | `0.35` |
+| `--lc-audio-bars-gap` | `2px` |
+| `--lc-audio-button-background` | `color-mix(in srgb, currentColor 14%, transparent)` |
+| `--lc-audio-button-border-radius` | `999px` |
+| `--lc-audio-button-color` | `inherit` |
+| `--lc-audio-button-size` | `2.5rem` |
+| `--lc-audio-color` | `inherit` |
+| `--lc-audio-focus-border-radius` | `var(--radius-field, 0.375rem)` |
+| `--lc-audio-font-size` | `var(--text-xs, 0.75rem)` |
+| `--lc-audio-gap` | `0.625rem` |
+| `--lc-audio-rate-background` | `color-mix(in srgb, currentColor 14%, transparent)` |
+| `--lc-audio-rate-border-radius` | `999px` |
+| `--lc-audio-track-height` | `1.75rem` |
+| `--lc-audio-width` | `15rem` |
+
 ### lc-auth-form
 
 Class: `lc-auth-form`

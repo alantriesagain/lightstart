@@ -10,6 +10,7 @@ export default {
   "lc-app-container": { module: () => import("./app/app-container.js"), demo: () => import("./app/app-container.demo.js") },
   "lc-app-header": { module: () => import("./app/app-header.js"), demo: () => import("./app/app-header.demo.js") },
   "lc-app-shell": { module: () => import("./app/app-shell.js"), demo: () => import("./app/app-shell.demo.js") },
+  "lc-audio": { module: () => import("./display/audio.js"), demo: () => import("./display/audio.demo.js") },
   "lc-auth-form": { module: () => import("./form/auth-form.js"), demo: () => import("./form/auth-form.demo.js") },
   "lc-avatar": { module: () => import("./display/avatar.js"), demo: () => import("./display/avatar.demo.js") },
   "lc-avatar-group": { module: () => import("./display/avatar-group.js"), demo: () => import("./display/avatar-group.demo.js") },

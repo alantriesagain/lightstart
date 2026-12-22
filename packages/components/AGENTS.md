@@ -1,6 +1,6 @@
 # @lightstart/components
 
-129 components, nine mixins, twelve libs, two stores, in the `@lightstart/components` package. Consumer docs are
+130 components, nine mixins, thirteen libs, two stores, in the `@lightstart/components` package. Consumer docs are
 in [README.md](./README.md); this file is what to know before editing them.
 
 ## Adding a component

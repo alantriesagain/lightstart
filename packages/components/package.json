@@ -68,6 +68,7 @@
         "app-header": "app/app-header.js",
         "app-shell": "app/app-shell.js",
         "auth-form": "form/auth-form.js",
+        "audio": "display/audio.js",
         "avatar": "display/avatar.js",
         "avatar-group": "display/avatar-group.js",
         "badge": "display/badge.js",

@@ -378,6 +378,85 @@
       ]
     }
   },
+  "lc-audio": {
+    "module": "display/audio.js",
+    "style": "display/audio.css",
+    "extends": null,
+    "uses": [
+      "lc-icon"
+    ],
+    "loads": [],
+    "doc": {
+      "description": "Audio Component",
+      "parts": [
+        {
+          "name": "lc-audio-button",
+          "description": "Play, pause, or try again"
+        },
+        {
+          "name": "lc-audio-spinner",
+          "description": "What the button holds while the sound is fetched"
+        },
+        {
+          "name": "lc-audio-body",
+          "description": "The bars and the line under them"
+        },
+        {
+          "name": "lc-audio-track",
+          "description": "The bars with the slider over them"
+        },
+        {
+          "name": "lc-audio-bars",
+          "description": "The shape of the sound"
+        },
+        {
+          "name": "lc-audio-bar",
+          "description": "One bar; `data-heard` once it was played"
+        },
+        {
+          "name": "lc-audio-seek",
+          "description": "The slider over the bars"
+        },
+        {
+          "name": "lc-audio-foot",
+          "description": "The line under the bars"
+        },
+        {
+          "name": "lc-audio-time",
+          "description": "The length, or how far it has played"
+        },
+        {
+          "name": "lc-audio-failed",
+          "description": "What it says when the sound cannot be played"
+        },
+        {
+          "name": "lc-audio-rate",
+          "description": "The speed button"
+        }
+      ],
+      "slots": [],
+      "class": "lc-audio",
+      "cssProperties": [
+        "--lc-audio-bar-background",
+        "--lc-audio-bar-heard-background",
+        "--lc-audio-bar-level",
+        "--lc-audio-bar-opacity",
+        "--lc-audio-bars-gap",
+        "--lc-audio-button-background",
+        "--lc-audio-button-border-radius",
+        "--lc-audio-button-color",
+        "--lc-audio-button-size",
+        "--lc-audio-color",
+        "--lc-audio-focus-border-radius",
+        "--lc-audio-font-size",
+        "--lc-audio-gap",
+        "--lc-audio-rate-background",
+        "--lc-audio-rate-border-radius",
+        "--lc-audio-track-height",
+        "--lc-audio-width"
+      ]
+    }
+  },
   "lc-auth-form": {
     "module": "form/auth-form.js",
     "style": "form/auth-form.css",
