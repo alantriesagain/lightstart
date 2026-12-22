@@ -2,8 +2,10 @@
  * @lightstart/light/model/indexeddb: the IndexedDB storage adapter. One
  * object store per model, an index per
  * `index: true` / `unique: true` field, booleans and dates encoded so the
- * indexes can hold them. `query` reads one index when the `where` names an
- * indexed field and matches the rest in memory. A model that names this
+ * indexes can hold them, and one per entry of the schema's `$indexes`.
+ * `query` reads one index when the `where` names an indexed field and matches
+ * the rest in memory; a query with an `order` and a `limit` an index can answer
+ * walks that index and stops at the limit. A model that names this
  * adapter as its `$shadow` gets a store here too, under its own name, beside
  * the models that live here. Importing it registers nothing:
  * `registerStorageAdapter("indexeddb", IndexedDBAdapter)` where the store is
@@ -11,7 +13,7 @@
  */
 
 import { idbError, idbLog, idbWarn } from "./events.ts";
-import { buildQueryResult, validateQueryOptions } from "./query-builder.ts";
+import { buildQueryResult, compileMatcher, parseOrder, validateQueryOptions } from "./query-builder.ts";
 import { schemaField } from "./fields.ts";
 
 import type { ModelField, ModelSchema, QueryOptions, Row, StorageAdapter, WhereClause } from "./types.ts";
@@ -31,6 +33,7 @@ type IdbAdapter = StorageAdapter & {
   _expectedStores(): string[],
   _createObjectStore(db: IDBDatabase, storeName: string, schema: ModelSchema): void,
   _updateObjectStore(store: IDBObjectStore, schema: ModelSchema): void,
+  _missingIndexes(db: IDBDatabase): string[],
   encode(model: string, row: Row): Row,
   decode(model: string, row: Row): Row,
 };
@@ -92,9 +95,100 @@ export const planIndex = (schema: ModelSchema | undefined, where: WhereClause | 
   return null;
 };
 
+type IndexSpec = { name: string, fields: string[], unique: boolean };
+
+/** The indexes a schema's `$indexes` asks for. An array field has no place in a composite key, so an entry naming one is left out. */
+const compositesOf = (schema: ModelSchema | undefined): IndexSpec[] => {
+  const declared: unknown = schema?.$indexes;
+  if (!schema || !Array.isArray(declared)) return [];
+  return (declared as { fields?: string | string[], unique?: boolean }[])
+    .map(({ fields = [], unique }) => ({ fields: typeof fields === "string" ? fields.split(",").map((field) => field.trim()) : fields, unique }))
+    .filter(({ fields }) => fields.length > 1 && fields.every((field) => schemaField(schema, field) !== undefined && schemaField(schema, field)?.$type !== "array"))
+    .map(({ fields, unique }) => ({ name: fields.join("+"), fields, unique: unique === true }));
+};
+
+const singlesOf = (schema: ModelSchema | undefined): IndexSpec[] =>
+  fieldsOf(schema)
+    .filter(([, def]) => (def.index === true || def.unique === true) && def.$type !== "array")
+    .map(([field, def]) => ({ name: field, fields: [field], unique: def.unique === true }));
+
+const storedValue = (def: ModelField | undefined, value: unknown): unknown => {
+  if (def?.$type === "boolean" && typeof value === "boolean") return BOOLEAN_TO_STORAGE[String(value)];
+  return value;
+};
+
+/** The one value a condition allows, encoded as it is stored, or undefined when it allows several. */
+const onlyValue = (def: ModelField | undefined, condition: unknown): IDBValidKey | undefined => {
+  let value: unknown = condition;
+  if (typeof condition === "object" && condition !== null) {
+    const entries = Object.entries(condition);
+    if (entries.length !== 1 || entries[0]?.[0] !== "=") return undefined;
+    value = entries[0][1];
+  }
+  const stored = storedValue(def, value);
+  return isValidKey(stored) && !(stored instanceof Date) ? stored : undefined;
+};
+
+/** After every string and number in IndexedDB's key order: the end of a prefix. */
+const LAST_KEY: IDBValidKey = [];
+
+type OrderedPlan = { name: string, fields: string[], range: IDBKeyRange | null, direction: "next" | "prev", exact: boolean };
+
+/**
+ * The index that answers a query's `where` and `order` together, so a `limit`
+ * reads that many rows and not every match: its first fields are each held to
+ * one value by the `where`, and the ones after are the `order`, all in one
+ * direction. `exact` says the range holds the matches and nothing else, so
+ * counting it answers the total. Null when no index does.
+ */
+export const planOrdered = (schema: ModelSchema | undefined, { where = {}, order, limit, groupBy }: QueryOptions): OrderedPlan | null => {
+  const wanted = parseOrder(order);
+  const direction = wanted[0]?.direction.toUpperCase();
+  if (!schema || !limit || groupBy || wanted.length === 0 || wanted.some((one) => one.direction.toUpperCase() !== direction)) return null;
+
+  for (const { name, fields } of [...compositesOf(schema), ...singlesOf(schema)]) {
+    const held = fields.length - wanted.length;
+    if (held < 0 || wanted.some((one, i) => one.field !== fields[held + i])) continue;
+    const prefix: IDBValidKey[] = [];
+    for (const field of fields.slice(0, held)) {
+      const value = onlyValue(schemaField(schema, field), where[field]);
+      if (value !== undefined) prefix.push(value);
+    }
+    if (prefix.length < held) continue;
+    const exact = Object.keys(where).every((field) => fields.indexOf(field) >= 0 && fields.indexOf(field) < held);
+    const range = held === 0 ? null : IDBKeyRange.bound(prefix, [...prefix, LAST_KEY]);
+    return { name, fields, range, direction: direction === "DESC" ? "prev" : "next", exact };
+  }
+  return null;
+};
+
 const done = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
+});
+
+/**
+ * The first `count` rows of a walk that `match` accepts, and the rest of the
+ * last one's ties, in the index's own order: sorting them answers what sorting
+ * every match would, whichever way the walk went.
+ */
+const walk = (source: IDBIndex, plan: OrderedPlan, count: number, match: (row: Row) => boolean): Promise<Row[]> => new Promise((resolve, reject) => {
+  const found: Row[] = [];
+  let last: IDBValidKey | null = null;
+  const request = source.openCursor(plan.range, plan.direction);
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (cursor === null || (found.length >= count && last !== null && indexedDB.cmp(cursor.key, last) !== 0)) {
+      resolve(plan.direction === "prev" ? found.reverse() : found);
+      return;
+    }
+    if (match(cursor.value as Row)) {
+      found.push(cursor.value as Row);
+      last = cursor.key;
+    }
+    cursor.continue();
+  };
 });
 
 const tx = async <T>(adapter: IdbAdapter, model: string, mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>): Promise<T> => {
@@ -137,6 +231,7 @@ const IndexedDBAdapter: StorageAdapter = {
       request.onsuccess = () => {
         const db = request.result;
         const missing = this._expectedStores().filter((s) => !db.objectStoreNames.contains(s));
+        missing.push(...this._missingIndexes(db));
         if (missing.length) {
           const nextVersion = db.version + 1;
           idbLog.emit({ type: "upgrading", name: this.name, version: nextVersion, missing });
@@ -194,6 +289,21 @@ const IndexedDBAdapter: StorageAdapter = {
     return stores;
   },
 
+  /** The declared indexes an existing store lacks, as `store.index`: a model that gained one since its store was made. */
+  _missingIndexes(this: IdbAdapter, db: IDBDatabase) {
+    const missing: string[] = [];
+    for (const [modelName, schema] of Object.entries(this.models || {})) {
+      const storeName = this._storeName(modelName);
+      if (!this._modelBelongs(modelName, schema) || !db.objectStoreNames.contains(storeName)) continue;
+      const names = fieldsOf(schema).filter(([, def]) => def.index === true || def.unique === true).map(([field]) => field);
+      names.push(...compositesOf(schema).map((one) => one.name));
+      if (names.length === 0) continue;
+      const held = db.transaction(storeName, "readonly").objectStore(storeName).indexNames;
+      missing.push(...names.filter((one) => !held.contains(one)).map((one) => `${storeName}.${one}`));
+    }
+    return missing;
+  },
+
   _createObjectStore(this: IdbAdapter, db: IDBDatabase, storeName: string, schema: ModelSchema) {
     const idField = schemaField(schema, "id");
     const store = db.createObjectStore(storeName, { keyPath: "id", autoIncrement: !idField || idField.$type === "number" });
@@ -206,6 +316,11 @@ const IndexedDBAdapter: StorageAdapter = {
       if ((def.index !== true && def.unique !== true) || store.indexNames.contains(field)) continue;
       store.createIndex(field, field, { unique: def.unique === true, multiEntry: def.$type === "array" });
       idbLog.emit({ type: "index_added", index: field, store: store.name });
+    }
+    for (const { name, fields, unique } of compositesOf(schema)) {
+      if (store.indexNames.contains(name)) continue;
+      store.createIndex(name, fields, { unique });
+      idbLog.emit({ type: "index_added", index: name, store: store.name });
     }
   },
 
@@ -238,6 +353,22 @@ const IndexedDBAdapter: StorageAdapter = {
 
   async query(this: IdbAdapter, model: string, options: QueryOptions = {}) {
     validateQueryOptions(options);
+    const ordered = planOrdered(this.models[model], options);
+    if (ordered !== null && (ordered.exact || options.total === false)) {
+      const { limit = 0, offset = 0, where, order, fields } = options;
+      const matches = compileMatcher(where);
+      const answer = await tx(this, model, "readonly", async (store) => {
+        const index = store.index(ordered.name);
+        // A row without a value for one of the fields is in the store and not in the index.
+        if ((await done(store.count())) !== (await done(index.count()))) return null;
+        const total = options.total === false ? 0 : await done(ordered.range === null ? index.count() : index.count(ordered.range));
+        return { total, rows: await walk(index, ordered, offset + limit, (row) => matches(this.decode(model, row))) };
+      });
+      if (answer !== null) {
+        const page = buildQueryResult(answer.rows.map((row) => this.decode(model, row)), { order, limit, offset, fields });
+        return { rows: page.items, total: options.total === false ? page.items.length : answer.total };
+      }
+    }
     const plan = planIndex(this.models[model], options.where);
     const rows = await tx(this, model, "readonly", async (store): Promise<Row[]> => {
       const found: Row[] = await done(plan ? store.index(plan.field).getAll(plan.range) : store.getAll());

@@ -125,3 +125,75 @@ describe("IndexedDB adapter", () => {
     for (const each of names) await new Promise((resolve) => { const req = indexedDB.deleteDatabase(each); req.onsuccess = req.onerror = () => resolve(undefined); });
   });
 });
+
+describe("a limited, ordered read", () => {
+  const name = `idb-ordered-${Date.now()}`;
+  const fields = { chat: T.string({ index: true }), at: T.number(), pinned: T.boolean({ defaultValue: false }), kind: T.string({ defaultValue: "a" }) };
+  const plain = { line: fields };
+  const indexed = { line: { ...fields, $indexes: [{ fields: ["chat", "at"] }, { fields: ["pinned", "at"] }] } };
+  const drop = () => new Promise((resolve) => { const req = indexedDB.deleteDatabase(name); req.onsuccess = req.onerror = () => resolve(undefined); });
+  const rows = Array.from({ length: 900 }, (_, i) => ({ id: `r${(i * 7919) % 900}`, chat: `c${i % 3}`, at: Math.floor(i / 7), pinned: i % 10 === 0, kind: i % 4 === 0 ? "b" : "a" }));
+  let adapter;
+
+  before(async () => {
+    await drop();
+    const old = open(name, { models: plain });
+    await old.insertMany("line", rows);
+    await old.close();
+    adapter = open(name, { models: indexed });
+    await adapter.init();
+  });
+  after(async () => {
+    await adapter.close();
+    await drop();
+  });
+
+  const reads = async (run) => {
+    const { openCursor, getAll } = { openCursor: IDBIndex.prototype.openCursor, getAll: IDBIndex.prototype.getAll };
+    const seen = { walked: 0, whole: 0 };
+    IDBIndex.prototype.openCursor = function (...args) { seen.walked += 1; return openCursor.apply(this, args); };
+    IDBIndex.prototype.getAll = function (...args) { seen.whole += 1; return getAll.apply(this, args); };
+    try {
+      return [await run(), seen];
+    } finally {
+      Object.assign(IDBIndex.prototype, { openCursor, getAll });
+    }
+  };
+
+  it("adds an index a model gained to the store that already held its rows", () => {
+    assert.deepEqual([...adapter.db.transaction("line").objectStore("line").indexNames], ["chat", "chat+at", "pinned+at"]);
+  });
+
+  it("answers what reading everything answers, ties, offsets and totals included", async () => {
+    const asked = [
+      { where: { chat: "c1" }, order: "-at", limit: 20 },
+      { where: { chat: "c1" }, order: "at", limit: 20, offset: 13 },
+      { where: { chat: "c1" }, order: "-at", limit: 5, offset: 298 },
+      { where: { chat: { "=": "c2" } }, order: "-at", limit: 9, fields: ["at"] },
+      { where: { chat: "none" }, order: "-at", limit: 9 },
+      { where: { pinned: true }, order: "-at", limit: 11 },
+      { order: "-pinned,-at", limit: 30 },
+      { where: { chat: "c0", kind: "b" }, order: "-at", limit: 12, total: false },
+      { where: { chat: "c0", at: { "<": 60 } }, order: "-at", limit: 12, total: false },
+    ];
+    for (const options of asked) {
+      const [page, seen] = await reads(() => adapter.query("line", options));
+      const whole = await adapter.query("line", { ...options, limit: undefined, offset: undefined });
+      const from = options.offset ?? 0;
+      assert.deepEqual(page.rows, whole.rows.slice(from, from + options.limit), JSON.stringify(options));
+      if (options.total !== false) assert.equal(page.total, whole.total, JSON.stringify(options));
+      assert.deepEqual(seen, { walked: 1, whole: 0 }, `${JSON.stringify(options)} walks its index`);
+    }
+  });
+
+  it("reads everything when the index cannot answer: mixed directions, a total with another condition, a row it lacks", async () => {
+    const mixed = await adapter.query("line", { order: "-pinned,at", limit: 3 });
+    assert.deepEqual(mixed.rows.map((row) => [row.pinned, row.at]), [[true, 0], [true, 1], [true, 2]]);
+    const both = await adapter.query("line", { where: { chat: "c0", kind: "b" }, order: "-at", limit: 5 });
+    assert.equal(both.total, rows.filter((row) => row.chat === "c0" && row.kind === "b").length);
+    await adapter.insert("line", { id: "timeless", chat: "lone" });
+    const lone = await adapter.query("line", { where: { chat: "lone" }, order: "-at", limit: 5 });
+    assert.deepEqual([lone.rows.map((row) => row.id), lone.total], [["timeless"], 1]);
+    await adapter.delete("line", "timeless");
+  });
+});
