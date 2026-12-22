@@ -32,13 +32,16 @@ export default defineCommand({
         status = 1;
         continue;
       }
+      ctx.log.log(`design/${name}: building…`);
       const result = buildCanvas(dir);
       if (!result.ok) {
         ctx.log.error(`design/${name} did not build`);
         status = result.status;
         continue;
       }
-      ctx.log.log(`design/${name}: ${result.boards} boards, preview at ${result.preview}`);
+      ctx.log.log(
+        `design/${name}: ${result.boards} boards in ${((result.ms ?? 0) / 1000).toFixed(1)}s, preview at ${result.preview}`,
+      );
     }
     return status;
   },

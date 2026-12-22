@@ -43,6 +43,7 @@ try {
   const built = buildCanvas(mobile);
   eq("the canvas builds", String(built.ok), "true");
   eq("the build reports its boards", String(built.boards), "1");
+  ok("the build reports its elapsed time", typeof built.ms === "number" && built.ms >= 0);
   eq("an index at the canvas root has no base", readCanvasIndex(mobile)?.base ?? "missing", "");
   buildCanvas(admin);
   eq("an index under canvas/project has its base", readCanvasIndex(admin)?.base ?? "missing", "canvas/project/");

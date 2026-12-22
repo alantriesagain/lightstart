@@ -55,6 +55,8 @@ export type BuildResult = {
   status: number;
   preview?: string;
   boards?: number;
+  /** How long the whole build took in milliseconds, rounded, from `performance.now()`. */
+  ms?: number;
 };
 
 /** What extracting a canvas's repeated styles answered. */

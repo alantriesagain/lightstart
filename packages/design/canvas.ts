@@ -94,12 +94,19 @@ export const writePreview = (dir: string): { file: string; boards: number } => {
  */
 export const buildCanvas = (dir: string): BuildResult => {
   if (!existsSync(join(dir, BUILD))) return { ok: false, status: 1 };
+  const started = performance.now();
   const result = spawnSync(process.execPath, [BUILD], { cwd: dir, stdio: "inherit" });
   const status = result.status ?? 1;
   if (status !== 0) return { ok: false, status };
   dedupeCanvas(dir);
   const preview = writePreview(dir);
-  return { ok: true, status: 0, preview: preview.file, boards: preview.boards };
+  return {
+    ok: true,
+    status: 0,
+    preview: preview.file,
+    boards: preview.boards,
+    ms: Math.round(performance.now() - started),
+  };
 };
 
 /**

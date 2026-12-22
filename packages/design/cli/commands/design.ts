@@ -44,12 +44,15 @@ export default defineCommand({
       return 1;
     }
 
+    ctx.log.log(`design/${canvas}: building…`);
     const result = buildCanvas(dir);
     if (!result.ok) {
       ctx.log.error(`design/${canvas} did not build`);
       return result.status;
     }
-    ctx.log.log(`design/${canvas}: ${result.boards} boards, preview at ${result.preview}`);
+    ctx.log.log(
+      `design/${canvas}: ${result.boards} boards in ${((result.ms ?? 0) / 1000).toFixed(1)}s, preview at ${result.preview}`,
+    );
     if (build) return 0;
 
     const chosen = validPort(port);
