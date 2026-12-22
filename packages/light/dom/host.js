@@ -17,6 +17,7 @@ import { SlotPart } from "./slots.js";
 
 const SHOW_ELEMENT_AND_COMMENT = 129;
 const ELEMENT_MARKER = "data-$$";
+const FRAME_LATE_MS = 250;
 
 /** @type {{ createHTML: (markup: string) => unknown } | null | undefined} */
 let policy;
@@ -55,9 +56,8 @@ export class DomPrepared extends Prepared {
 const isNode = (value) => value !== null && typeof value === "object" && typeof (/** @type {{ nodeType?: unknown }} */ (value).nodeType) === "number";
 
 export class DomHost extends Host {
-  /** @type {(() => void) | null} */
-  _flush = null;
-  _frameId = 0;
+  /** The flushes that wait for a frame. @type {Set<() => void>} */
+  _waiting = new Set();
   _watchingVisibility = false;
 
   /**
@@ -318,28 +318,30 @@ export class DomHost extends Host {
     return new SlotPart(spec, /** @type {Element} */ (el), owner);
   }
 
-  /** @param {() => void} flush */
+  /**
+   * With the next frame, or without one when none comes: a page whose screen is off may still call
+   * itself visible, and gets no frame until the screen is back.
+   * @param {() => void} flush
+   */
   scheduleFlush(flush) {
-    if (document.visibilityState === "hidden") setTimeout(flush, 0);
-    else {
-      this._flush = flush;
-      this._frameId = requestAnimationFrame(() => {
-        this._flush = null;
-        flush();
-      });
-      if (!this._watchingVisibility) {
-        this._watchingVisibility = true;
-        document.addEventListener("visibilitychange", () => this._onVisibilityChange());
-      }
+    if (document.visibilityState === "hidden") {
+      setTimeout(flush, 0);
+      return;
     }
-  }
-
-  _onVisibilityChange() {
-    const flush = this._flush;
-    if (document.visibilityState !== "hidden" || flush === null) return;
-    cancelAnimationFrame(this._frameId);
-    this._flush = null;
-    setTimeout(flush, 0);
+    const run = () => {
+      if (!this._waiting.delete(run)) return;
+      cancelAnimationFrame(frame);
+      clearTimeout(late);
+      flush();
+    };
+    this._waiting.add(run);
+    const frame = requestAnimationFrame(run);
+    const late = setTimeout(run, FRAME_LATE_MS);
+    if (this._watchingVisibility) return;
+    this._watchingVisibility = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") for (const waiting of this._waiting) setTimeout(waiting, 0);
+    });
   }
 
   /** @param {unknown} error */
