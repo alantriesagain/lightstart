@@ -23,7 +23,7 @@ import { configureNavigation } from "@lightstart/light/navigation";
 import { listen } from "@lightstart/router/listen";
 import { applyTheme } from "@lightstart/light/theme";
 import { applyScheme } from "@lightstart/light/theme/color-scheme.js";
-import { loadPreset } from "@lightstart/light/theme/presets.js";
+import type { ThemeData } from "@lightstart/light/theme/tokens";
 import { createBrowserAdapter } from "@lightstart/router/adapters/browser";
 import { localeOfPath, withLocale } from "@lightstart/router/locale";
 import { stripBase, withBase } from "@lightstart/router/url";
@@ -325,6 +325,8 @@ export interface WebHostOptions {
   router?: RouterOptions;
   /** `false` when the page applies its own theme and color scheme; the host then applies neither. */
   theme?: boolean;
+  /** The preset theme object the generated entry imported for the app's named preset; absent when the app gives its own theme object. */
+  preset?: ThemeData;
   /** Called with the run's router once it has its first route, before the root view mounts, so what the page shares the router through is in place for the views. */
   routed?: (router: RouterCore) => void;
 }
@@ -355,6 +357,7 @@ export class WebHost extends AppHost {
   private readonly storesFeature: WebStoresFeature | null;
   private readonly routerExtra: RouterOptions;
   private readonly ownTheme: boolean;
+  private readonly preset: ThemeData | null;
   private readonly onRouted: ((router: RouterCore) => void) | null;
   private readonly transitions: WebTransitionFeature | null;
   private readonly argsFeature: WebArgsFeature | null;
@@ -390,6 +393,7 @@ export class WebHost extends AppHost {
     this.utilities = options.utilities ?? null;
     this.routerExtra = options.router ?? {};
     this.ownTheme = options.theme !== false;
+    this.preset = options.preset ?? null;
     this.onRouted = options.routed ?? null;
   }
 
@@ -449,10 +453,18 @@ export class WebHost extends AppHost {
     registerContainer();
     this.transitions?.installStyles();
     const compileClasses = this.utilities !== null && run.app.utilities;
-    let theme = null;
+    let theme: ThemeData | null = null;
     if (this.ownTheme || compileClasses) {
       const given = run.app.theme;
-      theme = typeof given === "object" && given !== null ? given : await loadPreset(given ?? "default");
+      if (typeof given === "object" && given !== null) {
+        theme = given;
+      } else {
+        const name = given ?? "default";
+        theme = this.preset;
+        if (theme === null) {
+          throw new Error(`The app's theme preset "${name}" needs the entry to import "@lightstart/light/theme/themes/${name}.js"; pass that theme object to start as the preset option`);
+        }
+      }
     }
     if (this.ownTheme) {
       applyScheme(run.app.scheme);

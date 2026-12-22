@@ -2,11 +2,12 @@
 /**
  * @file The web host's seam to its optional features. The host itself imports
  * no optional feature: the generated entry imports the ones the app's config
- * uses (`web/indexeddb.ts` for the IndexedDB adapter type, `web/local.ts` for
- * stores on the page, `web/worker.ts` for stores in a worker,
- * `web/transitions.ts` for view transitions, `web/utilities.ts` for the
- * theme's utility classes and `web/args.ts` for the URL's arguments) and hands
- * them to `start` as these shapes.
+ * uses (`web/indexeddb.ts` for the IndexedDB adapter type when a store needs
+ * it, `web/local.ts` for stores on the page, `web/worker.ts` for stores in a
+ * worker, the one `@lightstart/light/theme/themes/<name>.js` preset the app
+ * names (none for a theme object), `web/transitions.ts` for view transitions,
+ * `web/utilities.ts` for the theme's utility classes and `web/args.ts` for the
+ * URL's arguments) and hands them to `start` as these shapes.
  */
 
 import type { App } from "../index.ts";

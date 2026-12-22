@@ -13,6 +13,8 @@
 import { createMemoryAdapter } from "@lightstart/router/adapters/memory";
 import { stripBase, withBase } from "@lightstart/router/url";
 import { parseArgs } from "@lightstart/cli/argv.ts";
+import { loadPreset } from "@lightstart/light/theme/presets.js";
+import type { ThemeData } from "@lightstart/light/theme/tokens";
 import type { RouterAdapter } from "@lightstart/router/contracts.ts";
 import type { App } from "../index.ts";
 import type { AppManifest } from "../manifest.ts";
@@ -73,13 +75,14 @@ class PageHost extends WebHost {
   private readonly given: readonly string[] | Record<string, unknown> | undefined;
   mountedRoot: HTMLElement | null = null;
 
-  constructor(path: string, given: readonly string[] | Record<string, unknown> | undefined, adapters: readonly AdapterType[], stores: WebStoresFeature | undefined) {
+  constructor(path: string, given: readonly string[] | Record<string, unknown> | undefined, adapters: readonly AdapterType[], stores: WebStoresFeature | undefined, preset: ThemeData | undefined) {
     super({
       adapters: adapters.length > 0 ? adapters : [new MemoryAdapterType()],
       defaultAdapter: adapters[0]?.name ?? "memory",
       stores: stores ?? new LocalStores(),
       transitions: new Transitions(),
       utilities: new Utilities(),
+      ...(preset === undefined ? {} : { preset }),
     });
     this.path = path;
     this.given = given;
@@ -185,7 +188,9 @@ export class OpenedPage {
 /** Open the manifest's app in the page over memory stores, a history in memory and the given arguments. */
 export const openPage = async (manifest: AppManifest, options: OpenPageOptions = {}): Promise<OpenedPage> => {
   const adapters = options.adapters ?? [];
-  const host = new PageHost(options.path ?? "/", options.args, adapters, options.stores);
+  const appTheme = manifest.app.theme;
+  const preset = typeof appTheme === "object" && appTheme !== null ? undefined : ((await loadPreset(typeof appTheme === "string" ? appTheme : "default")) ?? undefined) as ThemeData | undefined;
+  const host = new PageHost(options.path ?? "/", options.args, adapters, options.stores, preset);
   const run = new AppRun(manifest, host, adapters.length === 0, options.seed !== false, options.extensions === false ? false : options.extensions?.off ?? []);
   const root = document.documentElement;
   const previous = { dark: root.classList.contains("dark"), colorScheme: root.style.colorScheme };

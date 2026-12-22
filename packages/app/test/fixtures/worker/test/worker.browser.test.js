@@ -150,6 +150,6 @@ describe("worker stores", () => {
       message = error instanceof Error ? error.message : String(error);
     }
     assert.ok(message.includes("custom"), `the rejection names the adapter type: ${message}`);
-    assert.ok(message.includes("indexeddb") && message.includes("memory"), `the rejection names the worker's adapter types: ${message}`);
+    assert.ok(message.includes("memory"), `the rejection names the worker's adapter types: ${message}`);
   });
 });

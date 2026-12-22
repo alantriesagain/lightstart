@@ -124,13 +124,13 @@ export default defineExtension("build", {
 
         const page = relative(ctx.root, ctx.pagePath).split("\\").join("/");
         const html = ctx.outputs.get(page);
-        if (html !== undefined) ctx.outputs.set("404.html", html);
-
         const info = await infoOf(app.path);
         if (base !== undefined) info.base = base;
         const routesPath = routesPathOf(ctx.root);
         const routes = routesPath === null ? null : await routesOf(routesPath);
         ctx.data.set("app-routes", routes);
+        if (api.options.hosting !== true) return;
+        if (html !== undefined) ctx.outputs.set("404.html", html);
         if (info.url === undefined) {
           ctx.outputs.set("robots.txt", "User-agent: *\nAllow: /\n");
         } else {

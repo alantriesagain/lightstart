@@ -22,7 +22,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 - The step order is page, modules, stylesheets, public, html, every `options.steps` entry, then write. An extra step runs before anything is written, so it can add outputs or change the module and style URLs.
 - The built-in step names are `page`, `modules`, `stylesheets`, `public`, `html` and `write`. `options.steps` is sugar over `steps.add`, which inserts before `write`; `before`, `after`, `replace` and `remove` act by name and throw with the known names when it is unknown.
-- The command builds the extension api after reading its options, calls `ctx.cli.extend("build", api)`, and only then runs the steps. `api.options` is the resolved options (absolute `root` and `outDir`), writable before the run; `api.mode` defaults to `"spa"`; `api.data` is one `Map` shared by the steps, which read it and the mode as `ctx.data` and `ctx.mode`.
+- The command builds the extension api after reading its options, calls `ctx.cli.extend("build", api)`, and only then runs the steps. `api.options` is the resolved options (absolute `root` and `outDir`, `hosting` defaulting to `true`), writable before the run; a step reads `api.options` when it runs, so an extension may change an option after another extension's setup. `api.mode` defaults to `"spa"`; `api.data` is one `Map` shared by the steps, which read it and the mode as `ctx.data` and `ctx.mode`.
 - The report and the `write` step do not change: an extension changes what is written, never where or how the build is kept.
 - Outputs live in `ctx.outputs` until the `write` step. Nothing writes to the build folder before it.
 - Every build is `<root>/<outDir>/builds/<id>/`; `<outDir>/current` is a symlink to `builds/<id>` and is replaced each time. An id that already exists takes a `-2`, `-3`, … suffix.
@@ -44,6 +44,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 | `parseImportMap` and `resolveSpecifier` | the esbuild importmap plugin, and pages whose entries name local files |
 | `options.steps` as `{ name, run(ctx) }` inserted before `write` | packages that add outputs to a build |
 | `createBuildExtension(options)` answering the `BuildExtension` api, and `build(options, extension?)` running the api as it stands | the `light build` command, which extends the api before running |
+| `BuildExtensionOptions.hosting` (default `true`), read when a step runs | `@lightstart/app`'s build extension, which omits the static-host files when `false` |
 | `BuildSteps`' `add`/`before`/`after`/`replace`/`remove`/`names`, and `BuildContext.mode`/`BuildContext.data` | extension packages and the step-list tests |
 | The `light build` flags (`dir`, `--page`, `--out`, `--no-minify`, `--keep`) | `light build` users and the examples test |
 | `BuildOptions.base` and `BuildContext.base` (`""` at the root), and the base before root-relative URLs in the built page | `@lightstart/app`'s build extension for an app deployed under a path |

@@ -22,7 +22,7 @@ light build --out ../other-site --flat
 | `--keep` | `5` | How many builds to keep; at least 1 |
 | `--flat` | off | Write the build directly into the output folder, replacing its contents; no `builds/`, `current` or pruning |
 
-The programmatic `BuildOptions` also takes `flat`, which writes the build directly into `outDir` (see [Output layout](#output-layout)), and `base`, the path the built site is deployed under (`""` at the root): the files stay at the build folder's root, while every root-relative `href` and `src` in the page carries the base. `light build` gets it from the app's `defineApp` extension.
+The programmatic `BuildOptions` also takes `flat`, which writes the build directly into `outDir` (see [Output layout](#output-layout)), `base`, the path the built site is deployed under (`""` at the root): the files stay at the build folder's root, while every root-relative `href` and `src` in the page carries the base, and `hosting`, whether the site is published on a static host (`true` when absent). `light build` gets `base` from the app's `defineApp` extension.
 
 The programmatic `build(options)` takes the same as `BuildOptions`, plus `steps`, extra steps inserted before `write`, `mode` (default `"spa"`) and `data` (a `Map` the steps share), and `log`, a `(message) => void` a step may write through. It answers a `BuildReport`: the id, the build folder, the files with their sizes, and the elapsed milliseconds. The command prints each file and the total, and answers exit code 1 on a failed build.
 
@@ -33,7 +33,7 @@ A package the project declares extends the command with `cli/extend/build.ts`, d
 | `api` field | What |
 |---|---|
 | `steps` | The ordered step list; `add`, `before`, `after`, `replace`, `remove` and `names` |
-| `options` | The resolved options (`root`, `page`, `outDir`, `minify`, `keep`, `flat`, `base`), writable during setup |
+| `options` | The resolved options (`root`, `page`, `outDir`, `minify`, `keep`, `flat`, `base`, `hosting`), writable during setup; a step reads the value when it runs, so another extension may change it after setup |
 | `mode` | A string the steps read; `"spa"` until an extension sets it |
 | `data` | A `Map<string, unknown>` shared by the steps of one build; seed it during setup |
 
@@ -67,7 +67,7 @@ export default defineExtension("build", {
 });
 ```
 
-The report and the `write` step do not change: an extension's steps run before anything is written, and the build folder, `current` and pruning stay as below.
+The report and the `write` step do not change: an extension's steps run before anything is written, and the build folder, `current` and pruning stay as below. A static-host extension reads `api.options.hosting` when its step runs: `false` tells it to omit the hosting files it would add (`404.html`, `robots.txt`, `sitemap.xml`, `_headers` for `@lightstart/app`), while leaving the rest of its step (such as recording the app's routes for prerendering) in place.
 
 ## Steps
 

@@ -155,6 +155,8 @@ const main = async (): Promise<void> => {
 
     eq("it writes into .light/admin", admin.dir, join(project, ".light", "admin"));
     ok("it writes the manifest and the entry", existsSync(join(admin.dir, "app.js")) && existsSync(join(admin.dir, "main.js")));
+    const adminMain = readFileSync(admin.main, "utf8");
+    ok("the separate app's entry imports its one preset module and hands it to start", adminMain.includes('import themePreset from "@lightstart/light/theme/themes/default.js";') && adminMain.includes("  preset: themePreset,"));
     eq("the project's own manifest was left untouched", readFileSync(site.manifest, "utf8"), siteManifest);
 
     const manifest = readFileSync(admin.manifest, "utf8");

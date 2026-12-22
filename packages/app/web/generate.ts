@@ -1,8 +1,10 @@
 /**
  * @file The web host's part of the generation: `.light/main.ts`, which starts
- * the manifest with `@lightstart/app/web`, and, for a project on a package
- * that declares `light.tags`, the tags its views write as
- * `.light/components.ts` and `.light/components.css`. The root view is the
+ * the manifest with `@lightstart/app/web`, imports only the preset module the
+ * app names (or none for a theme object), and, for a worker app, writes
+ * `.light/worker.js` with the adapter types its stores need; and, for a
+ * project on a package that declares `light.tags`, the tags its views write
+ * as `.light/components.ts` and `.light/components.css`. The root view is the
  * page's tag, so the manifest carries no class for it.
  */
 
@@ -513,10 +515,12 @@ const generation: HostGeneration = {
       const lines = ['import { serveModels } from "@lightstart/app/web/worker-entry";', `import app from "${helpers.specifierFor(from, join(src, `app${helpers.extension}`))}";`];
       models.forEach((file, index) => lines.push(`import model${String(index)} from "${helpers.specifierFor(from, file)}";`));
       if (ownWorker !== null) lines.push(`import worker from "${helpers.specifierFor(from, ownWorker)}";`);
-      if (adapterTypes.length > 0) {
-        lines.push(`import { registerAdapterType } from "@lightstart/app/stores${sourceExtension()}";`);
-        lines.push(...adapterLines);
-      }
+      if (helpers.info.indexeddb) lines.push(`import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb${sourceExtension()}";`);
+      const storeImports: string[] = [];
+      if (helpers.info.indexeddb) storeImports.push("MemoryAdapterType");
+      if (adapterTypes.length > 0) storeImports.push("registerAdapterType");
+      if (storeImports.length > 0) lines.push(`import { ${storeImports.join(", ")} } from "@lightstart/app/stores${sourceExtension()}";`);
+      if (adapterTypes.length > 0) lines.push(...adapterLines);
       lines.push("");
       for (const expression of adapterExpressions) lines.push(`registerAdapterType(${expression});`);
       if (adapterTypes.length > 0) lines.push("");
@@ -526,6 +530,10 @@ const generation: HostGeneration = {
       models.forEach((file, index) => lines.push(`    ${JSON.stringify(helpers.nameOf(file))}: model${String(index)},`));
       lines.push("  },");
       if (ownWorker !== null) lines.push("  worker,");
+      if (helpers.info.indexeddb) {
+        lines.push("  adapters: [new IndexedDBAdapterType(), new MemoryAdapterType()],");
+        lines.push('  defaultAdapter: "indexeddb",');
+      }
       lines.push("});", "");
       changed = helpers.writeWhenChanged(workerPath, lines.join("\n"));
     } else {
@@ -533,6 +541,18 @@ const generation: HostGeneration = {
     }
     const featureImports: string[] = [];
     const options: string[] = [];
+    const entryLines: string[] = [];
+    if (helpers.info.themeFallback) {
+      featureImports.push('import { loadPreset } from "@lightstart/light/theme/presets.js";');
+      entryLines.push(
+        'const appTheme = manifest.app.theme;',
+        'const themePreset = typeof appTheme === "object" && appTheme !== null ? appTheme : ((await loadPreset(typeof appTheme === "string" ? appTheme : "default")) ?? undefined);',
+      );
+      options.push("preset: themePreset,");
+    } else if (helpers.info.theme !== null) {
+      featureImports.push(`import themePreset from "@lightstart/light/theme/themes/${helpers.info.theme}.js";`);
+      options.push("preset: themePreset,");
+    }
     if (!helpers.worker) {
       const expressions: string[] = [];
       if (helpers.info.indexeddb) {
@@ -574,6 +594,7 @@ const generation: HostGeneration = {
       lines.push('import { registerPwa } from "@lightstart/pwa/page";');
     }
     lines.push(...featureImports, "");
+    lines.push(...entryLines);
     if (options.length === 0) lines.push("await start(manifest);");
     else {
       lines.push("await start(manifest, {");

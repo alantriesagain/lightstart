@@ -42,6 +42,9 @@ const main = async (): Promise<void> => {
     ok("the worker serves each model by name", source.includes('"archive": model0,') && source.includes('"note": model1,'));
     ok("the worker imports the project's own worker module", source.includes('import worker from "../src/worker.js";'));
     ok("the worker passes it to serveModels", source.includes("  worker,"));
+    ok("the worker imports the IndexedDB adapter type for its models", source.includes('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";'));
+    ok("the worker passes the adapter types it needs", source.includes("  adapters: [new IndexedDBAdapterType(), new MemoryAdapterType()],"));
+    ok("and names the default adapter", source.includes('  defaultAdapter: "indexeddb",'));
 
     const entry = readFileSync(generated.main, "utf8");
     ok("a worker app's entry imports no IndexedDB adapter type", !entry.includes("IndexedDBAdapterType"));
@@ -88,6 +91,43 @@ const main = async (): Promise<void> => {
     ok("both src/connect.ts and src/connect.js is an error naming both", refused.includes("src/connect.ts") && refused.includes("src/connect.js"));
   } finally {
     rmSync(connected, { recursive: true, force: true });
+  }
+
+  const noModels = copy(fixture, "light-app-worker-no-models-");
+  try {
+    rmSync(join(noModels, "src", "models"), { recursive: true, force: true });
+    writeFileSync(join(noModels, "src", "app.js"), 'import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", worker: true });\n');
+    const generated = await generate(noModels);
+    ok("a worker app with no models generates", generated !== null);
+    if (generated !== null) {
+      const workerSource = readFileSync(join(generated.dir, "worker.js"), "utf8");
+      ok("a worker app with no models and an unsaid adapter imports no IndexedDB adapter", !workerSource.includes("IndexedDBAdapterType"));
+      ok("and passes no adapters or default adapter", !workerSource.includes("adapters:") && !workerSource.includes("defaultAdapter:"));
+      const entry = readFileSync(generated.main, "utf8");
+      ok("and its page imports no IndexedDB adapter either", !entry.includes("IndexedDBAdapterType"));
+    }
+  } finally {
+    rmSync(noModels, { recursive: true, force: true });
+  }
+
+  const named = copy(fixture, "light-app-worker-named-adapter-");
+  try {
+    rmSync(join(named, "src", "models"), { recursive: true, force: true });
+    writeFileSync(join(named, "src", "app.js"), 'import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", worker: true, stores: { main: { adapter: "indexeddb" } } });\n');
+    const generated = await generate(named);
+    ok("a worker app naming indexeddb keeps it with no models", generated !== null && readFileSync(join(generated.dir, "worker.js"), "utf8").includes('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";'));
+  } finally {
+    rmSync(named, { recursive: true, force: true });
+  }
+
+  const functionAdapter = copy(fixture, "light-app-worker-function-adapter-");
+  try {
+    rmSync(join(functionAdapter, "src", "models"), { recursive: true, force: true });
+    writeFileSync(join(functionAdapter, "src", "app.js"), 'import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", worker: true, stores: { main: { adapter: (args) => (args.flag("memory") ? "memory" : "indexeddb") } } });\n');
+    const generated = await generate(functionAdapter);
+    ok("a worker app with a function adapter imports IndexedDB with no models", generated !== null && readFileSync(join(generated.dir, "worker.js"), "utf8").includes("IndexedDBAdapterType"));
+  } finally {
+    rmSync(functionAdapter, { recursive: true, force: true });
   }
 
   const plainProject = copy(plain, "light-app-worker-plain-");

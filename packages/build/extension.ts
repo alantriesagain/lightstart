@@ -16,6 +16,8 @@ export type BuildExtensionOptions = {
   flat: boolean;
   /** The path the built site is deployed under; `""` at the root. Root-relative URLs in the built page carry it. */
   base: string;
+  /** Whether the site is published on a static host (`404.html`, `robots.txt`, `sitemap.xml`, `_headers`); `true` when absent. */
+  hosting: boolean;
 };
 
 const throwUnknown = (name: string, names: readonly string[]): never => {

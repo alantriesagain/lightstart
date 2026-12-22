@@ -25,9 +25,10 @@ const copy = (): string => {
   return project;
 };
 
-const buildOf = async (project: string): Promise<string> => {
+const buildOf = async (project: string, options: { hosting?: boolean; prerender?: boolean } = {}): Promise<string> => {
   const api = createBuildExtension({ root: project, minify: false });
-  await appBuild.setup(undefined as never, undefined as never, api);
+  await appBuild.setup(undefined as never, options.prerender === true ? ({ prerender: true, renderer: "markup" } as never) : (undefined as never), api);
+  if (options.hosting !== undefined) api.options.hosting = options.hosting;
   const report = await build({ root: project, minify: false }, api);
   return report.dir;
 };
@@ -64,6 +65,24 @@ const main = async (): Promise<void> => {
     eq("robots.txt has no sitemap line", readFileSync(join(dir, "robots.txt"), "utf8"), "User-agent: *\nAllow: /\n");
   } finally {
     rmSync(plain, { recursive: true, force: true });
+  }
+
+  const notHosted = copy();
+  try {
+    writeFileSync(
+      join(notHosted, "src", "routes.ts"),
+      'export default {\n  "/": { name: "home", title: "Home", view: "app-home" },\n  "/about": { name: "about", title: "About", view: "app-about" },\n};\n',
+    );
+    const dir = await buildOf(notHosted, { hosting: false, prerender: true });
+    ok("hosting false writes no 404.html", !existsSync(join(dir, "404.html")));
+    ok("hosting false writes no robots.txt", !existsSync(join(dir, "robots.txt")));
+    ok("hosting false writes no sitemap.xml", !existsSync(join(dir, "sitemap.xml")));
+    ok("hosting false writes no _headers", !existsSync(join(dir, "_headers")));
+    ok("hosting false still writes the built page", existsSync(join(dir, "index.html")));
+    ok("hosting false still lets prerender read the routes and render the home page", existsSync(join(dir, "index.html")) && readFileSync(join(dir, "index.html"), "utf8").includes("<p>Home</p>"));
+    ok("hosting false still renders every concrete route", existsSync(join(dir, "about", "index.html")) && readFileSync(join(dir, "about", "index.html"), "utf8").includes("<p>About</p>"));
+  } finally {
+    rmSync(notHosted, { recursive: true, force: true });
   }
   done();
 };

@@ -142,6 +142,7 @@ const resolvedOptions = (options: BuildOptions): BuildExtensionOptions => {
     keep: Number.isFinite(keep) ? Math.max(1, keep) : 5,
     flat: options.flat ?? false,
     base: options.base ?? "",
+    hosting: options.hosting ?? true,
   };
 };
 

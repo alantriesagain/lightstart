@@ -1,9 +1,9 @@
 // node-only
 /**
  * @file The web entry imports exactly the feature modules the app's config
- * uses: nothing for a memory app, the transitions and args modules when it
- * declares them, and the IndexedDB adapter type for a store with no adapter or an adapter
- * that is a function.
+ * uses: the theme's one preset module, transitions and args when declared,
+ * and the IndexedDB adapter type for a store naming `indexeddb`, a function
+ * adapter, or an unsaid adapter when the app has models.
  */
 
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ import { generate } from "../node/generate.ts";
 const fixture = fileURLToPath(new URL("./fixtures/web-js", import.meta.url));
 const typed = fileURLToPath(new URL("./fixtures/web", import.meta.url));
 
-const copy = (source: string): string => {
+const copy = (source: string, options: { models?: boolean } = {}): string => {
   const project = mkdtempSync(join(tmpdir(), "light-app-web-features-generate-"));
   cpSync(fixture, project, {
     recursive: true,
@@ -31,16 +31,29 @@ const copy = (source: string): string => {
       for (const sub of readdirSync(join(from, name))) symlinkSync(realpathSync(join(from, name, sub)), join(modules, name, sub), "dir");
     } else symlinkSync(realpathSync(join(from, name)), join(modules, name), "dir");
   }
+  if (options.models === false) rmSync(join(project, "src", "models"), { recursive: true, force: true });
   writeFileSync(join(project, "src", "app.js"), source);
   return project;
 };
 
-const entryFor = async (source: string): Promise<string> => {
-  const project = copy(source);
+const entryFor = async (source: string, options: { models?: boolean } = {}): Promise<string> => {
+  const project = copy(source, options);
   try {
     const generated = await generate(project);
     if (generated === null) throw new Error("the fixture did not generate");
     return readFileSync(generated.main, "utf8");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+};
+
+const errorFor = async (source: string): Promise<string> => {
+  const project = copy(source, { models: false });
+  try {
+    await generate(project);
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -65,11 +78,38 @@ const main = async (): Promise<void> => {
   ok("the utilities option is passed to start", utilities.includes("utilities: new Utilities(),"));
 
   const implied = await entryFor('import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web" });\n');
-  ok("a store with no adapter imports the IndexedDB adapter type", implied.includes('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";'));
+  ok("a store with no adapter and models imports the IndexedDB adapter type", implied.includes('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";'));
   ok("and passes its adapter types", implied.includes("adapters: [new IndexedDBAdapterType()],"));
 
-  const chosen = await entryFor('import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", stores: { main: { adapter: (args) => (args.flag("memory") ? "memory" : "indexeddb") } } });\n');
-  ok("an adapter that is a function imports every web adapter type", chosen.includes("IndexedDBAdapterType"));
+  const noModels = await entryFor('import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web" });\n', { models: false });
+  ok("a store with no adapter and no models imports no IndexedDB adapter type", !noModels.includes("IndexedDBAdapterType") && !noModels.includes("adapters:"));
+
+  const literal = await entryFor('import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", stores: { main: { adapter: "indexeddb" } } });\n', { models: false });
+  ok("a store naming indexeddb keeps the adapter even with no models", literal.includes('import { IndexedDBAdapterType } from "@lightstart/app/web/indexeddb.ts";'));
+
+  const memory = await entryFor(APP(""));
+  ok("a store naming memory imports no IndexedDB adapter even with models", !memory.includes("IndexedDBAdapterType"));
+
+  const chosen = await entryFor('import { defineApp } from "@lightstart/app";\n\nexport default defineApp({ name: "fixture-web-js", host: "web", stores: { main: { adapter: (args) => (args.flag("memory") ? "memory" : "indexeddb") } } });\n', { models: false });
+  ok("an adapter that is a function imports every web adapter type, even with no models", chosen.includes("IndexedDBAdapterType"));
+
+  const defaultTheme = await entryFor(APP(""));
+  ok("an app without a theme imports the default preset module", defaultTheme.includes('import themePreset from "@lightstart/light/theme/themes/default.js";') && defaultTheme.includes("  preset: themePreset,"));
+  ok("and imports no preset loader", !defaultTheme.includes("theme/presets.js"));
+  ok("and no other preset module", !defaultTheme.includes("neobrutalist") && !defaultTheme.includes("daisy") && !defaultTheme.includes("gruvbox"));
+
+  const namedTheme = await entryFor(APP('theme: "daisy", '));
+  ok("a named preset imports only that preset module", namedTheme.includes('import themePreset from "@lightstart/light/theme/themes/daisy.js";') && namedTheme.includes("  preset: themePreset,"));
+  ok("and imports no other preset or preset loader", !namedTheme.includes("themes/default.js") && !namedTheme.includes("neobrutalist") && !namedTheme.includes("gruvbox") && !namedTheme.includes("theme/presets.js"));
+
+  const objectTheme = await entryFor(APP('theme: { color: { primary: "#123456" } }, '));
+  ok("a theme object imports no preset module or preset loader", !objectTheme.includes("theme/themes/") && !objectTheme.includes("theme/presets.js") && !objectTheme.includes("preset:"));
+
+  const unknown = await errorFor(APP('theme: "solarized", '));
+  ok("an unknown preset fails generation naming it and the presets that exist", unknown.includes('"solarized"') && unknown.includes("default, neobrutalist, daisy, gruvbox-dark, gruvbox-light"));
+
+  const fallback = await entryFor('import { defineApp } from "@lightstart/app";\n\nthrow new Error("unreadable");\n\nexport default defineApp({ name: "fixture-web-js", host: "web" });\n');
+  ok("an unreadable app keeps the any-preset loader fallback", fallback.includes('import { loadPreset } from "@lightstart/light/theme/presets.js";') && fallback.includes("themePreset") && fallback.includes("  preset: themePreset,"));
   done();
 };
 

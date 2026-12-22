@@ -82,6 +82,8 @@ const main = async (): Promise<void> => {
 
     const headers = readFileSync(join(worker.dir, "_headers"), "utf8");
     ok("worker.js is not cached for good", !headers.includes("worker.js\n  Cache-Control: public, max-age=31536000, immutable"));
+    const idbChunks = worker.scripts.filter((path) => readFileSync(join(worker.dir, path), "utf8").includes("_expectedStores"));
+    ok("the IndexedDB adapter is bundled into worker.js with no separate indexeddb chunk", idbChunks.length === 1 && idbChunks[0] === "worker.js");
 
     const html = readFileSync(join(worker.dir, "index.html"), "utf8");
     const found = /<script[^>]+src="([^"]+\.js)"/.exec(html);

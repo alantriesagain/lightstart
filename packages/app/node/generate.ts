@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeBasePath } from "@lightstart/router/url";
+import themePresets from "@lightstart/light/theme/presets.js";
 import { appBase } from "../base.ts";
 import { sourceExtension } from "./source.ts";
 
@@ -193,7 +194,11 @@ export interface AppInfo {
   base: string;
   /** Whether the app runs its model layer in a worker. */
   worker: boolean;
-  /** Whether a web store is `indexeddb`, or names no adapter (the web default). */
+  /** The theme preset name the app uses (`"default"` when it names none), or `null` when it gives a theme object. */
+  theme: string | null;
+  /** Whether the app module could not be read, so the entry keeps a loader that can load any preset by name. */
+  themeFallback: boolean;
+  /** Whether the entry imports the IndexedDB adapter type: a store names it literally or is a function, or a store leaves its adapter unsaid and the app has models. */
   indexeddb: boolean;
   /** The adapter type names the app's stores name literally, sorted. */
   adapterNames: string[];
@@ -211,54 +216,81 @@ export interface AppInfo {
   profiles: string[];
 }
 
+/** What `infoOf` reads besides the app module: whether the app has models, which decides if an unsaid adapter needs IndexedDB. */
+export interface AppInfoOptions {
+  /** Whether the app has any models; when absent, read from the sibling `models/` folder. */
+  models?: boolean;
+}
+
+const themePresetNames = themePresets.map((preset) => preset.name);
+
+/** The app's theme choice: a preset name, `null` for a theme object, an error when the name is unknown. */
+const themeOf = (theme: unknown): string | null => {
+  if (typeof theme === "object" && theme !== null) return null;
+  if (theme === undefined) return "default";
+  if (typeof theme !== "string") throw new Error("The app's theme must be a preset name or a theme object");
+  if (!themePresetNames.includes(theme)) {
+    const presets = themePresetNames.join(", ");
+    throw new Error(`The app's theme "${theme}" is not a theme preset; the presets are ${presets || "none"}`);
+  }
+  return theme;
+};
+
 /** Read `src/app.ts` without its views: the app module imports only `@lightstart/app`. */
-export const infoOf = async (app: string): Promise<AppInfo> => {
+export const infoOf = async (app: string, options: AppInfoOptions = {}): Promise<AppInfo> => {
+  let config: { host?: unknown; root?: unknown; locale?: unknown; locales?: unknown; icons?: unknown; url?: unknown; base?: unknown; worker?: unknown; stores?: unknown; transitions?: unknown; utilities?: unknown; args?: unknown; argsSchema?: unknown; profiles?: unknown; theme?: unknown } | undefined;
   try {
     const module = await import(`${pathToFileURL(app).href}?mtime=${String(Date.now())}`);
-    const config = (module as { default?: { host?: unknown; root?: unknown; locale?: unknown; locales?: unknown; icons?: unknown; url?: unknown; base?: unknown; worker?: unknown; stores?: unknown; transitions?: unknown; utilities?: unknown; args?: unknown; argsSchema?: unknown; profiles?: unknown } }).default;
-    const locale = config !== undefined && typeof config.locale === "string" && config.locale.length > 0 ? config.locale : "en";
-    const declared = config !== undefined && Array.isArray(config.locales) ? config.locales.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
-    const locales = declared.length > 0 ? declared : [locale];
-    const worker = config !== undefined && config.worker === true;
-    let indexeddb = false;
-    let adapterFunction = false;
-    const adapterNames = new Set<string>();
-    const contentStores: string[] = [];
-    if (config !== undefined && isRecord(config.stores)) {
-      for (const [store, value] of Object.entries(config.stores)) {
-        if (!isRecord(value)) continue;
-        const adapter = value["adapter"];
-        if (typeof adapter === "function") {
-          indexeddb = true;
-          adapterFunction = true;
-        } else if (adapter === undefined || adapter === "indexeddb") indexeddb = true;
-        else if (typeof adapter === "string") {
-          adapterNames.add(adapter);
-          if (adapter === "content") contentStores.push(store);
-        }
+    config = (module as { default?: typeof config }).default;
+  } catch {
+    return { host: "web", root: "app-root", locale: "en", locales: ["en"], icons: "lucide", url: undefined, base: "", worker: false, theme: "default", themeFallback: true, indexeddb: false, adapterNames: [], adapterFunction: false, contentStores: [], transitions: false, utilities: false, args: false, profiles: [] };
+  }
+  const locale = config !== undefined && typeof config.locale === "string" && config.locale.length > 0 ? config.locale : "en";
+  const declared = config !== undefined && Array.isArray(config.locales) ? config.locales.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
+  const locales = declared.length > 0 ? declared : [locale];
+  const worker = config !== undefined && config.worker === true;
+  const hasModels = options.models ?? flatFiles(join(dirname(app), "models")).length > 0;
+  let indexeddb = false;
+  let unsaidAdapter = false;
+  let adapterFunction = false;
+  const adapterNames = new Set<string>();
+  const contentStores: string[] = [];
+  if (config !== undefined && isRecord(config.stores)) {
+    for (const [store, value] of Object.entries(config.stores)) {
+      if (!isRecord(value)) continue;
+      const adapter = value["adapter"];
+      if (typeof adapter === "function") {
+        indexeddb = true;
+        adapterFunction = true;
+      } else if (adapter === "indexeddb") indexeddb = true;
+      else if (adapter === undefined) unsaidAdapter = true;
+      else if (typeof adapter === "string") {
+        adapterNames.add(adapter);
+        if (adapter === "content") contentStores.push(store);
       }
     }
-    return {
-      host: config !== undefined && typeof config.host === "string" && config.host.length > 0 ? config.host : "web",
-      root: config !== undefined && typeof config.root === "string" ? config.root : "app-root",
-      locale,
-      locales,
-      icons: config !== undefined && typeof config.icons === "string" && config.icons.length > 0 ? config.icons : "lucide",
-      url: config !== undefined && typeof config.url === "string" && config.url.length > 0 ? config.url.replace(/\/+$/, "") : undefined,
-      base: appBase({ base: config !== undefined && typeof config.base === "string" ? config.base : undefined, url: config !== undefined && typeof config.url === "string" ? config.url : undefined }),
-      worker,
-      indexeddb,
-      adapterNames: [...adapterNames].sort(),
-      adapterFunction,
-      contentStores: contentStores.sort(),
-      transitions: config !== undefined && config.transitions === true,
-      utilities: config !== undefined && config.utilities === true,
-      args: config !== undefined && isRecord(config.argsSchema ?? config.args) && Object.keys(config.argsSchema ?? config.args ?? {}).length > 0,
-      profiles: config !== undefined && isRecord(config.profiles) ? Object.keys(config.profiles).sort() : [],
-    };
-  } catch {
-    return { host: "web", root: "app-root", locale: "en", locales: ["en"], icons: "lucide", url: undefined, base: "", worker: false, indexeddb: false, adapterNames: [], adapterFunction: false, contentStores: [], transitions: false, utilities: false, args: false, profiles: [] };
   }
+  if (unsaidAdapter && hasModels) indexeddb = true;
+  return {
+    host: config !== undefined && typeof config.host === "string" && config.host.length > 0 ? config.host : "web",
+    root: config !== undefined && typeof config.root === "string" ? config.root : "app-root",
+    locale,
+    locales,
+    icons: config !== undefined && typeof config.icons === "string" && config.icons.length > 0 ? config.icons : "lucide",
+    url: config !== undefined && typeof config.url === "string" && config.url.length > 0 ? config.url.replace(/\/+$/, "") : undefined,
+    base: appBase({ base: config !== undefined && typeof config.base === "string" ? config.base : undefined, url: config !== undefined && typeof config.url === "string" ? config.url : undefined }),
+    worker,
+    theme: themeOf(config?.theme),
+    themeFallback: false,
+    indexeddb,
+    adapterNames: [...adapterNames].sort(),
+    adapterFunction,
+    contentStores: contentStores.sort(),
+    transitions: config !== undefined && config.transitions === true,
+    utilities: config !== undefined && config.utilities === true,
+    args: config !== undefined && isRecord(config.argsSchema ?? config.args) && Object.keys(config.argsSchema ?? config.args ?? {}).length > 0,
+    profiles: config !== undefined && isRecord(config.profiles) ? Object.keys(config.profiles).sort() : [],
+  };
 };
 
 /** Read `src/routes.ts` without its views: a route's view is a tag, not an import. */
@@ -711,7 +743,8 @@ export const generate = async (projectPath: string, options: GenerateOptions = {
   const views = flatFiles(join(source.src, "views"));
   const routes = routesPathIn(source.src);
 
-  const info = await infoOf(app);
+  const projectContent = isProjectApp(project, source) ? contentFolders(project).length > 0 : false;
+  const info = await infoOf(app, { models: models.length > 0 || projectContent });
   const base = options.base === undefined ? undefined : normalizeBasePath(options.base);
   if (base !== undefined) info.base = base;
   const profile = options.profile === undefined || options.profile === "" ? undefined : options.profile;
