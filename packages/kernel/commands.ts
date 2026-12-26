@@ -10,12 +10,27 @@ export class Suggestion {
   value: string;
   label: string;
   detail: string;
+  /** What an app outside the window asks before taking it ("" to take it at once). */
+  confirm: string;
 
-  constructor(value: string, label: string, detail: string) {
+  constructor(value: string, label: string, detail: string, confirm: string = "") {
     this.value = value;
     this.label = label;
     this.detail = detail;
+    this.confirm = confirm;
   }
+}
+
+/** A command as an app outside the window offers it: completed as it is typed, and with a `title` a row of its own. */
+export class CommandApp {
+  /** Its row's words ("" for no row). */
+  title = "";
+  /** What to ask before running it ("" to run it at once). */
+  confirm = "";
+  /** Its place among the rows, lowest first. */
+  order = 50;
+  /** The value it is set to now, for a command that sets one: its row then lists the values its argument takes. */
+  onValue: (() => string) | null = null;
 }
 
 export class Command {
@@ -28,6 +43,8 @@ export class Command {
   readonly onCommand: (arg: string) => void;
   /** The values its argument can take given what is typed so far, best first (null: it names none). */
   onComplete: ((arg: string) => Suggestion[]) | null = null;
+  /** How it is offered outside its window (a phone through the hub), where nothing can answer a picker or see a column move; null: not at all. */
+  app: CommandApp | null = null;
 
   constructor(name: string, usage: string, help: string, owner: string, onCommand: (arg: string) => void) {
     this.name = name;
