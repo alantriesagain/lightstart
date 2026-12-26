@@ -47,6 +47,12 @@ const held = engine.memory();
 ok("the engine says how much memory it holds", held > 0);
 engine.eval("globalThis.kept = Array.from({ length: 200000 }, (_, i) => 'row ' + String(i)); kept.length", "kept.js");
 ok("memory it keeps shows in what it holds", engine.memory() > held);
+engine.eval("globalThis.kept = null", "dropped.js");
+for (let i = 0; i < 40; i++) {
+  engine.eval("Promise.resolve().then(() => { for (let i = 0; i < 5000; i++) { const a = { i }; a.self = a; } });", "cycles.js");
+  engine.jobs();
+}
+ok("what the jobs left in cycles is collected as it grows, within the limit", engine.memory() < 8 * 1024 * 1024 && engine.eval("'fine'", "fine.js").text === "fine");
 engine.free();
 eqn("a freed engine answers nothing", engine.eval("1", "freed.js").status, FAILED);
 eqn("a freed engine holds nothing", engine.memory(), 0);

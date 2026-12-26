@@ -1,6 +1,7 @@
 /**
  * @file A registry the kernel keeps: items under a key, each a plugin's (its owner), a later item of a
- * key replacing the earlier in its place, an owner's items dropped together. Three parallel arrays
+ * key replacing the earlier in its place, an owner's items dropped together. A key remembers one item
+ * per owner, so an owner adding its item again and again holds one. Parallel arrays
  * and no function field, so a native build keeps the class as it is (probe p42).
  */
 
@@ -8,7 +9,7 @@ export class Keyed<T> {
   private keys: string[] = [];
   private owners: string[] = [];
   private items: T[] = [];
-  /** What each key held before its current item, so removing a replacement restores it. */
+  /** What other owners held under each key before its current item, so removing a replacement restores it. */
   private previousOwners: string[][] = [];
   private previousItems: T[][] = [];
 
@@ -16,8 +17,17 @@ export class Keyed<T> {
   put(key: string, owner: string, item: T): void {
     for (let i = 0; i < this.keys.length; i++)
       if (this.keys[i] === key) {
-        this.previousOwners[i].push(this.owners[i]);
-        this.previousItems[i].push(this.items[i]);
+        const owners = this.previousOwners[i];
+        const items = this.previousItems[i];
+        if (this.owners[i] !== owner) {
+          const at = owners.indexOf(owner);
+          if (at >= 0) {
+            owners.splice(at, 1);
+            items.splice(at, 1);
+          }
+          owners.push(this.owners[i]);
+          items.push(this.items[i]);
+        }
         this.owners[i] = owner;
         this.items[i] = item;
         return;

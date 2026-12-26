@@ -523,7 +523,6 @@ int32_t wcjs_jobs(void *p, wcjs_result_cb done, void *context) {
     if (r <= 0) break;
     ran++;
   }
-  JS_RunGC(w->rt);
   leave(w, saved);
   if (w->rejection != NULL) {
     char *text = w->rejection;

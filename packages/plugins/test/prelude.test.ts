@@ -56,4 +56,9 @@ engine.eval("__file(\"gate.js\"); app.plugin({ id: \"gate\", agent(agent) { glob
 ok("a plugin with only an agent part registers with no activate function", core.seen[core.seen.length - 1].startsWith("plugin [\"gate\",[],true,-1,-1,") && engine.eval("typeof globalThis.gotAgent", "gate.js").text === "undefined");
 engine.eval("__retire(1)", "retire.js");
 eqn("retired, its functions are gone", engine.invoke(core.activate, "[]").status, FAILED);
+const naming = new JsEngine(new Core(), 16, 1000);
+naming.eval(buildPrelude("app", '{"dim":"gray","marks":{},"frames":["-"],"tick":250}', "      ids: () => [named(\"a\", () => 1), named(\"b\", () => 2), named(\"a\", () => 3)],\n"), "naming:prelude");
+naming.eval('app.plugin({ id: "n", activate(api) { globalThis.ids = api.ids(); } });', "n.js");
+naming.eval("__invoke(0, \"[]\")", "activate.js");
+eq("a function given again under its name takes the place of the one before", naming.eval("String(ids[0] === ids[2] && ids[0] !== ids[1]) + __invoke(ids[0], \"[]\")", "ids.js").text, "true3");
 done();

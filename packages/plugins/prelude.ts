@@ -4,7 +4,7 @@
  * (`__invoke`, freed by registration through `__retire`), and `call`, a plugin's way into the core
  * (`__host`, its arguments and answer as JSON). The app brings its name, its theme as JSON and the
  * members of the api object its plugins get (`namespaces`: the text of the object's members, each a
- * namespace of calls built with `call`, `later`, `fn`, `once` and `opt`). Text the plugins draw
+ * namespace of calls built with `call`, `later`, `fn`, `named`, `once` and `opt`). Text the plugins draw
  * with is measured as the screen measures it: light's width tables are emitted here.
  *
  * The prelude keeps JSON as the bridge needs it, from a plugin that replaces the global. Each
@@ -87,6 +87,14 @@ const __THEME = ` +
       const i = fnRaw(f);
       list.push(i);
       return i;
+    };
+    // A function under a name of its own: given again, it takes the place of the one before.
+    const names = new Map();
+    const named = (name, f) => {
+      const i = names.get(name);
+      if (i === undefined) names.set(name, fn(f));
+      else fns[i] = f;
+      return names.get(name);
     };
     const once = (f) => {
       const i = fn((...args) => {
