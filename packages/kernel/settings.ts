@@ -8,10 +8,19 @@
  * every call.
  */
 import { errorMessage, recordOf } from "@lightstart/lib/json.ts";
+
+/**
+ * Where kept state is read and written; an app's subclass replaces both. They have bodies because a
+ * program that makes no state file at all fails to compile natively with abstract ones (scriptc
+ * 0.5.0, SC9001: no concrete override below the static class).
+ */
 export abstract class StateFile {
   /** The file's text, "" when there is none. */
-  abstract read(): string;
-  abstract write(text: string): void;
+  read(): string {
+    return "";
+  }
+
+  write(_text: string): void {}
 }
 
 /** A state file that keeps nothing (no store, tests). */
