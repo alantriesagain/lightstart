@@ -5,7 +5,7 @@
  * width holds listed row by row, a bar in `code` or escaped kept in its cell, an indent kept on
  * every line, and a bar line with no delimiter row left as text.
  */
-import { inline, renderMarkdown } from "../markdown.ts";
+import { ImageDraw, ImageSource, inline, renderMarkdown } from "../markdown.ts";
 import { cells } from "../table.ts";
 import { palette } from "@lightstart/tui/palette.ts";
 import { Line, Run } from "@lightstart/light/native/tui/lines.ts";
@@ -73,5 +73,82 @@ const footnoteLines = text(footnotes);
 eq("a footnote reference is its number in brackets, the note under a rule", footnoteLines[0] + "|" + footnoteLines[footnoteLines.length - 1], "Text[1].|1. A note.");
 ok("the rule stands between them", footnoteLines.some((l) => l.startsWith("─")));
 ok("the reference number is dim", footnotes[0].runs.some((r) => r.text === "[1]" && r.dim));
+
+const hrefsOf = (lines: Line[], match: string): string[] => {
+  const out: string[] = [];
+  for (const l of lines)
+    for (const r of l.runs)
+      if (r.text.includes(match)) out.push(r.href);
+  return out;
+};
+const linked = renderMarkdown("See [the docs](https://example.com/docs) and <https://example.org/auto> and https://example.net/bare.", 70, [], "");
+eq("a link's runs carry its href, autolinks and bare URLs too", hrefsOf(linked, "the docs").concat(hrefsOf(linked, "https://example.org/auto"), hrefsOf(linked, "https://example.net/bare")).join("|"), "https://example.com/docs|https://example.org/auto|https://example.net/bare");
+const styledLink = renderMarkdown("[**bold** and `code`](https://example.com/nested)", 70, [], "");
+eq("bold and a code span inside a link keep its href", hrefsOf(styledLink, "bold").concat(hrefsOf(styledLink, "code")).join("|"), "https://example.com/nested|https://example.com/nested");
+ok("a link is still underlined in the link color", styledLink[0].runs.some((r) => r.text === "bold" && r.bold && r.underline && r.fg === palette.link) && styledLink[0].runs.some((r) => r.text === "code" && r.fg === palette.code));
+const wrappedLink = renderMarkdown("[a link long enough to wrap over several rows](https://example.com/long)", 16, [], "");
+ok("a link wrapped over rows keeps its href on every row", wrappedLink.length > 1 && hrefsOf(wrappedLink, "link").every((h) => h === "https://example.com/long") && hrefsOf(wrappedLink, "rows").every((h) => h === "https://example.com/long"));
+const linkedTable = renderMarkdown("| Site | Note |\n|---|---|\n| [docs](https://example.com/docs) | [more words here](https://example.com/more) |", 24, [], "");
+ok("a link in a table cell keeps its href, wrapped or not", hrefsOf(linkedTable, "docs").every((h) => h === "https://example.com/docs") && hrefsOf(linkedTable, "more").every((h) => h === "https://example.com/more") && hrefsOf(linkedTable, "words").every((h) => h === "https://example.com/more"));
+const headingList = renderMarkdown("# [Heading link](https://example.com/h)\n- [Item link](https://example.com/i)", 60, [], "");
+eq("a link in a heading and in a list item keeps its href", hrefsOf(headingList, "Heading").concat(hrefsOf(headingList, "Item")).join("|"), "https://example.com/h|https://example.com/i");
+const unsafe = renderMarkdown("[bad](javascript:alert(1)) [file](file:///etc/passwd)", 60, [], "");
+eq("javascript: and file: links carry no href", hrefsOf(unsafe, "bad").concat(hrefsOf(unsafe, "file")).join("|"), "|");
+const placed = renderMarkdown("[one](foo.ts:12) [two](foo.ts:12:3) [three](javascript:alert)", 60, [], "");
+eq("a file and line is a link, though it reads as a scheme", hrefsOf(placed, "one").concat(hrefsOf(placed, "two"), hrefsOf(placed, "three")).join("|"), "foo.ts:12|foo.ts:12:3|");
+
+
+class TestImages extends ImageSource {
+  calls: string[] = [];
+  big = false;
+  wide = false;
+
+  override image(src: string, alt: string, maxCols: number, maxRows: number): ImageDraw {
+    this.calls.push(src + "|" + alt + "|" + String(maxCols) + "|" + String(maxRows));
+    if (src === "wait.png") return ImageDraw.textOf("[image: " + alt + "] press to load from example.com", "example.com");
+    if (this.big) return ImageDraw.ready(new Int32Array(100 * 100), 100, 100);
+    if (this.wide) return ImageDraw.ready(new Int32Array(100 * 4), 100, 4);
+    return ImageDraw.ready(new Int32Array(4 * 6), 4, 6);
+  }
+}
+
+{
+  eq("an image with no source stays its alt text", text(renderMarkdown("![alt](ok.png)", 40, [], "")).join("|"), "alt");
+  const images = new TestImages();
+  const rows = renderMarkdown("![alt](ok.png)", 40, [], "", [], images);
+  eq("an image with a source draws its own rows", String(rows.length) + " " + String(rows[0].image !== null) + " " + String(rows[2].image !== null), "3 true true");
+  eq("the source gets the cells available and at most 20 rows", images.calls.join(","), "ok.png|alt|40|20");
+  const img = rows[0].image;
+  eq("the rows carry the image target, pixel size and row", img === null ? "" : img.target + "|" + String(img.width) + "|" + String(img.height) + "|" + String(rows[1].image === null ? -1 : rows[1].image.row), "ok.png|4|6|1");
+  const two = new TestImages();
+  eq("several images each get their rows", String(renderMarkdown("![a](ok.png) ![b](ok.png)", 40, [], "", [], two).length) + " " + String(two.calls.length), "6 2");
+  const mixed = renderMarkdown("before ![a](ok.png)", 40, [], "", [], new TestImages());
+  eq("text comes first and the image rows follow", mixed[0].runs.map((r) => r.text).join("").trim() + "|" + String(mixed[1].image !== null) + "|" + String(mixed.length), "before|true|4");
+  const wait = renderMarkdown("![alt](wait.png)", 40, [], "", [], new TestImages());
+  eq("a placeholder is one row carrying its target", String(wait.length) + " " + String(wait[0].image === null) + " " + wait[0].runs[0].target + "|" + wait[0].runs.map((r) => r.text).join(""), "1 true wait.png|[image: alt] press to load from example.com");
+  ok("the placeholder's link substring is in the link color, all dim", wait[0].runs.some((r) => r.text === "example.com" && r.fg === palette.link && r.dim) && wait[0].runs.every((r) => r.dim));
+  const linked = renderMarkdown("[![alt](ok.png)](https://example.com/page)", 40, [], "", [], new TestImages());
+  const li = linked[0].image;
+  eq("a linked image row has both its href and its target", li === null ? "" : li.href + "|" + li.target, "https://example.com/page|ok.png");
+  const listed = renderMarkdown("- ![a](ok.png)", 40, [], "", [], new TestImages());
+  eq("an image in a list keeps the item's marker and indent on its rows", listed.map((l) => l.runs.filter((_r, i) => i < l.decor).map((r) => r.text).join("") + ":" + String(l.image !== null)).join("|"), "• :true|  :true|  :true");
+  const quoted = renderMarkdown("> ![a](ok.png)", 40, [], "", [], new TestImages());
+  eq("an image in a quote keeps the bar on every row", quoted.map((l) => l.runs[0].text).join(""), "│ │ │ ");
+  const tableRows = renderMarkdown("| ![a](ok.png) |\n|---|\n| x |", 40, [], "", [], new TestImages());
+  ok("an image in a table cell stays text", tableRows.every((l) => l.image === null) && text(tableRows).join("|").includes("a"));
+  const headingRows = renderMarkdown("# ![a](ok.png)", 40, [], "", [], new TestImages());
+  ok("an image in a heading stays text", headingRows.every((l) => l.image === null) && text(headingRows).join("|") === "a");
+  const schemes = new TestImages();
+  const altOnly = renderMarkdown("![d](data:image/png;base64,AA) ![f](file:///a.png) ![o](ftp://x/a.png)", 60, [], "", [], schemes);
+  ok("data:, file: and other schemes stay alt text", schemes.calls.length === 0 && altOnly.every((l) => l.image === null) && text(altOnly).join("|") === "d f o");
+  const big = new TestImages();
+  big.big = true;
+  const capped = renderMarkdown("![a](ok.png)", 10, [new Run("  ", "")], "", [], big);
+  eq("an image fits the width available and at most 20 rows", String(capped.length) + " " + String(capped[0].image === null ? 0 : capped[0].image.cols) + " " + big.calls.join(","), "20 8 ok.png|a|8|20");
+  const wide = new TestImages();
+  wide.wide = true;
+  const narrow = renderMarkdown("![a](ok.png)", 6, [], "", [], wide);
+  eq("a wider image is clipped to the cells available", String(narrow[0].image === null ? 0 : narrow[0].image.cols), "6");
+}
 
 done();

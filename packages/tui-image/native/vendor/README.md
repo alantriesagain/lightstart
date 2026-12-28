@@ -1,0 +1,2 @@
+stb_image.h from https://github.com/nothings/stb at commit 21866938dc8288aec83f31bb02e655a0d3847cd7, unmodified.
+sha256 dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020

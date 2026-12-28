@@ -114,10 +114,13 @@ const cloneInto = (nodes: TplNode[], parent: TElement, inline: boolean, walk: Cl
 
 const setAttached = (node: TNode, on: boolean) => {
   if (!(node instanceof TElement)) return;
-  if (node.owner !== null && node.attached !== on) {
+  if (node.attached !== on) {
     node.attached = on;
-    if (on) node.owner.$attach();
-    else node.owner.$detach();
+    if (node.owner !== null) {
+      if (on) node.owner.$attach();
+      else node.owner.$detach();
+    } else if (on) node.attachedToTree();
+    else node.detachedFromTree();
   }
   for (let c = node.firstChild; c !== null; c = c.next) setAttached(c, on);
 };

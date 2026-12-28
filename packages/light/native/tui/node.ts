@@ -425,6 +425,10 @@ export class TElement extends TNode {
     return props.length > 0 ? this.tag + "[" + props.join(",") + "]" : this.tag;
   }
 
+  attachedToTree() {}
+
+  detachedFromTree() {}
+
   dispose() {
     for (let c = this.firstChild; c !== null;) {
       const next = c.next;
@@ -434,6 +438,7 @@ export class TElement extends TNode {
     this.firstChild = null;
     this.lastChild = null;
     this.handlers.length = 0;
+    this.detachedFromTree();
     super.dispose();
   }
 }

@@ -1,0 +1,8 @@
+{
+  "ffi_format": 7,
+  "functions": [
+    { "name": "image_decode_stdout", "symbol": "image_decode_stdout", "params": ["string", "i32", "i32"], "returns": "i32" }
+  ],
+  "libraries": ["./out/libtuiimage.a"],
+  "system_libraries": ["m"]
+}

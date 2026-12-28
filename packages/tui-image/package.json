@@ -1,0 +1,23 @@
+{
+  "name": "@lightstart/tui-image",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Images in terminal apps compiled by scriptc: a native PNG, JPEG, GIF and BMP decoder run in its own process, an asynchronous image store with a pixel cache, and the loader for light's <img> element.",
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@lightstart/light": "workspace:*"
+  },
+  "devDependencies": {
+    "@lightstart/test": "workspace:*",
+    "@types/node": "^26.6.5"
+  },
+  "native": {
+    "prepare": [
+      "native/build.sh"
+    ]
+  }
+}

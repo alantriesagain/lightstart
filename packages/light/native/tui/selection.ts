@@ -34,8 +34,9 @@ export const selectRuns = (line: Line, from: number, to: number): Run[] => {
   return out;
 };
 
-/** The text of `line`'s cells `from` to `to` (-1: the end), its decoration left out. */
+/** The text of `line`'s cells `from` to `to` (-1: the end), its decoration left out (an image row gives nothing). */
 export const rowText = (line: Line, from: number, to: number): string => {
+  if (line.image !== null) return "";
   let out = "";
   let at = 0;
   line.runs.forEach((r: Run, i: number) => {
@@ -52,11 +53,14 @@ export const copyRows = (source: LineSource, from: number, fromCell: number, to:
   const special = source.copyText(from, fromCell, to, toCell, width);
   if (special !== null) return special;
   let out = "";
+  let wrote = false;
   const last = Math.min(to, source.count() - 1);
   for (let i = Math.max(0, from); i <= last; i++) {
     const l = source.line(i, width);
-    if (i > from) out += l.wrapped ? l.joint : "\n";
+    if (l.image !== null) continue;
+    if (wrote) out += l.wrapped ? l.joint : "\n";
     out += rowText(l, i === from ? fromCell : 0, i === to ? toCell : -1).replace(/\s+$/, "");
+    wrote = true;
   }
   return out;
 };

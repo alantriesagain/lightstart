@@ -9,6 +9,7 @@ packages:
   - 'packages/workspace'
   - 'packages/kernel'
   - 'packages/tui'
+  - 'packages/tui-image'
   - 'packages/tui-markdown'
   - 'packages/test'
   - 'packages/lightstart'

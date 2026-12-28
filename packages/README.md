@@ -5,7 +5,7 @@ Light's packages, each `@lightstart/<folder>`. Beside the engine (`light`), the 
 | For | Packages, in dependency order |
 |---|---|
 | any native app | `lib`; `plugins`, `workspace`; `native` (node tooling: the native tasks of `light`) |
-| terminal apps, on `@lightstart/light/native/tui` | `test`; `kernel`, `tui`; `tui-markdown` |
+| terminal apps, on `@lightstart/light/native/tui` | `test`; `kernel`, `tui`; `tui-markdown`, `tui-image` |
 
 | Package | What it is |
 |---|---|
@@ -21,7 +21,8 @@ Light's packages, each `@lightstart/<folder>`. Beside the engine (`light`), the 
 | `sqlite` | A synchronous SQLite driver over node:sqlite or a native shim, with JSON built in C. |
 | `pty` | A program in a pseudo-terminal for a native app: start it, poll its output, write, resize, read its exit status, signal it and close; under node tests it runs the child under `script`. |
 | `markdown` | One Markdown parser in classes: blocks (headings, paragraphs, fenced code, lists, quotes, rules, tables, raw HTML) and the inline nodes inside them; no rendering. |
-| `tui-markdown` | Markdown as terminal lines: a line of prose to styled runs (emphasis, code, links, headings, lists, code blocks colored by the tokenizers) and a table laid out in columns, over `@lightstart/markdown`. |
+| `tui-markdown` | Markdown as terminal lines: a line of prose to styled runs (emphasis, code, links, headings, lists, code blocks colored by the tokenizers), tables laid out in columns, and an optional image source that turns paragraph images into image rows or placeholders (targets on their runs, images in tables and headings left as text), over `@lightstart/markdown`. |
+| `tui-image` | Images in terminal apps: a native PNG, JPEG, GIF and BMP decoder in its own process, an asynchronous `ImageStore` with an LRU pixel cache and transparent blending, `cellSize`, and the `ImageLoader` subclass for light's `<img>` (and image rows drawn by `tui-markdown`). |
 
 A package never imports one after it in that order, nor an app. `lib` and `highlight` reach nothing of light; `kernel` reaches only the type of a key event.
 

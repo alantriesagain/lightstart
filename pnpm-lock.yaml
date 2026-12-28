@@ -976,6 +976,19 @@ importers:
         specifier: ^26.6.5
         version: 26.6.5
 
+  packages/tui-image:
+    dependencies:
+      '@lightstart/light':
+        specifier: workspace:*
+        version: link:../light
+    devDependencies:
+      '@lightstart/test':
+        specifier: workspace:*
+        version: link:../test
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+
   packages/tui-markdown:
     dependencies:
       '@lightstart/highlight':

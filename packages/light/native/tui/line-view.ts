@@ -23,12 +23,18 @@
  */
 import { html } from "../../html/core.ts";
 import { MouseEvent, WheelEvent } from "./events.ts";
-import { Line, LineSource } from "./lines.ts";
+import { Line, LineImage, LineSource } from "./lines.ts";
+import { TBox } from "./node.ts";
+import { paintImageHalfBlocks } from "./image.ts";
 import { FLUSH_AFTER, frames } from "./scheduler.ts";
 import { barCell, thumbOf, topAt } from "./scrollbar.ts";
 import { copyRows, selectRuns } from "./selection.ts";
 import { onTick, spinnerAt } from "./ticks.ts";
 import { View } from "./view.ts";
+
+import type { Clip } from "./paint.ts";
+import type { Screen } from "./screen.ts";
+import type { Style } from "./style.ts";
 
 /** What a press on a line says: the line's index and the column within the pane. */
 export class LinePress {
@@ -66,11 +72,25 @@ const colorOr = (c: string): string => (c.length > 0 ? c : "default");
 
 const oneRow = (text: string): string => (text.indexOf("\n") >= 0 ? text.replace(/\n/g, " ") : text);
 
-/** A line as a row of spans, a live run as the spinner's frame at `now`. */
-export const lineTemplate = (l: Line, now: number): unknown =>
-  html`<p wrap="none" bg=${colorOr(l.bg)}>${l.runs.map(
+const imageRow = (img: LineImage): TBox => {
+  const box = new TBox("img-row");
+  box.width = img.cols;
+  box.height = 1;
+  box.paintSelf = (screen: Screen, clip: Clip, x: number, y: number, w: number, _h: number, _style: Style): void => {
+    const cols = img.cols < w ? img.cols : w;
+    if (cols > 0) paintImageHalfBlocks(screen, clip, x, y, cols, 1, img.pixels, img.width, img.height, img.row);
+  };
+  return box;
+};
+
+/** A line as a row of spans (or its runs then a box painting one image row), a live run as the spinner's frame at `now`. */
+export const lineTemplate = (l: Line, now: number): unknown => {
+  const runs = l.runs.map(
     (r) => html`<span fg=${colorOr(r.fg)} bg=${colorOr(r.bg)} bold=${r.bold} dim=${r.dim} italic=${r.italic} underline=${r.underline} inverse=${r.inverse}>${r.live === "spinner" ? spinnerAt(now) : oneRow(r.text)}</span>`,
-  )}</p>`;
+  );
+  if (l.image === null) return html`<p wrap="none" bg=${colorOr(l.bg)}>${runs}</p>`;
+  return html`<div direction="row" height=1 bg=${colorOr(l.bg)}><p wrap="none" bg=${colorOr(l.bg)}>${runs}</p>${imageRow(l.image)}</div>`;
+};
 
 class LiveRows extends View {
   private readonly lines: () => Line[];
@@ -332,6 +352,7 @@ export class LineView extends View {
     if (!this.moved || index < this.startRow() || index > this.endRow()) return line;
     const l = new Line();
     l.bg = line.bg;
+    l.image = line.image;
     l.runs = selectRuns(line, index === this.startRow() ? this.startCell() : 0, index === this.endRow() ? this.endCell() : -1);
     return l;
   }

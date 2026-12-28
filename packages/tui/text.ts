@@ -59,7 +59,7 @@ const pieces = (runs: Run[]): Piece[] => {
 /** Append `text` in `run`'s style, joining the last run when the style is the same object. */
 const push = (line: Line, run: Run, text: string): void => {
   const last = line.runs.length > line.decor ? line.runs[line.runs.length - 1] : null;
-  if (last !== null && last.fg === run.fg && last.bg === run.bg && last.bold === run.bold && last.dim === run.dim && last.italic === run.italic && last.underline === run.underline) last.text += text;
+  if (last !== null && last.fg === run.fg && last.bg === run.bg && last.bold === run.bold && last.dim === run.dim && last.italic === run.italic && last.underline === run.underline && last.href === run.href) last.text += text;
   else line.runs.push(run.restyle(text));
 };
 

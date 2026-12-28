@@ -9,6 +9,7 @@
  * kept inert.
  */
 import { TBox, TElement, TInput, TRun, TSpan, TText, propName } from "./node.ts";
+import { TImage } from "./image.ts";
 import { ATTR_BOLD, ATTR_DIM, ATTR_INVERSE, ATTR_ITALIC, ATTR_STRIKE, ATTR_UNDERLINE } from "./style.ts";
 
 /**
@@ -44,7 +45,7 @@ export const registerTag = (def: TagDefinition) => {
 
 export const isDefinedTag = (tag: string) => definitions.has(tag);
 
-const BLOCK = new Set(["box", "div", "section", "article", "main", "header", "footer", "nav", "aside", "ul", "ol", "form", "fieldset", "button", "hr", "details", "summary", "dialog", "table", "tr", "menu"]);
+const BLOCK = new Set(["box", "div", "section", "article", "main", "header", "footer", "nav", "aside", "ul", "ol", "form", "fieldset", "button", "hr", "details", "summary", "dialog", "table", "tr", "menu", "img"]);
 const TEXT = new Set(["text", "p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "label", "li", "dt", "dd", "figcaption", "legend", "td", "th", "caption"]);
 const INLINE = new Set(["span", "b", "strong", "i", "em", "u", "s", "del", "code", "kbd", "a", "small", "mark", "br", "q", "abbr", "sub", "sup", "time", "var"]);
 const INPUT = new Set(["input", "textarea"]);
@@ -53,6 +54,7 @@ const COMMON_PROPS = ["fg", "bg", "bold", "dim", "italic", "underline", "inverse
 const BOX_PROPS = ["direction", "flex", "width", "height", "padding", "gap", "border", "borderStyle", "borderColor", "borderHeavy", "borderSides", "tabs", "activeTab", "tabBg", "tabFg", "title", "scroll", "scrollTop", "stickToBottom", "align", "layer", "layerX", "layerY", "backdrop", "shadow"];
 const TEXT_PROPS = ["wrap"];
 const INPUT_PROPS = ["placeholder", "minLines", "maxLines", "value"];
+const IMAGE_PROPS = ["src", "alt"];
 export const EVENT_NAMES = ["key", "submit", "change", "click", "mousedown", "mouseup", "mousemove", "mousehover", "wheel", "focus", "blur"];
 
 /**
@@ -75,6 +77,7 @@ export const isKnownProp = (tag: string, attr: string) => {
   const name = propName(attr);
   if (COMMON_PROPS.indexOf(name) >= 0) return true;
   const kind = kindOf(tag);
+  if (tag === "img" && IMAGE_PROPS.indexOf(name) >= 0) return true;
   if (kind === "box") return BOX_PROPS.indexOf(name) >= 0;
   if (kind === "text") return TEXT_PROPS.indexOf(name) >= 0;
   if (kind === "input") return INPUT_PROPS.indexOf(name) >= 0;
@@ -114,6 +117,7 @@ export const createElement = (tag: string): TElement => {
     return span;
   }
   if (kind === "input") return new TInput(tag);
+  if (tag === "img") return new TImage();
   const box = new TBox(tag);
   if (tag === "hr") box.rule = true;
   return box;

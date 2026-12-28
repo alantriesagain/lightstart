@@ -8,6 +8,7 @@
  * input, whose lines may be set without a version bump, is measured afresh.
  */
 import { TAnchor, TBox, TElement, TInput, TNode, TRun, TSpan, TText, tabRowOf } from "./node.ts";
+import { TImage } from "./image.ts";
 import { Style } from "./style.ts";
 import { stringWidth } from "./width.ts";
 import { InlineRun, WrappedLine, wrapRuns } from "./wrap.ts";
@@ -185,6 +186,10 @@ const boxSize = (box: TBox, availW: number, inherited: Style) => {
   if (box.rule) return new Size(outerW, box.height !== null ? box.height : 1);
   const style = box.style.inherit(inherited);
   const innerW = Math.max(0, outerW - chrome(box));
+  if (box instanceof TImage) {
+    const cells = box.imageSize(innerW);
+    return new Size(cells[0] + chrome(box), cells[1] + chromeH(box));
+  }
   let w = 0;
   let h = 0;
   let count = 0;
@@ -273,7 +278,7 @@ export const arrange = (node: TNode, x: number, y: number, w: number, h: number,
       if (!shown(k)) continue;
       const flex = flexOf(k);
       const kw = flex > 0 ? (flexTotal > 0 ? Math.floor((remaining * flex) / flexTotal) : 0) : widthIn(k, measure(k, cw, style));
-      const kh = box.align === "stretch" ? ch : Math.min(ch, measure(k, kw, style).h);
+      const kh = k instanceof TImage ? Math.min(ch, measure(k, kw, style).h) : box.align === "stretch" ? ch : Math.min(ch, measure(k, kw, style).h);
       const ky = box.align === "end" ? cy + ch - kh : cy;
       arrange(k, cursor, ky, kw, kh, style);
       cursor += kw + box.gap;
@@ -318,8 +323,9 @@ export const arrange = (node: TNode, x: number, y: number, w: number, h: number,
     const grow = growOf(k);
     const kh = grow > 0 && flexTotal > 0 ? Math.floor((remaining * grow) / flexTotal) : measure(k, cw, style).h;
     let kw = cw;
-    if (box.align !== "stretch") kw = Math.min(cw, measure(k, cw, style).w);
-    if (k instanceof TBox && k.width !== null) kw = Math.min(cw, k.width);
+    if (k instanceof TImage) kw = Math.min(cw, measure(k, cw, style).w);
+    else if (box.align !== "stretch") kw = Math.min(cw, measure(k, cw, style).w);
+    if (!(k instanceof TImage) && k instanceof TBox && k.width !== null) kw = Math.min(cw, k.width);
     const kx = box.align === "end" ? cx + cw - kw : cx;
     arrange(k, kx, cursor, kw, kh, style);
     cursor += kh + box.gap;

@@ -6,7 +6,7 @@
 import { LineView as LightLineView } from "@lightstart/light/native/tui";
 import { palette } from "./palette.ts";
 
-export { Line, LineSource, Run } from "@lightstart/light/native/tui/lines.ts";
+export { Line, LineImage, LineSource, Run, hrefAt, targetAt } from "@lightstart/light/native/tui/lines.ts";
 export { LineCopy, LinePress, lineTemplate } from "@lightstart/light/native/tui";
 
 export class LineView extends LightLineView {
