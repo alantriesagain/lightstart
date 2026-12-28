@@ -9,3 +9,4 @@ benchmarks/noise.local.json
 *.ll
 benchmarks/server/out/
 .release/
+.pnpm-store/
