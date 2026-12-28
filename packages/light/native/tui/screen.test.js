@@ -44,9 +44,9 @@ const cups = (out) => out.split("H").length - 1;
 {
   const front = new Screen(12, 1);
   const back = new Screen(12, 1);
-  for (let x = 0; x < 12; x++) {
+  for (let x = 0; x < 12; x++)
     front.put(x, 0, "abcdefghijkl"[x], 1, DEFAULT_STYLE);
-  }
+
   back.copyFrom(front);
   back.put(0, 0, "X", 1, DEFAULT_STYLE);
   back.put(6, 0, "Z", 1, DEFAULT_STYLE);

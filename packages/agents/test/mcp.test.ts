@@ -1,5 +1,4 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
+import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
 import { createMcpServer } from "../mcp.ts";
 import type { Tool } from "../types.ts";
 
@@ -41,56 +40,53 @@ const messagesOf = (text: string): Record<string, unknown>[] => {
   return out;
 };
 
-test("the server rejects a request without its token", async () => {
+const check1 = async (): Promise<void> => {
   const res = await post({ jsonrpc: "2.0", id: 1, method: "initialize" }, {});
-  assert.equal(res.status, 401);
-});
+  eqn("the server rejects a request without its token", res.status, 401);
+};
 
-test("initialize names the server and the protocol", async () => {
+const check2 = async (): Promise<void> => {
   const res = await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
   const body = (await res.json()) as { result: { serverInfo: { name: string }; protocolVersion: string } };
-  assert.equal(body.result.serverInfo.name, "test");
-  assert.equal(body.result.protocolVersion, "2025-06-18");
-});
+  eq("initialize names the server", body.result.serverInfo.name, "test");
+  eq("and the protocol the client speaks", body.result.protocolVersion, "2025-06-18");
+};
 
-test("tools/list lists the program's tools", async () => {
+const check3 = async (): Promise<void> => {
   const res = await post({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   const body = (await res.json()) as { result: { tools: { name: string }[] } };
-  assert.deepEqual(
-    body.result.tools.map((t) => t.name),
-    ["echo", "slow"],
-  );
-});
+  eq("tools/list lists the program's tools", body.result.tools.map((t) => t.name).join(","), "echo,slow");
+};
 
-test("a tool call answers its text", async () => {
+const check4 = async (): Promise<void> => {
   const res = await post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "echo", arguments: { text: "hi" } } });
   const [message] = messagesOf(await res.text());
   const result = message!.result as { content: { text: string }[]; isError: boolean };
-  assert.equal(result.content[0]!.text, "echo:hi");
-  assert.equal(result.isError, false);
-});
+  eq("a tool call answers its text", result.content[0]!.text, "echo:hi");
+  ok("and no error", !result.isError);
+};
 
-test("a tool that throws is an error result", async () => {
+const check5 = async (): Promise<void> => {
   const res = await post({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "nope", arguments: {} } });
   const body = (await res.json()) as { error: { message: string } };
-  assert.match(body.error.message, /has no tool nope/);
-});
+  ok("a tool that is not there is an error", body.error.message.includes("has no tool nope"));
+};
 
-test("a cancelled call aborts its signal", async () => {
+const check6 = async (): Promise<void> => {
   const pending = post({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "slow", arguments: {} } });
   await new Promise((resolve) => setTimeout(resolve, 100));
   await post({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 5 } });
   const res = await pending;
   await res.text();
-  assert.equal(aborted, true);
-});
+  ok("a cancelled call aborts its signal", aborted);
+};
 
-test("configFor names the server and carries the token", () => {
+const check7 = async (): Promise<void> => {
   const config = JSON.parse(server.configFor("mine")) as { mcpServers: Record<string, { url: string; headers: Record<string, string> }> };
   const entry = config.mcpServers["mine"];
-  assert.equal(entry!.url, server.url);
-  assert.equal(entry!.headers["Authorization"], server.headers["Authorization"]);
-});
+  ok("configFor names the server", entry!.url === server.url);
+  ok("and carries the token", entry!.headers["Authorization"] === server.headers["Authorization"]);
+};
 
 type Message = Record<string, unknown>;
 
@@ -126,7 +122,7 @@ const readUntil = async (res: Response, until: (message: Message) => boolean, ti
   return matched;
 };
 
-test("updateTools answers the new list and announces it", async () => {
+const check8 = async (): Promise<void> => {
   const cart: Tool = { name: "open_cart", description: "Open the cart.", inputSchema: { type: "object", properties: {} } };
   const checkout: Tool = { name: "checkout", description: "Check out.", inputSchema: { type: "object", properties: {} } };
   const dynamic = await createMcpServer({
@@ -145,32 +141,41 @@ test("updateTools answers the new list and announces it", async () => {
     const initialized = (await (await send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json()) as {
       result: { capabilities: { tools: { listChanged: boolean } } };
     };
-    assert.equal(initialized.result.capabilities.tools.listChanged, true);
+    ok("the server says its tools may change", initialized.result.capabilities.tools.listChanged);
 
     const unauthorized = await fetch(dynamic.url, { method: "GET" });
-    assert.equal(unauthorized.status, 401);
+    eqn("a stream needs the token too", unauthorized.status, 401);
     await unauthorized.text();
 
     const stream = await fetch(dynamic.url, { headers: { accept: "text/event-stream", ...dynamic.headers }, signal: controller.signal });
-    assert.equal(stream.headers.get("content-type"), "text/event-stream");
-    assert.deepEqual(await names(), ["open_cart"]);
+    eq("a stream of events opens", stream.headers.get("content-type") ?? "", "text/event-stream");
+    eq("the first tools are listed", (await names()).join(","), "open_cart");
 
     dynamic.updateTools([cart, checkout]);
-    assert.equal(await readUntil(stream, (m) => m["method"] === "notifications/tools/list_changed"), true);
-    assert.deepEqual(await names(), ["open_cart", "checkout"]);
+    ok("updateTools announces the new list", await readUntil(stream, (m) => m["method"] === "notifications/tools/list_changed"));
+    eq("and answers it", (await names()).join(","), "open_cart,checkout");
 
     const kept = (await (await send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "checkout", arguments: {} } })).text()).trim();
-    assert.match(kept, /"text":"ran checkout"/);
+    ok("an added tool runs", kept.includes('"text":"ran checkout"'));
 
     dynamic.updateTools([checkout]);
     const still = (await (await send({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "checkout", arguments: {} } })).text()).trim();
-    assert.match(still, /"text":"ran checkout"/);
+    ok("a tool kept by the next update still runs", still.includes('"text":"ran checkout"'));
     const gone = (await (await send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "open_cart", arguments: {} } })).json()) as { error: { message: string } };
-    assert.match(gone.error.message, /has no tool open_cart/);
+    ok("a removed tool is gone", gone.error.message.includes("has no tool open_cart"));
   } finally {
     controller.abort();
     dynamic.close();
   }
-});
+};
 
-test.after(() => server.close());
+await check1();
+await check2();
+await check3();
+await check4();
+await check5();
+await check6();
+await check7();
+await check8();
+server.close();
+done();

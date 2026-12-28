@@ -31,6 +31,12 @@ const run = (cmd, cmdArgs) => {
 
 const version = run(scriptc, ["--version"]).out.trim();
 const header = "# Probe results (" + new Date().toISOString().slice(0, 16) + "Z, scriptc " + version + ", node " + process.version + ")";
+/**
+ * A probe's output with its measured times left out, which no two runs share.
+ * @param {string} out
+ */
+const withoutTimes = (out) => out.replace(/\b\d+(?:\.\d+)? ms\b/g, "ms");
+
 /** Each probe's section of RESULTS.md, by name. @type {Map<string, string>} */
 const sections = new Map();
 let failed = 0;
@@ -63,7 +69,7 @@ for (const file of files) {
   const build = run(scriptc, ["build", path, "-o", join("native", "probes", "out", name), "--no-keep-llvm", ...ffi]);
   const nodeRun = ffi.length > 0 ? { code: 0, out: "", ms: 0 } : run("node", [path]);
   const native = build.code === 0 ? run(join(here, "out", name), []) : { code: -1, out: "(build failed)" };
-  const same = ffi.length > 0 ? !/^FAIL /m.test(native.out) && /^done ok/m.test(native.out) : nodeRun.out === native.out;
+  const same = ffi.length > 0 ? !/^FAIL /m.test(native.out) && /^done ok/m.test(native.out) : withoutTimes(nodeRun.out) === withoutTimes(native.out);
   const pass = cov.status === 0 && fully && !deferred && build.code === 0 && nodeRun.code === 0 && native.code === 0 && same;
   if (!pass) failed++;
   /** @type {string[]} */

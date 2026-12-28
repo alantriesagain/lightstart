@@ -4,7 +4,7 @@
  */
 import { resolve } from "node:path";
 import { openJsonl } from "@lightstart/light/model/jsonl";
-import { fileIO } from "@lightstart/app/tui/file.ts";
+import { fileIO } from "@lightstart/app/file-io.ts";
 import list from "../models/list.ts";
 import task from "../models/task.ts";
 

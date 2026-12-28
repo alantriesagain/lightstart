@@ -244,11 +244,8 @@ export const writeBatch = (batch, assert, timeoutMs) => {
   return path;
 };
 
-// A program is reused by every run of its test list, so three days after its last use it goes.
 const PROGRAM_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
-// Older versions of light test left these .ll files; an hour is past any running build.
 const LEFTOVER_LL_MAX_AGE_MS = 60 * 60 * 1000;
-// A killed compiler leaves temporary files; a day is past any compiler still running.
 const TEMP_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -287,7 +284,6 @@ const removeRegular = (path) => {
   try {
     if (lstatSync(path).isFile()) unlinkSync(path);
   } catch {
-    // Cleaning must never fail a test run.
   }
 };
 
@@ -336,7 +332,7 @@ export const pruneOutputs = (memberDir, testDirs, now = Date.now()) => {
     if (regularFile(join(lightTest, match[1] + ".ts"))) continue;
     removeRegular(path);
   }
-  for (const dir of [lightOut, ...testDirs.map((d) => join(d, ".scriptc"))]) {
+  for (const dir of [lightOut, ...testDirs.map((d) => join(d, ".scriptc"))])
     for (const name of entriesOf(dir)) {
       const path = join(dir, name);
       /** @type {import("node:fs").Stats} */
@@ -355,5 +351,5 @@ export const pruneOutputs = (memberDir, testDirs, now = Date.now()) => {
       )
         removeRegular(path);
     }
-  }
+
 };

@@ -68,9 +68,9 @@ const pairs = (ranges) => {
  */
 const chunks = (values, size) => {
   const lines = [];
-  for (let i = 0; i < values.length; i += size) {
+  for (let i = 0; i < values.length; i += size)
     lines.push("  " + values.slice(i, i + size).join(", ") + ",");
-  }
+
   return lines.join("\n");
 };
 

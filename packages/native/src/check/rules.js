@@ -152,7 +152,7 @@ export const exportsTargetsTs = (m) => {
   }
   for (const [key, target] of Object.entries(exp)) {
     if (key.includes("*")) {
-      if (key !== "./*" || target !== "./*") out.push(new Finding("exports-targets-ts", file, "the only pattern export is \"./*\": \"./*\""));
+      if ((key !== "./*" && key !== "./*.ts") || target !== key) out.push(new Finding("exports-targets-ts", file, "a pattern export is \"./*\" or \"./*.ts\", each naming itself"));
       continue;
     }
     const t = typeof target === "string" ? target : null;

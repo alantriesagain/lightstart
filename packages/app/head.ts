@@ -48,10 +48,23 @@ export interface Head {
   jsonLd: readonly unknown[];
 }
 
-const EMPTY: Head = { title: "", description: "", image: "", path: "/", appTitle: "", namedTitle: false, url: "", locale: "", routePath: "/", locales: [], defaultLocale: "en", jsonLd: [] };
+const headOf = (appTitle: string, namedTitle: boolean, url: string, locale: string, locales: readonly string[], defaultLocale: string): Head => ({
+  title: "",
+  description: "",
+  image: "",
+  path: "/",
+  appTitle,
+  namedTitle,
+  url,
+  locale,
+  routePath: "/",
+  locales,
+  defaultLocale,
+  jsonLd: [],
+});
 
 /** The head of the page on screen, which a route change resets and `pageHead` patches. */
-export const currentHead = signal<Head>({ ...EMPTY });
+export const currentHead = signal<Head>(headOf("", false, "", "", [], "en"));
 
 const textOf = (value: unknown, params: Record<string, string>): string => {
   if (typeof value === "string") return value;
@@ -82,7 +95,7 @@ export const setRouteHead = (app: App, route: unknown, params: Record<string, st
 
 /** Set the head of a run without routes: the app's title alone. */
 export const setAppHead = (app: App): void => {
-  currentHead.value = { ...EMPTY, appTitle: app.title ?? app.name, namedTitle: app.title !== undefined, url: app.url ?? "", locale: app.locale, locales: app.locales, defaultLocale: app.locale };
+  currentHead.value = headOf(app.title ?? app.name, app.title !== undefined, app.url ?? "", app.locale, app.locales, app.locale);
 };
 
 /** Patch the current page's head; a field left out keeps the route's value until the next route change. */
@@ -90,10 +103,17 @@ export const pageHead = (head: PageHead): void => {
   const current = currentHead.peek();
   const jsonLd = head.jsonLd === undefined ? current.jsonLd : Array.isArray(head.jsonLd) ? head.jsonLd : [head.jsonLd];
   currentHead.value = {
-    ...current,
     title: head.title ?? current.title,
     description: head.description ?? current.description,
     image: head.image ?? current.image,
+    path: current.path,
+    appTitle: current.appTitle,
+    namedTitle: current.namedTitle,
+    url: current.url,
+    locale: current.locale,
+    routePath: current.routePath,
+    locales: current.locales,
+    defaultLocale: current.defaultLocale,
     jsonLd,
   };
 };

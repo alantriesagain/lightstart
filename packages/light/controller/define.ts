@@ -15,8 +15,9 @@
 import { normalizeProperties } from "../types/index.js";
 import { createStore } from "../signals/store.ts";
 import { assertDefinitionKeys, composeDefinition, isThenable } from "../view/definition.js";
-import { acceptsOption, bindProperty, getAdapter, registerAdapter, registerLazyAdapter, unregisterAdapter } from "./sync.ts";
+import { acceptsOption, bindProperty, registerAdapter, registerLazyAdapter, unregisterAdapter } from "./sync.ts";
 import { tracked } from "./config.ts";
+import { recordHandle } from "./handles.ts";
 import { Teardowns } from "./teardowns.ts";
 import { RecordWriter, registerWriter, writableRecord, writerOf } from "./writers.ts";
 
@@ -29,8 +30,6 @@ type Descriptor = Record<string, unknown>;
 
 type DefinitionSource = { mixins?: readonly Record<string, unknown>[], [key: string]: unknown };
 
-type HandleEntry = { named(): boolean, register(): void };
-
 const DEFINITION_KEYS = ["name", "props", "sync", "mixins", "connected", "disconnected"];
 const SYNC_OPTIONS = new Set(["to", "key", "scope", "query", "dependsOn"]);
 
@@ -42,8 +41,6 @@ const RETIRED: Record<string, string> = {
   get: "the handle is the controller; read its members directly",
   $dispose: "call dispose() on the handle",
 };
-
-const handles: WeakMap<object, HandleEntry> = new WeakMap();
 
 const isLongForm = (entry: unknown): entry is Record<string, unknown> =>
   entry !== null && typeof entry === "object" && Object.getPrototypeOf(entry) === Object.prototype && Object.hasOwn(entry, "to");
@@ -268,7 +265,7 @@ const createController = (definition: Record<string, unknown>): Record<string, u
     });
   Object.freeze(handle);
 
-  handles.set(handle, {
+  recordHandle(handle, {
     named: () => registered,
     register() {
       registered = true;
@@ -311,23 +308,3 @@ export function defineController<
 export function defineController(rawDefinition: DefinitionSource): Record<string, unknown> {
   return createController(composeDefinition(rawDefinition));
 }
-
-/** Whether `value` is a handle `defineController` made: every member it declares is the app's, and light's own all begin with `$`. */
-export const isControllerHandle = (value: unknown): boolean => typeof value === "object" && value !== null && handles.has(value as Record<string, unknown>);
-
-/**
- * Make each controller a sync target by its name: `sync: "<name>"` binds to
- * it, building it on the first binding, and after `dispose()` a later binding
- * reaches the next instance. A name a sync adapter already holds is refused,
- * since one of the two would answer for both; a controller named twice is
- * named once.
- */
-export const nameControllers = (controllers: ReadonlyArray<Record<string, unknown>>) => {
-  for (const handle of controllers) {
-    const entry = handles.get(handle);
-    if (!entry || entry.named()) continue;
-    const { name } = handle.definition as { name: string };
-    if (getAdapter(name)) throw new Error(`Controller "${name}" has the name of the sync adapter "${name}"; rename the controller`);
-    entry.register();
-  }
-};

@@ -187,7 +187,6 @@ export const rehearse = async (options = {}) => {
     const tests = readdirSync(join(app, "test"), { recursive: true })
       .map((file) => `test/${String(file)}`)
       .filter((file) => /\.test\./.test(file));
-    // The fresh app may resolve a newer playwright than any browser already downloaded.
     if (tests.some((file) => /\.browser\.test\./.test(file))) runInApp(app, ["playwright", "install", "chromium-headless-shell"]);
     if (tests.length > 0) runInApp(app, ["light", "test", ...tests]);
     process.stdout.write("\nRehearsal passed\n");

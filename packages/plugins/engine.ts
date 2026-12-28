@@ -145,7 +145,7 @@ export class JsEngine {
     return errors;
   }
 
-  /** The bytes the engine holds now, what its memory limit counts; 0 once freed. Under node, the process's heap. */
+  /** The bytes the engine holds now, what its memory limit counts; 0 once freed. Under node, what the process's heap grew by since the first engine. */
   memory(): number {
     return this.live ? Number(wcjsMemoryUsage(this.ctx)) : 0;
   }

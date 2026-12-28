@@ -81,8 +81,8 @@ const social = defineExtension({
 });
 const account = defineExtension({ name: "account", fills: [tabs.entry({ id: "you", order: 3 })] });
 
-const manifest = (extensions = [social, account]): AppManifest => ({
-  app: defineApp({ name: "extensions", host: "tui" }),
+const manifest = (app = defineApp({ name: "extensions", host: "tui" }), extensions = [social, account]): AppManifest => ({
+  app,
   models: [],
   controllers: [{ name: "main", controller: appController }],
   routes: { "/": { name: "home", view: "app-home" } },
@@ -103,7 +103,7 @@ const main = async (): Promise<void> => {
   eq("stop withdraws the fills", ids(tabs.items.value), "");
 
   order.length = 0;
-  const off = await openApp({ ...manifest(), app: defineApp({ name: "extensions", host: "tui", extensions: { off: ["social"] } }) });
+  const off = await openApp(manifest(defineApp({ name: "extensions", host: "tui", extensions: { off: ["social"] } })));
   eq("off leaves an extension out", ids(tabs.items.value) + " " + order.join(" | "), "you app sees you");
   await off.stop();
 
@@ -115,7 +115,7 @@ const main = async (): Promise<void> => {
   const twice = defineExtension({ name: "social" });
   let duplicate = "";
   try {
-    await openApp(manifest([social, twice]));
+    await openApp(manifest(undefined, [social, twice]));
   } catch (error) {
     duplicate = error instanceof Error ? error.message : String(error);
   }
@@ -124,17 +124,14 @@ const main = async (): Promise<void> => {
   const clash = defineExtension({ name: "clash", routes: { "/": { name: "other", view: "x-home" } } });
   let route = "";
   try {
-    await openApp(manifest([clash]));
+    await openApp(manifest(undefined, [clash]));
   } catch (error) {
     route = error instanceof Error ? error.message : String(error);
   }
   ok("a route the app declares is an error naming the extension", route.includes("clash") && route.includes("already declared"));
 
-  const profiled: AppManifest = {
-    ...manifest(),
-    app: defineApp({ name: "extensions", host: "tui", profiles: { public: { extensions: { off: ["social"] } } } }),
-    profile: "public",
-  };
+  const profiled = manifest(defineApp({ name: "extensions", host: "tui", profiles: { public: { extensions: { off: ["social"] } } } }));
+  profiled.profile = "public";
   const publicRun = await openApp(profiled);
   eq("a profile leaves its extensions out", ids(tabs.items.value), "you");
   eq("currentProfile names the running profile", String(currentProfile.value), "public");

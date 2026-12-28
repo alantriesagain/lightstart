@@ -1,4 +1,4 @@
-# Probe results (2026-12-04T22:06Z, scriptc 0.5.0, node v25.3.0)
+# Probe results (2026-12-28T16:48Z, scriptc 0.6.0, node v25.3.0)
 
 ## p-a-dispatch: PASS
 - coverage rc=0 static=64 (100%) fully=true deferred=false
@@ -19,14 +19,14 @@ text 200 true hello
 bytes 200 256 0 255
 missing 404 false nope
 unreachable rejects true
-https failed fetch failed
+https true true
 done
 --- native
 text 200 true hello
 bytes 200 256 0 255
 missing 404 false nope
 unreachable rejects true
-https failed fetch failed
+https true true
 done
 ```
 
@@ -43,11 +43,11 @@ done
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-ae-model: PASS
-- coverage rc=0 static=1126 (100%) fully=true deferred=false
+- coverage rc=0 static=1128 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-af-controller: PASS
-- coverage rc=0 static=2068 (100%) fully=true deferred=false
+- coverage rc=0 static=2072 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-ag-prop-signal: PASS
@@ -136,11 +136,11 @@ nope-xyz |  | null
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-aj-ts-controller: PASS
-- coverage rc=0 static=1715 (100%) fully=true deferred=false
+- coverage rc=0 static=1722 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-ak-ts-model: PASS
-- coverage rc=0 static=1086 (100%) fully=true deferred=false
+- coverage rc=0 static=1088 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-al-window-move: PASS
@@ -148,7 +148,7 @@ nope-xyz |  | null
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-am-row-class: PASS
-- coverage rc=0 static=1722 (100%) fully=true deferred=false
+- coverage rc=0 static=1729 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-an-json-big-string: PASS
@@ -159,18 +159,9 @@ nope-xyz |  | null
 - coverage rc=0 static=77 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
-## p-d-signals: FAIL
+## p-d-signals: PASS
 - coverage rc=0 static=180 (100%) fully=true deferred=false
-- build rc=0 node rc=0 native rc=1 same output=false
-```
-
---- build
-/home/alanleal/Projects/light/packages/light/native/probes/out/p-d-signals
---- node
-diamond 2/10 3/20 | batch 2/10 3/20 5/40 | disposed 3 subs=0 | peek 50 lazy=false | string computed X | subscribe x,z | readonly getter
---- native
-Uncaught TypeError: r._schedule is not a function
-```
+- build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-g1-generic-class: PASS
 - coverage rc=0 static=22 (100%) fully=true deferred=false
@@ -207,18 +198,9 @@ Uncaught TypeError: r._schedule is not a function
 - coverage rc=0 static=45 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
-## p-g4-generic-composition: FAIL
+## p-g4-generic-composition: PASS
 - coverage rc=0 static=23 (100%) fully=true deferred=false
-- build rc=0 node rc=0 native rc=1 same output=false
-```
-
---- build
-/home/alanleal/Projects/light/packages/light/native/probes/out/p-g4-generic-composition
---- node
-42 ab true
---- native
-Uncaught TypeError: expected number at $, got string
-```
+- build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-h-queue: PASS
 - coverage rc=0 static=87 (100%) fully=true deferred=false
@@ -244,32 +226,9 @@ Uncaught TypeError: expected number at $, got string
 - coverage rc=0 static=33 (100%) fully=true deferred=false
 - build rc=0 node rc=0 native rc=0 same output=true
 
-## p-n-alloc: FAIL
+## p-n-alloc: PASS
 - coverage rc=0 static=55 (100%) fully=true deferred=false
-- build rc=0 node rc=0 native rc=0 same output=false
-```
-
---- build
-/home/alanleal/Projects/light/packages/light/native/probes/out/p-n-alloc
---- node
-one-field class: 14.4 ms
-seven-field class: 24.8 ms
-three-level subclass with an array field: 28.5 ms
-two-level subclass with an array field: 11.5 ms
-object literal: 5.7 ms
-small array: 6.9 ms
-one-field class, dropped: 29.2 ms
-empty array field only: 6.7 ms
---- native
-one-field class: 4.2 ms
-seven-field class: 5.7 ms
-three-level subclass with an array field: 25.1 ms
-two-level subclass with an array field: 12.3 ms
-object literal: 3.3 ms
-small array: 8.7 ms
-one-field class, dropped: 0.7 ms
-empty array field only: 6.5 ms
-```
+- build rc=0 node rc=0 native rc=0 same output=true
 
 ## p-o-subclass-field: PASS
 - coverage rc=0 static=52 (100%) fully=true deferred=false

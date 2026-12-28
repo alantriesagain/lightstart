@@ -195,7 +195,7 @@ class AcpSession implements AgentSession {
 
   private write(value: unknown): void {
     const proc = this.proc;
-    if (proc === null || proc.stdin === null || proc.stdin.destroyed) return;
+    if (proc === null || proc.stdin === null || !proc.stdin.writable) return;
     proc.stdin.write(JSON.stringify(value) + "\n");
   }
 

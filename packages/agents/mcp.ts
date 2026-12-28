@@ -41,6 +41,11 @@ export interface McpServer {
   close(): void;
 }
 
+/** One open server-to-client stream. */
+interface Stream {
+  res: ServerResponse;
+}
+
 /** One call waiting on the program: its JSON-RPC id, its response stream, and its abort signal. */
 interface Call {
   rpcId: string;
@@ -67,7 +72,7 @@ export const createMcpServer = async (options: {
   let listed = options.tools.slice();
   const token = randomBytes(24).toString("hex");
   const calls: Call[] = [];
-  const streams = new Set<ServerResponse>();
+  let streams: Stream[] = [];
   const server: Server = createServer((req, res) => request(req, res));
 
   const url = await new Promise<string>((resolve, reject) => {
@@ -202,8 +207,8 @@ export const createMcpServer = async (options: {
     const message = event('{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}');
     let delivered = 0;
     for (const stream of streams) {
-      if (stream.writableEnded || stream.destroyed) continue;
-      stream.write(message);
+      if (stream.res.writableEnded || stream.res.destroyed) continue;
+      stream.res.write(message);
       delivered++;
     }
     if (onListChanged !== undefined) onListChanged(delivered);
@@ -223,9 +228,10 @@ export const createMcpServer = async (options: {
     if (req.method === "GET") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
       res.write(": connected\n\n");
-      streams.add(res);
+      const stream: Stream = { res };
+      streams.push(stream);
       const drop = (): void => {
-        streams.delete(res);
+        streams = streams.filter((open) => open !== stream);
       };
       res.on("close", drop);
       req.on("close", drop);
@@ -272,9 +278,9 @@ export const createMcpServer = async (options: {
       for (const c of calls.slice()) stopCall(c);
       calls.length = 0;
       for (const stream of streams) {
-        if (!stream.writableEnded) stream.end();
+        if (!stream.res.writableEnded) stream.res.end();
       }
-      streams.clear();
+      streams = [];
       server.close();
     },
   };

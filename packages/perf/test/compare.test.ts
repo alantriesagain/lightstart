@@ -4,8 +4,7 @@
  * over its threshold, except for frame count where more is better.
  */
 
-import assert from "node:assert/strict";
-import test from "node:test";
+import { done, eq, ok } from "@lightstart/test/assert.ts";
 import { compare, formatTable, isRegression } from "../compare.ts";
 import { METRIC_NAMES } from "../stats.ts";
 import type { CompareRow, FrameStats, Measurement, Metrics } from "../types.ts";
@@ -42,36 +41,29 @@ const measurement = (scriptDuration: number, count: number): Measurement => ({
   raw: [],
 });
 
-test("compare lines up the load timing and every step metric", () => {
-  const rows = compare(measurement(0.01, 60), measurement(0.02, 80));
-  const timing = rows.find((row) => row.step === "load" && row.metric === "timing.load");
-  assert.deepEqual(timing, { step: "load", metric: "timing.load", before: 200, after: 200, change: 0 });
-  const script = rows.find((row) => row.step === "add" && row.metric === "metrics.scriptDuration");
-  assert.deepEqual(script, { step: "add", metric: "metrics.scriptDuration", before: 0.01, after: 0.02, change: 1 });
-});
+const rowText = (row: CompareRow | undefined): string => (row === undefined ? "none" : [row.step, row.metric, String(row.before), String(row.after), String(row.change)].join(" "));
+const rowOf = (rows: CompareRow[], step: string, metric: string): CompareRow | undefined => rows.find((row) => row.step === step && row.metric === metric);
+const regresses = (row: CompareRow | undefined, threshold?: number): boolean => row !== undefined && isRegression(row, threshold);
 
-test("compare skips a metric either side does not have", () => {
-  const before = measurement(0.01, 60);
-  const after = measurement(0.02, 80);
-  before.load.timing.firstContentfulPaint = null;
-  const rows = compare(before, after);
-  assert.ok(!rows.some((row) => row.metric === "timing.firstContentfulPaint"));
-});
+const rows = compare(measurement(0.01, 60), measurement(0.02, 80));
+eq("compare lines up the load timing", rowText(rowOf(rows, "load", "timing.load")), "load timing.load 200 200 0");
+eq("compare lines up every step metric", rowText(rowOf(rows, "add", "metrics.scriptDuration")), "add metrics.scriptDuration 0.01 0.02 1");
 
-test("a change over the threshold is a regression unless more is better", () => {
-  const slower = compare(measurement(0.01, 60), measurement(0.02, 60)).find((row) => row.step === "add" && row.metric === "metrics.scriptDuration") as CompareRow;
-  assert.equal(isRegression(slower), true);
-  assert.equal(isRegression(slower, 1.5), false);
-  const moreFrames = compare(measurement(0.01, 60), measurement(0.02, 90)).find((row) => row.metric === "frames.frames") as CompareRow;
-  assert.equal(isRegression(moreFrames), false);
-  const fewerFrames = compare(measurement(0.01, 60), measurement(0.02, 30)).find((row) => row.metric === "frames.frames") as CompareRow;
-  assert.equal(isRegression(fewerFrames), true);
-});
+const unpainted = measurement(0.01, 60);
+unpainted.load.timing.firstContentfulPaint = null;
+ok("compare skips a metric either side does not have", !compare(unpainted, measurement(0.02, 80)).some((row) => row.metric === "timing.firstContentfulPaint"));
 
-test("formatTable aligns the columns and marks a regression", () => {
-  const rows = compare(measurement(0.01, 60), measurement(0.02, 80));
-  const table = formatTable(rows);
-  assert.match(table, /^STEP\s+METRIC\s+BEFORE\s+AFTER\s+CHANGE/m);
-  assert.match(table, /add\s+metrics\.scriptDuration\s+0\.01\s+0\.02\s+\+100\.0% !/);
-  assert.equal(formatTable(rows, { threshold: 2 }).includes("+100.0% !"), false);
-});
+const slower = rowOf(compare(measurement(0.01, 60), measurement(0.02, 60)), "add", "metrics.scriptDuration");
+ok("a change over the threshold is a regression", regresses(slower));
+ok("a change under a raised threshold is not", slower !== undefined && !regresses(slower, 1.5));
+const moreFrames = rowOf(compare(measurement(0.01, 60), measurement(0.02, 90)), "add", "frames.frames");
+ok("more frames is not a regression", moreFrames !== undefined && !regresses(moreFrames));
+const fewerFrames = rowOf(compare(measurement(0.01, 60), measurement(0.02, 30)), "add", "frames.frames");
+ok("fewer frames is one", regresses(fewerFrames));
+
+const table = formatTable(rows);
+ok("formatTable heads its columns", /^STEP\s+METRIC\s+BEFORE\s+AFTER\s+CHANGE/m.test(table));
+ok("formatTable marks a regression", /add\s+metrics\.scriptDuration\s+0\.01\s+0\.02\s+\+100\.0% !/.test(table));
+ok("formatTable leaves the mark out under the threshold", !formatTable(rows, { threshold: 2 }).includes("+100.0% !"));
+
+done();

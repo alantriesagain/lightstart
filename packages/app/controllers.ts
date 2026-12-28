@@ -7,7 +7,7 @@
  * named too, then its `start()` runs. Either way the host waits for `$ready`.
  */
 
-import { isControllerHandle, nameControllers } from "@lightstart/light/controller";
+import { isControllerHandle, nameControllers } from "@lightstart/light/controller/handles";
 import type { AppManifest } from "./manifest.ts";
 
 const recordOf = (value: unknown): Record<string, unknown> | null =>

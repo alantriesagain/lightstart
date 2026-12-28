@@ -7,6 +7,7 @@
  * `/url`, `/resource`, `/view`), loaded only by what imports them.
  */
 
-export { defineController, defineMixin, isControllerHandle, nameControllers } from "./define.ts";
+export { defineController, defineMixin } from "./define.ts";
+export { isControllerHandle, nameControllers } from "./handles.ts";
 export { registerAdapter, registerSyncType, registerSyncBinder, getAdapter, pendingAdapterNames } from "./sync.ts";
 export { configureControllers } from "./config.ts";

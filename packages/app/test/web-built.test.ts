@@ -174,7 +174,14 @@ const main = async (): Promise<void> => {
       }));
       ok("a plain in-page link (#deep) brings its section to the top, not back to the page's top", settled >= 0 && settled <= 2);
       await anchor.back();
-      const top = await anchor.evaluate(() => new Promise<number>((resolve) => setTimeout(() => resolve(window.scrollY), 300)));
+      const top = await anchor.evaluate(() => new Promise<number>((resolve) => {
+        const until = performance.now() + 5000;
+        const look = (): void => {
+          if (window.scrollY === 0 || performance.now() > until) resolve(window.scrollY);
+          else setTimeout(look, 20);
+        };
+        look();
+      }));
       ok("back from it returns to where the page was", top === 0);
     } finally {
       await anchor.close();

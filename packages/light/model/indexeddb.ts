@@ -122,7 +122,7 @@ const storedValue = (def: ModelField | undefined, value: unknown): unknown => {
 const onlyValue = (def: ModelField | undefined, condition: unknown): IDBValidKey | undefined => {
   let value: unknown = condition;
   if (typeof condition === "object" && condition !== null) {
-    const entries = Object.entries(condition);
+    const entries = Object.entries(condition as Record<string, unknown>);
     if (entries.length !== 1 || entries[0]?.[0] !== "=") return undefined;
     value = entries[0][1];
   }
@@ -184,8 +184,9 @@ const walk = (source: IDBIndex, plan: OrderedPlan, count: number, match: (row: R
       resolve(plan.direction === "prev" ? found.reverse() : found);
       return;
     }
-    if (match(cursor.value as Row)) {
-      found.push(cursor.value as Row);
+    const { value }: { value: Row } = cursor;
+    if (match(value)) {
+      found.push(value);
       last = cursor.key;
     }
     cursor.continue();

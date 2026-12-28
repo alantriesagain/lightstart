@@ -303,13 +303,13 @@ const delta = (before: Metrics, after: Metrics): Metrics => {
 
 const medianMetrics = (runs: readonly Metrics[]): Metrics => {
   const answer = {} as Metrics;
-  for (const name of METRIC_NAMES) answer[name] = median(runs.map((run) => run[name])) ?? 0;
+  for (const name of METRIC_NAMES) answer[name] = median(runs.map((run): number | null => run[name])) ?? 0;
   return answer;
 };
 
 const medianFrames = (runs: readonly FrameStats[]): FrameStats => {
   const answer = {} as FrameStats;
-  for (const name of FRAME_NAMES) answer[name] = median(runs.map((run) => run[name])) ?? 0;
+  for (const name of FRAME_NAMES) answer[name] = median(runs.map((run): number | null => run[name])) ?? 0;
   return answer;
 };
 
@@ -411,7 +411,7 @@ export const measure = async (options: MeasureOptions): Promise<Measurement> => 
         firstContentfulPaint: median(raw.map((run) => run.load.timing.firstContentfulPaint)),
       },
     };
-    const steps = options.steps.map((step, index) => ({
+    const steps = options.steps.map((step, index): StepMeasurement => ({
       name: step.name,
       metrics: medianMetrics(raw.map((run) => run.steps[index].metrics)),
       frames: medianFrames(raw.map((run) => run.steps[index].frames)),

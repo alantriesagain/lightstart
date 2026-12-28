@@ -4,10 +4,9 @@
  * and timing a measurement answers.
  */
 
-import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import test from "node:test";
+import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
 import { compare } from "../compare.ts";
 import { measure } from "../measure.ts";
 
@@ -26,7 +25,7 @@ for (let i = 0; i < 1000; i++) {
   host.appendChild(node);
 }`;
 
-test("measure runs a step on a local page and compare lines it up with itself", { skip: available ? false : "chromium is not on PATH", timeout: 120000 }, async () => {
+const check = async (): Promise<void> => {
   const server = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(HTML);
@@ -45,20 +44,22 @@ test("measure runs a step on a local page and compare lines it up with itself", 
       viewport: { width: 360, height: 780, deviceScaleFactor: 2, mobile: true },
       steps: [{ name: "add", script: STEP, wait: 250 }],
     });
-    assert.equal(result.url, url);
-    assert.deepEqual(result.viewport, { width: 360, height: 780, deviceScaleFactor: 2, mobile: true });
-    assert.equal(result.runs, 1);
-    assert.ok(result.load.metrics.nodes > 0);
-    assert.ok((result.load.timing.load ?? 0) > 0);
-    assert.equal(result.steps.length, 1);
-    assert.equal(result.steps[0].name, "add");
-    assert.ok(result.steps[0].metrics.nodes >= 1000);
-    assert.ok(result.steps[0].frames.frames > 0);
-    assert.equal(result.raw.length, 1);
+    ok("a measurement names its page", result.url === url);
+    eq("and its viewport", JSON.stringify(result.viewport), '{"width":360,"height":780,"deviceScaleFactor":2,"mobile":true}');
+    eqn("and its runs", result.runs, 1);
+    ok("the load counts the page's nodes", result.load.metrics.nodes > 0);
+    ok("the load is timed", (result.load.timing.load ?? 0) > 0);
+    eq("each step is measured", result.steps.map((step) => step.name).join(","), "add");
+    ok("a step counts the nodes it added", result.steps[0].metrics.nodes >= 1000);
+    ok("a step counts its frames", result.steps[0].frames.frames > 0);
+    eqn("the raw runs are kept", result.raw.length, 1);
     const rows = compare(result, result);
-    assert.ok(rows.length > 0);
-    assert.ok(rows.every((row) => row.change === 0));
+    ok("a measurement lines up with itself, unchanged", rows.length > 0 && rows.every((row) => row.change === 0));
   } finally {
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-});
+};
+
+if (available) await check();
+else console.log("skipped: chromium is not on PATH");
+done();

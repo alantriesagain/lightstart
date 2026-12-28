@@ -356,9 +356,9 @@ export const mergeParts = (
       source: node.source,
       tags: node.tags,
       zones: node.zones,
+      ...(node.icon !== undefined ? { icon: node.icon } : {}),
       ...(layersOf.has(id) ? { layer: layersOf.get(id)! } : {}),
       ...(node.side !== undefined ? { side: node.side } : {}),
-      ...(node.icon !== undefined ? { icon: node.icon } : {}),
       ...(node.parent !== undefined ? { parent: node.parent } : {}),
       children: children.filter((child) => statuses.has(child)),
       depth: depths.get(id) ?? 0,
@@ -415,7 +415,8 @@ export const mergeParts = (
     const steps = Array.isArray(record.input.steps) ? record.input.steps : [];
     walk(steps);
     const status = record.input.status ?? maxStatus(participants);
-    resultFlows[record.id] = { ...record.input, id: record.id, status, participants, origin: record.origin };
+    const { title, summary, milestone } = record.input;
+    resultFlows[record.id] = { title, summary, status, milestone, steps: record.input.steps, id: record.id, participants, origin: record.origin };
   }
 
   const resultMachines: Record<string, BlueprintMachine> = {};
@@ -443,7 +444,8 @@ export const mergeParts = (
   const decisions: Blueprint["decisions"] = {};
   for (const record of rawDecisions) {
     const status: DecisionStatus = record.input.status ?? "accepted";
-    decisions[record.id] = { ...record.input, id: record.id, status, origin: record.origin };
+    const { title, date, context, choice, consequences, affects, supersedes } = record.input;
+    decisions[record.id] = { title, date, status, context, choice, consequences, affects, supersedes, id: record.id, origin: record.origin };
   }
 
   const orderedMilestones = [...rawMilestones].sort((a, b) => {
@@ -455,7 +457,8 @@ export const mergeParts = (
   const milestones: Blueprint["milestones"] = {};
   for (const record of orderedMilestones) {
     const status: MilestoneStatus = record.input.status ?? "next";
-    milestones[record.id] = { ...record.input, id: record.id, status, origin: record.origin };
+    const { title, order, summary, date } = record.input;
+    milestones[record.id] = { title, order, status, summary, date, id: record.id, origin: record.origin };
   }
 
   const tours: Blueprint["tours"] = {};

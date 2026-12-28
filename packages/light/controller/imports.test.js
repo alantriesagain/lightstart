@@ -85,6 +85,10 @@ describe("@lightstart/light/controller: nothing loads what it did not ask for", 
     }
   });
 
+  it("the handles entry does without defineController, whose run-time accessors a native build cannot carry", () => {
+    assert.ok(!reach("controller/handles.ts").includes("controller/define.ts"));
+  });
+
   it("the controller's types load no DOM: a program that types a controller never takes in the browser view", () => {
     for (const entry of ["controller/types.ts", "controller/index.ts"]) {
       const dom = reach(entry, { types: true }).filter((file) => file.startsWith("dom/") || file === "view/index.js" || file === "view/types.ts");

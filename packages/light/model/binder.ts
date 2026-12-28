@@ -17,7 +17,7 @@
 
 import { resource } from "../controller/resource.ts";
 import { writableRecord, writerOf } from "../controller/writers.ts";
-import { effect, signal, untracked } from "../signals/index.ts";
+import { Dep, effect, untracked } from "../signals/index.ts";
 import { isModelApi } from "./index.ts";
 import { onChange } from "./changes.ts";
 import { modelWarn } from "./events.ts";
@@ -256,9 +256,9 @@ const idKey = (id: string | number | null): string => {
 /**
  * The rows of a live query as a `Controller` subclass reads them. A query's
  * resource keeps its rows in a signal typed over `unknown`, which no
- * `Signal<T>` is natively, so the rows are read through this wrapper: its one
- * field is the unknown-typed signal the resource feeds, and `value` reads it
- * as `T[]`, the one cast, the way a view's `Prop<T>` reads its signal. `use`
+ * `Signal<T>` is natively, so the rows are read through this wrapper: it keeps
+ * them as `T[]` beside the `Dep` a reader follows, since rows of a class read
+ * back from an `unknown` signal fail natively (scriptc 0.6.0, SC1090). `use`
  * points it at a resource (the next query when the options change), disposing
  * the one before.
  *
@@ -272,11 +272,11 @@ const idKey = (id: string | number | null): string => {
 export class LiveRows<T> {
   private res: RowsResource | null = null;
   private following: (() => void) | null = null;
-  private readonly sig = signal<unknown>([]);
+  private readonly changes = new Dep();
+  private rows: T[] = [];
   private readonly convert: ((row: Record<string, unknown>) => T | null) | null;
   private readonly model: string;
   private source: unknown[] | null = null;
-  private converted: T[] = [];
   private skippedCount = 0;
   private readonly warned: Set<string> = new Set();
 
@@ -287,12 +287,13 @@ export class LiveRows<T> {
 
   /** The rows now; a render or an effect reading them follows the query. */
   get value(): T[] {
-    return this.sig.value as T[];
+    this.changes._track();
+    return this.rows;
   }
 
   /** The rows now, without tracking. */
   peek(): T[] {
-    return this.sig.peek() as T[];
+    return this.rows;
   }
 
   /** How many rows the last conversion skipped. */
@@ -325,13 +326,10 @@ export class LiveRows<T> {
   private ingest(rows: unknown[]): void {
     const convert = this.convert;
     if (convert === null) {
-      this.sig.value = rows;
+      this.show(rows as T[]);
       return;
     }
-    if (rows === this.source) {
-      this.sig.value = this.converted;
-      return;
-    }
+    if (rows === this.source) return;
     this.source = rows;
     const converted: T[] = [];
     let skipped = 0;
@@ -350,9 +348,14 @@ export class LiveRows<T> {
       }
       converted.push(next);
     }
-    this.converted = converted;
     this.skippedCount = skipped;
-    this.sig.value = converted;
+    this.show(converted);
+  }
+
+  private show(rows: T[]): void {
+    if (rows === this.rows) return;
+    this.rows = rows;
+    this.changes._notify();
   }
 
   private warn(id: string | number | null): void {

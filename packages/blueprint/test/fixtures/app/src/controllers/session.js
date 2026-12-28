@@ -1,4 +1,6 @@
 /**
  * @file The signed-in session.
  */
-export default { name: "session" };
+import { defineController } from "@lightstart/light/controller";
+
+export default defineController({ name: "session" });

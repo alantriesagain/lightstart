@@ -126,21 +126,17 @@ const textOf = (payload: Record<string, unknown>, key: string): string => {
 
 /** A `MODEL:*` command from a request's payload: the model, and each field the payload carries with its kind. */
 const commandOf = (model: string, data: Record<string, unknown>): ModelCommand => {
-  const command: ModelCommand = { model };
-  const id = data["id"];
-  if (typeof id === "string" || typeof id === "number") command.id = id;
-  if (data["opts"] !== undefined) command.opts = data["opts"];
-  const where = data["where"];
-  if (isRecord(where)) command.where = where as WhereClause;
-  const fields = data["fields"];
-  if (Array.isArray(fields)) command.fields = fields.filter((field): field is string => typeof field === "string");
-  const row = data["row"];
-  if (isRecord(row)) command.row = row as Row;
-  const rows = data["rows"];
-  if (Array.isArray(rows)) command.rows = rows.filter(isRecord) as Row[];
-  const patch = data["patch"];
-  if (isRecord(patch)) command.patch = patch as Row;
-  return command;
+  const { id, opts, where, fields, row, rows, patch } = data;
+  return {
+    model,
+    id: typeof id === "string" || typeof id === "number" ? id : undefined,
+    opts,
+    where: isRecord(where) ? (where as WhereClause) : undefined,
+    fields: Array.isArray(fields) ? fields.filter((field): field is string => typeof field === "string") : undefined,
+    row: isRecord(row) ? (row as Row) : undefined,
+    rows: Array.isArray(rows) ? (rows.filter(isRecord) as Row[]) : undefined,
+    patch: isRecord(patch) ? (patch as Row) : undefined,
+  };
 };
 
 /** The host the stores open on: the adapter types given (else `memory`), and every project adapter type registered here. */

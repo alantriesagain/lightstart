@@ -3,13 +3,15 @@
  * with `node --import`, it defines the functions the FFI binds natively, as globals. A context is a
  * node:vm context with its microtasks run after each call (as the native core pumps QuickJS's jobs
  * after each), the same `__host` and `__invoke` protocol, and the same statuses: 0 a result, 1 an
- * error (its message, a newline, its stack), 2 the time budget run out. There is no memory limit.
+ * error (its message, a newline, its stack), 2 the time budget run out. There is no memory limit; the memory an engine
+ * holds is what the process's heap grew by since the first one, after a full collection.
  * node's timer for a call cannot pause while the core works, nested calls included, so a call gets
  * four budgets, two when made from inside a host call, one when nested deeper: a runaway plugin is
  * stopped where QuickJS stops it, later, and the calls around it go on. A plugin's ES modules are
  * node:vm's SourceTextModule (node runs with --experimental-vm-modules), linked from the registered
  * files and evaluated synchronously, resolved as wcjs.c resolves them.
  */
+import v8 from "node:v8";
 import vm from "node:vm";
 
 const contexts = new Map();
@@ -33,6 +35,7 @@ const run = (w, code, file, done) => {
 };
 
 globalThis.wcjsNew = (_memoryMb, budgetMs) => {
+  heapBefore ??= heapInUse();
   const handle = nextHandle++;
   const w = { budgetMs, host: null, replies: [], context: null, modules: new Map(), loaded: new Map() };
   const sandbox = {
@@ -54,7 +57,17 @@ globalThis.wcjsSetBudget = (handle, budgetMs) => {
   contexts.get(handle).budgetMs = budgetMs;
 };
 
-globalThis.wcjsMemoryUsage = (_handle) => BigInt(process.memoryUsage().heapUsed);
+v8.setFlagsFromString("--expose-gc");
+const collect = vm.runInNewContext("gc");
+
+const heapInUse = () => {
+  collect();
+  return process.memoryUsage().heapUsed;
+};
+
+let heapBefore = null;
+
+globalThis.wcjsMemoryUsage = (_handle) => BigInt(Math.max(1, heapInUse() - heapBefore));
 
 globalThis.wcjsFree = (handle) => {
   contexts.delete(handle);

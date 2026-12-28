@@ -46,6 +46,8 @@ packages:
   - 'packages/admin'
   - 'benchmarks'
 
+extendNodePath: false
+
 allowBuilds:
   esbuild: set this to true or false
   onnxruntime-node: set this to true or false

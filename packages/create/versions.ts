@@ -3,4 +3,4 @@
  */
 
 /** The scriptc release every kind that compiles natively pins. */
-export const SCRIPTC_VERSION = "0.5.0";
+export const SCRIPTC_VERSION = "0.6.0";

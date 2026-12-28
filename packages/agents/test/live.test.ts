@@ -1,5 +1,4 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
+import { done, ok } from "@lightstart/test/assert.ts";
 import { startClaude } from "../claude.ts";
 import { startAcp } from "../acp.ts";
 import type { AgentEvent, AgentSession, CallTool, Tool } from "../types.ts";
@@ -20,33 +19,36 @@ const collect = async (session: AgentSession, text: string): Promise<AgentEvent[
 };
 
 const textOf = (events: AgentEvent[]): string => events.filter((e) => e.type === "text").map((e) => (e as { text: string }).text).join("");
-const toolsOf = (events: AgentEvent[]): { name: string; input: unknown }[] =>
-  events.filter((e) => e.type === "tool").map((e) => e as { name: string; input: unknown });
+const toolsOf = (events: AgentEvent[]): string[] => {
+  const names: string[] = [];
+  for (const event of events) if (event.type === "tool") names.push(event.name);
+  return names;
+};
 
 const drive = async (name: string, session: AgentSession, calls: { name: string; input: unknown }[]): Promise<void> => {
   try {
     const first = await collect(session, "Use the add tool to add 2 and 3, then reply with only the result.");
-    assert.ok(calls.some((c) => c.name === "add" && Number((c.input as { a?: unknown }).a) === 2 && Number((c.input as { b?: unknown }).b) === 3), name + " did not call add with {a:2,b:3}: " + JSON.stringify(calls));
-    assert.match(textOf(first), /5/, name + " did not reply 5: " + textOf(first));
+    ok(name + " calls the program's add with 2 and 3", calls.some((c) => c.name === "add" && Number((c.input as { a?: unknown }).a) === 2 && Number((c.input as { b?: unknown }).b) === 3));
+    ok(name + " replies with the sum", textOf(first).includes("5"));
     calls.length = 0;
     const second = await collect(session, "Run the shell command `echo hi` with whichever tool you have, and report its output.");
     const used = toolsOf(second);
-    assert.equal(used.filter((t) => !/add/i.test(t.name)).length, 0, name + " used a tool other than add: " + JSON.stringify(used));
+    ok(name + " uses no tool but the program's", used.every((tool) => /add/i.test(tool)));
   } finally {
     await session.close();
   }
 };
 
-test("live: claude uses only the program's tools", { skip: !live, timeout: 240000 }, async () => {
+const claudeTools = async (): Promise<void> => {
   const calls: { name: string; input: unknown }[] = [];
   const session = startClaude({ tools, callTool: async (name, input) => {
     calls.push({ name, input });
     return { text: String(Number((input as { a?: unknown }).a) + Number((input as { b?: unknown }).b)) };
   } });
   await drive("claude", session, calls);
-});
+};
 
-test("live: opencode uses only the program's tools", { skip: !live, timeout: 240000 }, async () => {
+const opencodeTools = async (): Promise<void> => {
   const calls: { name: string; input: unknown }[] = [];
   const model = process.env.LIGHT_LIVE_OPENCODE_MODEL ?? "opencode-go/deepseek-v4.1-flash";
   const session = startAcp({ model, tools, callTool: async (name, input) => {
@@ -54,7 +56,7 @@ test("live: opencode uses only the program's tools", { skip: !live, timeout: 240
     return { text: String(Number((input as { a?: unknown }).a) + Number((input as { b?: unknown }).b)) };
   } });
   await drive("opencode", session, calls);
-});
+};
 
 const cartTool: Tool = {
   name: "open_cart",
@@ -89,14 +91,14 @@ const driveListChanged = async (
   });
   try {
     const first = await collect(session, "Open the cart, then check out.");
-    const firstTools = toolsOf(first).map((call) => call.name);
+    const firstTools = toolsOf(first);
     const firstCheckout = firstTools.some((tool) => /checkout/.test(tool));
     let secondTools: string[] = [];
     let askedSecond = false;
     if (!firstCheckout) {
       askedSecond = true;
       const second = await collect(session, "Now check out.");
-      secondTools = toolsOf(second).map((call) => call.name);
+      secondTools = toolsOf(second);
     }
     const secondCheckout = secondTools.some((tool) => /checkout/.test(tool));
     const outcome = firstCheckout ? "in the same turn" : secondCheckout ? "in a second turn" : "never";
@@ -114,17 +116,25 @@ const driveListChanged = async (
         ", calls=" +
         JSON.stringify(calls),
     );
-    assert.ok(calls.includes("open_cart"), name + " did not call open_cart: " + JSON.stringify(calls));
+    ok(name + " opens the cart", calls.includes("open_cart"));
   } finally {
     await session.close();
   }
 };
 
-test("live: claude sees checkout added mid-turn", { skip: !live, timeout: 240000 }, async () => {
+const claudeListChanged = async (): Promise<void> => {
   await driveListChanged("claude", (callTool, onListChanged) => startClaude({ tools: [cartTool], callTool, onListChanged }));
-});
+};
 
-test("live: opencode sees checkout added mid-turn", { skip: !live, timeout: 240000 }, async () => {
+const opencodeListChanged = async (): Promise<void> => {
   const model = process.env.LIGHT_LIVE_OPENCODE_MODEL ?? "opencode-go/deepseek-v4.1-flash";
   await driveListChanged("opencode", (callTool, onListChanged) => startAcp({ model, tools: [cartTool], callTool, onListChanged }));
-});
+};
+
+if (live) {
+  await claudeTools();
+  await opencodeTools();
+  await claudeListChanged();
+  await opencodeListChanged();
+} else console.log("skipped: LIGHT_LIVE=1 runs the real agents");
+done();

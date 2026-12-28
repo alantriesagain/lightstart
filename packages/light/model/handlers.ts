@@ -40,5 +40,8 @@ export const createModelHandlers = (getStore: () => Store): Record<string, Model
  */
 export const storeRequest = (store: Store): ModelRequest => {
   const handlers = createModelHandlers(() => store);
-  return (action, model, payload = {}) => handlers[action]({ model, ...payload });
+  return (action, model, payload = {}) => {
+    const { id, opts, where, fields, row, rows, patch } = payload;
+    return handlers[action]({ model, id, opts, where, fields, row, rows, patch });
+  };
 };

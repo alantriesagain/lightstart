@@ -100,6 +100,7 @@
     "./controller/url": "./controller/adapters/url.ts",
     "./controller/view": "./controller/view.ts",
     "./controller/class": "./controller/class.ts",
+    "./controller/handles": "./controller/handles.ts",
     "./model": {
       "types": "./model/types.ts",
       "default": "./model/index.ts"
