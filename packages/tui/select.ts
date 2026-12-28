@@ -124,8 +124,8 @@ export class Select extends View {
   }
 
   private matchesWords(item: SelectItem, words: string[]): boolean {
-    const label = item.label.toLowerCase();
-    for (const word of words) if (label.indexOf(word) < 0) return false;
+    const text = (item.label + " " + item.detail).toLowerCase();
+    for (const word of words) if (text.indexOf(word) < 0) return false;
     return true;
   }
 
@@ -133,6 +133,22 @@ export class Select extends View {
     const out: boolean[] = [];
     for (const item of items) out.push(item.enabled && !item.header);
     return out;
+  }
+
+  /** Other rows while it is shown (a list that arrived): the filter stays, and the cursor on the value it was on once it moved. */
+  replace(items: SelectItem[]): void {
+    const before = this.visibleItems();
+    const at = this.cursor.value;
+    const held = at > 0 && at < before.length ? before[at].value : "";
+    this.items.value = items;
+    if (held.length === 0) return;
+    const after = this.visibleItems();
+    for (let i = 0; i < after.length; i++) {
+      if (after[i].header || after[i].value !== held) continue;
+      this.cursor.value = i;
+      this.ensureVisible(i, after.length);
+      return;
+    }
   }
 
   private rowLimit(): number {

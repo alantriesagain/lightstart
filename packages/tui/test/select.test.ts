@@ -253,6 +253,22 @@ eq("ASCII draws its own cursor and its unchecked mark", asciiHead.screen()[1].sl
 ascii.key(space());
 eq("a checked ASCII row", asciiHead.screen()[1].slice(0, 18), "> [x] Apple  red");
 glyphs.useUnicode();
+
+// Rows that change while the list is shown, and a filter that reads the detail too.
+const late = new Select();
+late.filtering.value = true;
+late.rows.value = 8;
+late.items.value = [new SelectItem("a", "a/one", "First"), new SelectItem("b", "b/two", "Second")];
+const lateHead = new Headless(late, 40, 12);
+lateHead.paint();
+late.key(key("down"));
+late.replace([SelectItem.heading("group"), new SelectItem("c", "c/three", "Third"), new SelectItem("a", "a/one", "First"), new SelectItem("b", "b/two", "Second")]);
+eq("the cursor stays on the value it was on", String(late.cursor.value), "3");
+for (const c of "second") late.key(new KeyEvent("char", c, false, false, false));
+const lateRows = lateHead.screen().join("|");
+ok("the filter finds a row by its detail", lateRows.includes("b/two") && !lateRows.includes("a/one"));
+lateHead.unmount();
+
 head.unmount();
 multiHead.unmount();
 numberHead.unmount();
