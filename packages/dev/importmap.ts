@@ -23,24 +23,37 @@ export type ImportMapLog = { warn(message: string): void };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const entryOf = (target: unknown): string | null => {
+const BROWSER_CONDITIONS = ["import", "browser", "default"];
+const OTHER_CONDITIONS = [...BROWSER_CONDITIONS, "node", "require"];
+
+const matchOf = (target: unknown, conditions: readonly string[]): string | null => {
   if (typeof target === "string") return target;
+  if (Array.isArray(target)) {
+    const options: readonly unknown[] = target;
+    for (const option of options) {
+      const entry = matchOf(option, conditions);
+      if (entry !== null) return entry;
+    }
+    return null;
+  }
   if (!isRecord(target)) return null;
-  for (const condition of ["default", "import", "browser", "node", "require"]) {
-    const entry = target[condition];
-    if (typeof entry === "string") return entry;
-    const nested = entryOf(entry);
-    if (nested !== null) return nested;
+  for (const [condition, value] of Object.entries(target)) {
+    if (!conditions.includes(condition)) continue;
+    const entry = matchOf(value, conditions);
+    if (entry !== null) return entry;
   }
   return null;
 };
+
+const entryOf = (target: unknown): string | null => matchOf(target, BROWSER_CONDITIONS) ?? matchOf(target, OTHER_CONDITIONS);
 
 const exportsOf = (pkg: PackageManifest): Array<[string, string]> => {
   const value = pkg.exports;
   if (typeof value === "string") return [["." , value]];
   if (isRecord(value)) {
+    const subpaths = Object.keys(value).some((key) => key.startsWith("."));
     const out: Array<[string, string]> = [];
-    for (const [key, target] of Object.entries(value)) {
+    for (const [key, target] of Object.entries(subpaths ? value : { ".": value })) {
       const entry = entryOf(target);
       if (entry !== null) out.push([key, entry]);
     }
@@ -54,14 +67,24 @@ const urlOf = (root: string, dir: string, file: string): string => {
   return "/" + rel;
 };
 
-/** The entries one package contributes, its `exports` read against `dir`. */
+const folderUrlOf = (root: string, dir: string, folder: string): string => {
+  const url = urlOf(root, dir, folder);
+  return url.endsWith("/") ? url : url + "/";
+};
+
+/**
+ * The entries one package contributes, its `exports` read against `dir`. A pattern whose target
+ * ends in its star (`"./addons/*": "./jsm/*"`) is a trailing-slash entry; one with more after the
+ * star has no form in an importmap and is left out.
+ */
 export const packageImports = (root: string, dir: string, pkg: PackageManifest): Array<[string, string]> => {
   if (typeof pkg.name !== "string" || pkg.name === "") return [];
   const name = pkg.name;
   const out: Array<[string, string]> = [];
   for (const [key, entry] of exportsOf(pkg)) {
     if (key === ".") out.push([name, urlOf(root, dir, entry)]);
-    else if (key === "./*") out.push([name + "/", dir === root ? "/" : urlOf(root, dir, "") + "/"]);
+    else if (key === "./*") out.push([name + "/", dir === root ? "/" : folderUrlOf(root, dir, entry.endsWith("/*") ? entry.slice(0, -1) : "")]);
+    else if (key.startsWith("./") && key.endsWith("/*") && entry.endsWith("/*")) out.push([name + "/" + key.slice(2, -1), folderUrlOf(root, dir, entry.slice(0, -1))]);
     else if (key.startsWith("./") && !key.includes("*")) out.push([name + "/" + key.slice(2), urlOf(root, dir, entry)]);
   }
   return out;

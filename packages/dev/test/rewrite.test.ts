@@ -16,6 +16,10 @@ eq("a scoped subpath", resolveSpecifier("@lightstart/light/html", map) ?? "", "/
 eq("an unscoped subpath", resolveSpecifier("plain/util.js", map) ?? "", "/plain/util.js");
 ok("an unknown package maps to nothing", resolveSpecifier("missing", map) === null);
 
+const nested = { "three/": "/three/", "three/addons/": "/three/examples/jsm/" };
+eq("the longest prefix wins", resolveSpecifier("three/addons/loaders/GLTFLoader.js", nested) ?? "", "/three/examples/jsm/loaders/GLTFLoader.js");
+eq("a shorter prefix for the rest", resolveSpecifier("three/src/Three.js", nested) ?? "", "/three/src/Three.js");
+
 const source = [
   'import { html } from "@lightstart/light";',
   'export * from "@lightstart/light/html";',

@@ -9,15 +9,15 @@ const lookup = (importmap: ImportMap, key: string): string | null => {
   return null;
 };
 
-/** The URL path a bare specifier resolves to through `importmap`, or null when it maps to none. */
+/** The URL path a bare specifier resolves to through `importmap`, or null when it maps to none: its exact key, then the longest trailing-slash prefix. */
 export const resolveSpecifier = (specifier: string, importmap: ImportMap): string | null => {
   const exact = lookup(importmap, specifier);
   if (exact !== null) return exact;
-  const start = specifier.startsWith("@") ? specifier.indexOf("/") + 1 : 0;
-  const slash = specifier.indexOf("/", start);
-  if (slash === -1) return null;
-  const base = lookup(importmap, specifier.slice(0, slash + 1));
-  return base === null ? null : base + specifier.slice(slash + 1);
+  for (let slash = specifier.lastIndexOf("/"); slash > 0; slash = specifier.lastIndexOf("/", slash - 1)) {
+    const base = lookup(importmap, specifier.slice(0, slash + 1));
+    if (base !== null) return base + specifier.slice(slash + 1);
+  }
+  return null;
 };
 
 const isBare = (specifier: string): boolean => !/^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/|\.)/.test(specifier);

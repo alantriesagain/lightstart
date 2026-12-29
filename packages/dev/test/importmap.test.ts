@@ -22,6 +22,41 @@ eq("a dependency subpath", map["@scope/dep/sub"] ?? "", "/node_modules/@scope/de
 ok("only the keys the exports name", Object.keys(map).sort().join(",") === ["app", "app/", "app/types", "@scope/dep", "@scope/dep/sub"].sort().join(","));
 eqn("a manifest with no name contributes nothing", packageImports(root, root, {}).length, 0);
 
+const three = {
+  name: "three",
+  exports: {
+    ".": { import: "./build/three.module.js", require: "./build/three.cjs" },
+    "./examples/jsm/*": "./examples/jsm/*",
+    "./addons": "./examples/jsm/Addons.js",
+    "./addons/*": "./examples/jsm/*",
+    "./features/*": "./src/*.js",
+  },
+};
+const patterns = importMapFor(root, [
+  { dir: join(root, "node_modules", "three"), pkg: three },
+  { dir: join(root, "node_modules", "lib"), pkg: { name: "lib", exports: { "./*": "./src/*" } } },
+  { dir: join(root, "node_modules", "flat"), pkg: { name: "flat", exports: { "./*": "./*" } } },
+]);
+eq("an import beside a require", patterns["three"] ?? "", "/node_modules/three/build/three.module.js");
+eq("a pattern is a trailing-slash entry", patterns["three/addons/"] ?? "", "/node_modules/three/examples/jsm/");
+eq("a plain subpath beside its pattern", patterns["three/addons"] ?? "", "/node_modules/three/examples/jsm/Addons.js");
+ok("a pattern with more after its star is left out", patterns["three/features/"] === undefined);
+eq("a whole-package pattern keeps its folder", patterns["lib/"] ?? "", "/node_modules/lib/src/");
+eq("a whole-package pattern over the package's root", patterns["flat/"] ?? "", "/node_modules/flat/");
+
+const conditions = importMapFor(root, [
+  { dir: join(root, "a"), pkg: { name: "ordered", exports: { ".": { types: "./x.d.ts", import: "./x.mjs", default: "./x.cjs" } } } },
+  { dir: join(root, "b"), pkg: { name: "nested", exports: { ".": { node: "./node.js", browser: { import: "./page.mjs", require: "./page.cjs" }, default: "./any.js" } } } },
+  { dir: join(root, "c"), pkg: { name: "bare", exports: { import: "./bare.mjs", require: "./bare.cjs" } } },
+  { dir: join(root, "d"), pkg: { name: "old", exports: { ".": { require: "./old.cjs" } } } },
+  { dir: join(root, "e"), pkg: { name: "listed", exports: { ".": [{ worker: "./w.js" }, "./listed.js"] } } },
+]);
+eq("conditions are read in the order they are written", conditions["ordered"] ?? "", "/a/x.mjs");
+eq("nested conditions, a page's before node's", conditions["nested"] ?? "", "/b/page.mjs");
+eq("exports that are only conditions", conditions["bare"] ?? "", "/c/bare.mjs");
+eq("a package with nothing for a page keeps what it has", conditions["old"] ?? "", "/d/old.cjs");
+eq("the first target of a list that matches", conditions["listed"] ?? "", "/e/listed.js");
+
 const warnings: string[] = [];
 const firstWins = importMapFor(root, [
   { dir: join(root, "a"), pkg: { name: "lib", exports: { ".": "./v1.js" } }, from: "first" },
