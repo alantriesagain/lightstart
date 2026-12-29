@@ -39,7 +39,7 @@ const probeFile = (path: string): string | null => {
 
 const isBare = (specifier: string): boolean => !specifier.startsWith(".") && !specifier.startsWith("/") && !specifier.startsWith("\\") && !/^[a-z][a-z0-9+.-]*:/i.test(specifier);
 
-const makePlugin = (importMap: ImportMap, pageDir: string, inline: Map<string, string>): esbuild.Plugin => ({
+const makePlugin = (importMap: ImportMap, pageDir: string, root: string, inline: Map<string, string>): esbuild.Plugin => ({
   name: "light-importmap",
   setup(build) {
     build.onResolve({ filter: /^light-virtual:/ }, (args) => ({ path: args.path, namespace: "light-virtual" }));
@@ -50,7 +50,7 @@ const makePlugin = (importMap: ImportMap, pageDir: string, inline: Map<string, s
     }));
     build.onResolve({ filter: /^[^./\\]/ }, (args) => {
       if (!isBare(args.path)) return null;
-      const mapped = resolveSpecifier(importMap, args.path, pageDir);
+      const mapped = resolveSpecifier(importMap, args.path, pageDir, root);
       if (mapped === null) return null;
       return { path: probeFile(mapped) ?? mapped };
     });
@@ -116,7 +116,7 @@ const bundle = async (ctx: BuildContext, entries: Entry[], inline: Map<string, s
       write: false,
       metafile: true,
       logLevel: "silent",
-      plugins: [makePlugin(ctx.importMap, dirname(ctx.pagePath), inline)],
+      plugins: [makePlugin(ctx.importMap, dirname(ctx.pagePath), ctx.root, inline)],
     });
   } catch (error) {
     throw new Error(`esbuild: ${formatError(error)}`);

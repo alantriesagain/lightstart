@@ -51,6 +51,9 @@ for (const mode of ["link", "file", "npm"] as const) {
   eq(`${mode}: a ranged devDependency is kept`, manifest.devDependencies["playwright"], "^1.58.2");
 }
 
+eq("a TypeScript web app gets what lints TypeScript", manifestFor(web, "demo", root, "link", target, "ts").devDependencies["typescript-eslint"], "^8.60.0");
+ok("a JavaScript one does not", manifestFor(web, "demo", root, "link", target, "js").devDependencies["typescript-eslint"] === undefined);
+
 const elsewhere = join(sep, root.split(sep)[1] === "elsewhere" ? "other" : "elsewhere", "demo");
 eq("a project sharing no folder with light links it absolutely", manifestFor(web, "demo", root, "link", elsewhere).dependencies["@lightstart/light"], `link:${join(root, "packages", "light")}`);
 

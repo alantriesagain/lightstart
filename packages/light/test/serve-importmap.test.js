@@ -44,3 +44,28 @@ test("a light package's own dependencies are mapped under its URL", () => {
     rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("exports are read as light serve reads them", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "light-testmap-exports-"));
+  try {
+    const dependencies = { three: "0.0.0", lib: "0.0.0", ordered: "0.0.0", bare: "0.0.0", text: "0.0.0" };
+    write(path.join(root, "package.json"), { name: "app", version: "0.0.0", type: "module", dependencies });
+    write(path.join(root, "node_modules/three/package.json"), manifest("three", { exports: { ".": { import: "./build/three.module.js", require: "./build/three.cjs" }, "./addons": "./jsm/Addons.js", "./addons/*": "./jsm/*", "./features/*": "./src/*.js" } }));
+    write(path.join(root, "node_modules/lib/package.json"), manifest("lib", { exports: { "./*": "./src/*" } }));
+    write(path.join(root, "node_modules/ordered/package.json"), manifest("ordered", { exports: { ".": { node: "./node.js", import: "./x.mjs", default: "./x.cjs" } } }));
+    write(path.join(root, "node_modules/bare/package.json"), manifest("bare", { exports: { import: "./bare.mjs", require: "./bare.cjs" } }));
+    write(path.join(root, "node_modules/text/package.json"), manifest("text", { exports: "./text.js", main: "./old.cjs" }));
+
+    const { imports } = importmapFor(root);
+    assert.equal(imports["three"], "/node_modules/three/build/three.module.js");
+    assert.equal(imports["three/addons"], "/node_modules/three/jsm/Addons.js");
+    assert.equal(imports["three/addons/"], "/node_modules/three/jsm/");
+    assert.equal(imports["three/features/"], undefined, "an importmap cannot write what follows a star");
+    assert.equal(imports["lib/"], "/node_modules/lib/src/");
+    assert.equal(imports["ordered"], "/node_modules/ordered/x.mjs");
+    assert.equal(imports["bare"], "/node_modules/bare/bare.mjs");
+    assert.equal(imports["text"], "/node_modules/text/text.js");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

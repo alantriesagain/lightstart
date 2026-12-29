@@ -39,12 +39,11 @@ const isBare = (/** @type {string} */ specifier) => !/^(?:[A-Za-z][A-Za-z0-9+.-]
 
 const resolveSpecifier = (/** @type {string} */ specifier, /** @type {Record<string, string>} */ importmap) => {
   if (Object.prototype.hasOwnProperty.call(importmap, specifier)) return importmap[specifier];
-  const start = specifier.startsWith("@") ? specifier.indexOf("/") + 1 : 0;
-  const slash = specifier.indexOf("/", start);
-  if (slash === -1) return null;
-  const key = specifier.slice(0, slash + 1);
-  if (!Object.prototype.hasOwnProperty.call(importmap, key)) return null;
-  return importmap[key] + specifier.slice(slash + 1);
+  for (let slash = specifier.lastIndexOf("/"); slash > 0; slash = specifier.lastIndexOf("/", slash - 1)) {
+    const key = specifier.slice(0, slash + 1);
+    if (Object.prototype.hasOwnProperty.call(importmap, key)) return importmap[key] + specifier.slice(slash + 1);
+  }
+  return null;
 };
 
 const IMPORT_SPECIFIER = /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g;
@@ -63,6 +62,32 @@ const manifestOf = (dir) => {
   const file = path.join(dir, "package.json");
   return existsSync(file) ? asPackageJson(JSON.parse(readFileSync(file, "utf8"))) : null;
 };
+
+const BROWSER_CONDITIONS = ["import", "browser", "default"];
+const OTHER_CONDITIONS = [...BROWSER_CONDITIONS, "node", "require"];
+
+/**
+ * @param {unknown} target
+ * @param {readonly string[]} conditions
+ * @returns {string | null}
+ */
+const matchOf = (target, conditions) => {
+  if (typeof target === "string") return target;
+  if (typeof target !== "object" || target === null) return null;
+  const options = Array.isArray(target) ? target : Object.entries(target).flatMap(([condition, value]) => (conditions.includes(condition) ? [value] : []));
+  for (const option of options) {
+    const entry = matchOf(option, conditions);
+    if (entry !== null) return entry;
+  }
+  return null;
+};
+
+/**
+ * The file a package's `exports` target names for a page, its conditions in the order the package
+ * wrote them: the same reading as `light serve`'s importmap.
+ * @param {unknown} target
+ */
+const entryOf = (target) => matchOf(target, BROWSER_CONDITIONS) ?? matchOf(target, OTHER_CONDITIONS);
 
 /**
  * Whether a manifest makes a package part of an app's browser code, so its own
@@ -94,12 +119,15 @@ export const importmapFor = (root) => {
     const set = (/** @type {string} */ key, /** @type {string} */ value) => {
       if (!keep || !Object.prototype.hasOwnProperty.call(imports, key)) imports[key] = value;
     };
-    const exports = typeof pkg.exports === "object" && pkg.exports ? pkg.exports : { ".": pkg.main ?? "./index.js" };
-    for (const [key, target] of Object.entries(exports)) {
-      const entry = typeof target === "string" ? target : /** @type {{ default?: string }} */ (target)?.default;
-      if (typeof entry !== "string") continue;
+    const folderOf = (/** @type {string} */ folder) => urlOf(dir, folder).replace(/\/?$/, "/");
+    const declared = /** @type {unknown} */ (pkg.exports);
+    const bySubpath = typeof declared === "object" && declared !== null && Object.keys(declared).some((key) => key.startsWith("."));
+    for (const [key, target] of Object.entries(bySubpath ? /** @type {object} */ (declared) : { ".": declared ?? pkg.main ?? "./index.js" })) {
+      const entry = entryOf(target);
+      if (entry === null) continue;
       if (key === ".") set(pkg.name, urlOf(dir, entry));
-      else if (key === "./*") set(`${pkg.name}/`, dir === root ? "/" : `${urlOf(dir, "")}/`);
+      else if (key === "./*") set(`${pkg.name}/`, dir === root ? "/" : folderOf(entry.endsWith("/*") ? entry.slice(0, -1) : ""));
+      else if (key.startsWith("./") && key.endsWith("/*") && entry.endsWith("/*")) set(`${pkg.name}/${key.slice(2, -1)}`, folderOf(entry.slice(0, -1)));
       else if (key.startsWith("./") && !key.includes("*")) set(`${pkg.name}/${key.slice(2)}`, urlOf(dir, entry));
     }
     return pkg;

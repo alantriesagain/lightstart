@@ -21,6 +21,8 @@ export type Kind = {
   scripts: Record<string, string>;
   /** The project's devDependencies; a `@lightstart/*` name is linked like `packages`. */
   devDependencies: Record<string, string>;
+  /** What a language variant needs beside `devDependencies`. */
+  languageDevDependencies?: Partial<Record<"js" | "ts", Record<string, string>>>;
   /** More package.json fields, written after the name (a package's `version`, `exports`, `files`, `publishConfig`). */
   manifest?: Record<string, unknown>;
   /** A project published to a registry: its package.json is not `private`. */

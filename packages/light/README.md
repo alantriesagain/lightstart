@@ -416,7 +416,10 @@ or `"off"`, and a rule from a package that cannot load is a warning.
 ignores `node_modules`, `dist`, `.deployed`, `.light` and `.data`. ESLint and
 the packages the config needs (`@stylistic/eslint-plugin`, `eslint-plugin-lit`
 and `globals`) are optional peers: install them with
-`npm i -D eslint @stylistic/eslint-plugin eslint-plugin-lit globals`.
+`npm i -D eslint @stylistic/eslint-plugin eslint-plugin-lit globals`, and
+`npm i -D typescript-eslint typescript` for a project with TypeScript. eslint
+passes over files no config names without a word, so `light lint` says how many
+TypeScript files a project's config left out.
 
 `npx light typecheck` runs `tsc --noEmit` over the project's `tsconfig.json`,
 with the `typescript` the project installs. In an app project it generates
@@ -468,6 +471,18 @@ re-exports `checkTarget`, `openProject`, `loadRules`, `runRules`,
 import recommended from "@lightstart/light/eslint/recommended.js";
 
 export default [recommended];
+```
+
+A project with TypeScript adds `@lightstart/light/eslint/typescript.js`, the
+same rules over its `.ts` files with `typescript-eslint` reading them. There,
+prose JSDoc is also welcome on the members of an exported type, interface or
+class:
+
+```js
+import recommended from "@lightstart/light/eslint/recommended.js";
+import typescript from "@lightstart/light/eslint/typescript.js";
+
+export default [recommended, typescript];
 ```
 
 ## Hosts

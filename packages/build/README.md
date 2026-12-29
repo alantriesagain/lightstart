@@ -97,7 +97,7 @@ With `flat` (or `--flat`), the build is written directly into `<root>/<outDir>/`
 
 The page's module scripts, external and inline, are entries in one esbuild build: the inline ones become virtual entries. The build is ESM with splitting, `es2022`, content-hashed file names, and minification on unless `--no-minify`. Assets reached by a loader (images, icons, fonts) are emitted as hashed files, and each linked stylesheet is bundled with its `@import`s inlined and its `url()` assets emitted.
 
-A bare specifier is resolved through the page's importmap before esbuild sees it: an exact key first, then the longest trailing-slash prefix key, to a path relative to the page. A target that is remote (`//…` or another scheme) is not a local path and is left to esbuild, as is a specifier the map does not name. `@lightstart/build` exports `parseImportMap` and `resolveSpecifier` for that resolver.
+A bare specifier is resolved through the page's importmap before esbuild sees it: an exact key first, then the longest trailing-slash prefix key, to a path relative to the page, or under the app's root for a target that starts with `/`. A target that is remote (`//…` or another scheme) is not a local path and is left to esbuild, as is a specifier the map does not name. `@lightstart/build` exports `parseImportMap` and `resolveSpecifier` for that resolver.
 
 ## The HTML rewrite
 
