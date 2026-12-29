@@ -1,5 +1,6 @@
 import test from "node:test";
 import { RuleTester } from "eslint";
+import ts from "typescript-eslint";
 import rule from "./no-non-jsdoc-comments.js";
 
 const ruleTester = new RuleTester({
@@ -89,5 +90,24 @@ test("no-non-jsdoc-comments allows headers, export docs, and typed internals", (
       { code: "const t = css`<!-- kept -->`;\nexport { t };" },
     ],
     invalid: [],
+  });
+});
+
+test("no-non-jsdoc-comments over TypeScript, with members", () => {
+  const typed = new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module", parser: ts.parser } });
+  const options = [{ members: true }];
+  typed.run("no-non-jsdoc-comments", rule, {
+    valid: [
+      { options, code: "export interface Api {\n  /** Add two numbers. */\n  add(a: number, b: number): number;\n}" },
+      { options, code: "export type Row = {\n  /** The row's id. */\n  id: number;\n};" },
+      { options, code: "export class Slugger {\n  /** What it has answered. */\n  readonly seen = new Map<string, number>();\n  /** The slug for a text. */\n  slug(text: string): string { return text; }\n}" },
+      { options, code: "export default class Root {\n  /** The editor. */\n  readonly input = 1;\n}" },
+    ],
+    invalid: [
+      { options, code: "type Row = {\n  /** The row's id. */\n  id: number;\n};", output: "type Row = {\n  id: number;\n};", errors: [{ messageId: "internalProse" }] },
+      { options, code: "export class A {\n  run(): void {\n    /** A step. */\n    go();\n  }\n}", output: "export class A {\n  run(): void {\n    go();\n  }\n}", errors: [{ messageId: "internalProse" }] },
+      { options, code: "export type Row = {\n  // the id\n  id: number;\n};", output: "export type Row = {\n  id: number;\n};", errors: [{ messageId: "forbidden" }] },
+      { code: "export type Row = {\n  /** The row's id. */\n  id: number;\n};", output: "export type Row = {\n  id: number;\n};", errors: [{ messageId: "internalProse" }] },
+    ],
   });
 });

@@ -2,7 +2,9 @@
  * `light/no-non-jsdoc-comments`: code speaks for itself. Only JSDoc is a
  * comment, prose JSDoc belongs on module headers and exported symbols, JSDoc
  * that types is legal anywhere, and an html template carries no comment
- * node. Directive comments (`eslint-disable`, `@ts-`, ...) are allowed.
+ * node. Directive comments (`eslint-disable`, `@ts-`, ...) are allowed. With
+ * `{ members: true }`, which light's TypeScript config sets, prose JSDoc also
+ * belongs on the members of an exported type, interface or class.
  */
 
 const JSDOC_HISTORY_RE =
@@ -12,6 +14,8 @@ const JSDOC_TAG_RE =
   /@(param|returns?|type|typedef|template|property|prop|import|arg|argument|callback|deprecated|see|example|throws|yields|this|satisfies|overload|extends|augments|implements|module|namespace|enum|typeParam|link|fires|event|borrows)\b/;
 
 const TEMPLATE_COMMENT_RE = /<!--[\s\S]*?-->/g;
+
+const EXPORTED_MEMBER = ":matches(ExportNamedDeclaration, ExportDefaultDeclaration) :matches(TSPropertySignature, TSMethodSignature, TSIndexSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, ClassBody > PropertyDefinition, ClassBody > MethodDefinition, ClassBody > TSAbstractPropertyDefinition, ClassBody > TSAbstractMethodDefinition)";
 
 /** @typedef {ReturnType<import("eslint").SourceCode["getAllComments"]>[number]} Comment */
 /** @typedef {import("eslint").AST.SourceLocation} SourceLocation */
@@ -33,7 +37,7 @@ const rule = {
   meta: {
     type: "suggestion",
     fixable: "code",
-    schema: [],
+    schema: [{ type: "object", properties: { members: { type: "boolean" } }, additionalProperties: false }],
     messages: {
       forbidden:
         "Code carries no comments. Delete this one and let names and structure say what it said; do not rewrite it as /* */ or /** */, which is the same comment in another form. JSDoc types (@param/@returns/@type/@import) anywhere and describes only a module header or an exported symbol. Knowledge worth keeping goes in a README or AGENTS.md.",
@@ -74,7 +78,16 @@ const rule = {
       return fixer.removeRange([from, to]);
     };
 
+    const members = /** @type {{ members?: boolean } | undefined} */ (context.options[0])?.members === true;
+    /** @type {Set<number>} */
+    const memberStarts = new Set();
+    /** @param {import("eslint").Rule.Node} node */
+    const keepMember = (node) => {
+      memberStarts.add(rangeOf(node)[0]);
+    };
+
     return {
+      ...(members ? { [EXPORTED_MEMBER]: keepMember } : {}),
       TaggedTemplateExpression(node) {
         if (node.tag.type !== "Identifier" || node.tag.name !== "html") return;
         const text = sourceCode.getText();
@@ -133,6 +146,7 @@ const rule = {
           const afterToken = sourceCode.getTokenAfter(comment, { includeComments: false });
           const attached = afterToken && topLevelStarts.get(afterToken.range[0]);
           if (attached && attached.type.startsWith("Export")) continue;
+          if (afterToken && memberStarts.has(afterToken.range[0])) continue;
           context.report({
             loc: locOf(comment),
             messageId: "internalProse",

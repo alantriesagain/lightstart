@@ -53,7 +53,7 @@ A field is `name:type`, where type is `string`, `boolean`, `number`, `array` or 
 
 The `web` and `tui` kinds start on [`@lightstart/app`](../app/README.md): the project's `src/app.ts` names the host, its `src/models/`, `src/controllers/` and `src/views/` folders are the app, and light generates the wiring into `.light/`. Their own `AGENTS.md` explains the folders and the scripts.
 
-Every kind gets `eslint.config.js`, which re-exports light's recommended config with the generated and build folders ignored, a `tsconfig.json` covering what `light typecheck` reads, and the `lint`, `typecheck` and `verify` scripts beside `check` and `test`.
+Every kind gets `eslint.config.js`, which re-exports light's recommended config (and its TypeScript one, where the project is TypeScript) with the generated and build folders ignored, a `tsconfig.json` covering what `light typecheck` reads, and the `lint`, `typecheck` and `verify` scripts beside `check` and `test`.
 
 A web app is JavaScript typed with JSDoc by default (`--ts` writes TypeScript); the other kinds are TypeScript with erasable syntax, as light's own packages are, so what `scriptc` compiles in one kind reads the same in another. Each kind is a template folder under `templates/`; a web template keeps its shared files and a `js/` and `ts/` folder for the code each language writes.
 

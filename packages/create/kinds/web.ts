@@ -34,4 +34,5 @@ export const web: Kind = {
     playwright: "^1.58.2",
     typescript: "^6.0.3",
   },
+  languageDevDependencies: { ts: { "typescript-eslint": "^8.60.0" } },
 };

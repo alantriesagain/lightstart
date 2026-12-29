@@ -29,5 +29,6 @@ export const desktop: Kind = {
     "eslint-plugin-lit": "^2.3.1",
     globals: "^15.14.0",
     typescript: "^6.0.3",
+    "typescript-eslint": "^8.60.0",
   },
 };

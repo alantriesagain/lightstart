@@ -30,6 +30,7 @@ export const tui: Kind = {
     globals: "^15.14.0",
     scriptc: SCRIPTC_VERSION,
     typescript: "^6.0.3",
+    "typescript-eslint": "^8.60.0",
   },
   manifest: {
     native: {

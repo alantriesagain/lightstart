@@ -133,7 +133,7 @@ const mapTokens = (value: unknown, name: string, title: string): unknown => {
 };
 
 /** The package.json for a kind, with light linked (`link`/`file`) or named by version (`npm`). */
-export const manifestFor = (kind: Kind, name: string, root: string, mode: InstallMode, target: string): GeneratedManifest => {
+export const manifestFor = (kind: Kind, name: string, root: string, mode: InstallMode, target: string, language?: "js" | "ts"): GeneratedManifest => {
   const dependencies: Record<string, string> = {};
   const devLight: string[] = [];
   for (const pkg of dependencyClosure(root, kind.packages, TOOLING)) {
@@ -142,7 +142,7 @@ export const manifestFor = (kind: Kind, name: string, root: string, mode: Instal
   }
 
   const devDependencies: Record<string, string> = {};
-  for (const [pkg, range] of Object.entries(kind.devDependencies)) {
+  for (const [pkg, range] of Object.entries({ ...kind.devDependencies, ...(language === undefined ? {} : kind.languageDevDependencies?.[language]) })) {
     if (pkg.startsWith(SCOPE)) devLight.push(pkg);
     else devDependencies[pkg] = range;
   }
@@ -277,8 +277,8 @@ export const generate = async (options: GenerateOptions): Promise<GeneratedManif
   const templateDir = join(here, "templates", options.kind.name);
   if (!existsSync(templateDir)) throw new Error(`The "${options.kind.name}" template is not here yet.`);
   ensureTarget(options.target, options.force);
-  const manifest = manifestFor(options.kind, options.name, options.lightRoot, options.mode, options.target);
   const language = options.kind.languages === undefined ? undefined : options.language ?? "js";
+  const manifest = manifestFor(options.kind, options.name, options.lightRoot, options.mode, options.target, language);
   const tokens = languageTokens(language ?? "ts");
   const written = copyTemplate(templateDir, options.target, options.name, titleOf(options.name), new Set(options.kind.languages ?? []), tokens);
   if (language !== undefined) written.push(...copyTemplate(join(templateDir, language), options.target, options.name, titleOf(options.name), new Set(), tokens));
