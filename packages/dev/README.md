@@ -68,7 +68,9 @@ cannot be created logs one clear warning and the server keeps running.
 
 ## The importmap
 
-The server builds an importmap from the project's `package.json` and from the `package.json` of every package it declares (dependencies, devDependencies, then peerDependencies) that is present under `node_modules`. Each manifest contributes its `.` export as `<name>`, every `./sub` export as `<name>/sub`, and a `./*` export as the `<name>/` prefix. Conditional exports (`default`, `import`, `browser`, `node`, `require`) are read to a file.
+The server builds an importmap from the project's `package.json` and from the `package.json` of every package it declares (dependencies, devDependencies, then peerDependencies) that is present under `node_modules`. Each manifest contributes its `.` export as `<name>`, every `./sub` export as `<name>/sub`, and a pattern whose target ends in its star (`"./addons/*": "./jsm/*"`) as the `<name>/addons/` prefix; `./*` is the `<name>/` prefix. An importmap cannot write a pattern with more after its star, so one is left out. Conditional exports are read in the order the package writes them, `import`, `browser` and `default` matching; a package with nothing for a page gives its `node` or `require` file.
+
+The map follows the project while the server runs: when `package.json`, the page's own map or what is installed in `node_modules` changes, the next page has the new map, and under `--watch` a finished install reloads the open ones. What an extension added to the map stays.
 
 A package that declares a `light` field (`extension`, `admin`, `tags` or `locales`) is part of the app's browser code, so its own `dependencies` and `peerDependencies` join the map too, resolved from that package's folder and followed recursively through other light packages. A plain package's own dependencies are its bundle's concern and are not followed; its deep imports keep the entries its own `exports` name. When two packages need different versions of one specifier, the project's own version wins, otherwise the first found, and the server logs a warning naming both packages. The map has no `scopes`, so the other version is not served.
 

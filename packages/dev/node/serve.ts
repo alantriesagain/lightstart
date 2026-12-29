@@ -3,23 +3,23 @@
  * the pipeline, listen on the first free port, watch and broadcast changes, and take everything
  * down on SIGINT or SIGTERM.
  */
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import type { CommandContext } from "@lightstart/cli";
 import { App, fail, redirect } from "@lightstart/server";
 import { serve, type NodeServer } from "@lightstart/server/node";
 import { MAX_PORT_ATTEMPTS, resolvePort } from "../config.ts";
 import { ServeExtension, withBasePaths } from "../extension.ts";
 import type { ServeAfterPayload, ServeBeforePayload, ServeFileChangedPayload } from "../hooks.ts";
-import { importmapFromHtml, mergeImportMaps, type ImportMap, type ImportMapLog } from "../importmap.ts";
 import { createPipeline } from "../pipeline.ts";
 import type { RouteFactory } from "../types.ts";
 import { startChecker, type Checker } from "./check.ts";
 import { afterListen } from "./after.ts";
 import { createDeployedServer, type DeployedServer } from "./deployed.ts";
 import { attachSockets } from "./hmr.ts";
-import { buildImportMap, devCheckOf, devPortOf, devTunnelOf, readPackageJson } from "./importmap.ts";
+import { devCheckOf, devPortOf, devTunnelOf, readPackageJson } from "./importmap.ts";
+import { LiveImportMap } from "./live-importmap.ts";
 import { replaceStaleServe, watchParent } from "./single-instance.ts";
 import { createModuleTransform } from "./transform.ts";
 import { startWatcher, type Watcher } from "./watch.ts";
@@ -64,12 +64,6 @@ const listenOnFreePort = async (app: App, port: number, host: string): Promise<N
   throw new Error(`No free port between ${port} and ${port + MAX_PORT_ATTEMPTS - 1} on ${host}`);
 };
 
-const projectImportMap = async (projectDir: string, log?: ImportMapLog): Promise<ImportMap> => {
-  const built = buildImportMap(projectDir, log);
-  const html = await readFile(join(projectDir, "index.html"), "utf8").catch(() => "");
-  return mergeImportMaps(built, importmapFromHtml(html));
-};
-
 const routeFactories = async (ctx: CommandContext): Promise<RouteFactory[]> => {
   const out: RouteFactory[] = [];
   for (const route of await ctx.cli.loadRoutes()) if (typeof route === "function") out.push(route as RouteFactory);
@@ -93,7 +87,8 @@ export const startServer = async (ctx: CommandContext, args: ServeArgs): Promise
   const ephemeral = args.ephemeral === true;
   const namedTunnel = devTunnelOf(pkg);
   if (!ephemeral) await replaceStaleServe(projectDir);
-  const extension = new ServeExtension(projectDir, await projectImportMap(projectDir, ctx.log));
+  const packages = await LiveImportMap.open(projectDir, ctx.log);
+  const extension = new ServeExtension(projectDir, packages.map);
   await ctx.cli.extend("serve", extension);
   const basePort = resolvePort({ argsPort: args.port, pkgPort: devPortOf(pkg), env: ctx.env, fallback: extension.defaultPortValue() });
   const beforePayload = { ...extension.payload, projectDir, port: basePort, watch, ephemeral } as unknown as ServeBeforePayload;
@@ -159,7 +154,10 @@ export const startServer = async (ctx: CommandContext, args: ServeArgs): Promise
     watch,
     extension,
   });
-  extension.app.all("/*", async (c) => (await pipeline.handle(c)) ?? fail("Not found: " + c.path, 404));
+  extension.app.all("/*", async (c) => {
+    if (extname(c.path) === "") await packages.refresh();
+    return (await pipeline.handle(c)) ?? fail("Not found: " + c.path, 404);
+  });
   const based = withBasePaths(extension.app, extension.basePaths);
   const app = extension.redirects.length === 0 ? based : new App().all("/*", async (c) => (await based.handle(c)) ?? fail("Not found: " + c.path, 404));
   if (app !== based) for (const rule of extension.redirects) app.all(rule.from, (c) => redirect(`${rule.to}${c.search === "" ? "" : `?${c.search}`}`));
@@ -176,6 +174,7 @@ export const startServer = async (ctx: CommandContext, args: ServeArgs): Promise
         void ctx.cli.runHook("serve:file-changed", { ...extension.payload, path: event.path, type: event.type } as unknown as ServeFileChangedPayload);
       }, ctx.log),
     );
+    watchers.push(packages.watch(() => sockets.broadcast({ type: "file-changed", path: "package.json" })));
     for (const watched of extension.watches) {
       watchers.push(
         startWatcher(watched.dir, (event) => {
