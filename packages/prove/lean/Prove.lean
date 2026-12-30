@@ -624,12 +624,12 @@ theorem idiv_rem_sum (a b : Int) (ha : 0 ≤ a) (hb : 0 < b) : a.fdiv b + a.tmod
 
 /-- What grind learns about each quotient. -/
 theorem quot_facts (a b : Int) : b = 0
-    ∨ (0 < b ∧ quot a b = a / b ∧ b * quot a b ≤ a ∧ a < b * quot a b + b ∧ (0 ≤ a → 0 ≤ quot a b ∧ quot a b ≤ a) ∧ (a < 0 → a ≤ quot a b ∧ quot a b < 0))
+    ∨ (0 < b ∧ b * quot a b ≤ a ∧ a < b * quot a b + b ∧ (0 ≤ a → 0 ≤ quot a b ∧ quot a b ≤ a) ∧ (a < 0 → a ≤ quot a b ∧ quot a b < 0))
     ∨ (b < 0 ∧ (0 ≤ a → -a ≤ quot a b ∧ quot a b ≤ 0) ∧ (a ≤ 0 → 0 ≤ quot a b ∧ quot a b ≤ -a)) := by
   rcases Int.lt_trichotomy b 0 with h | h | h
   · exact .inr (.inr ⟨h, idiv_range a b h⟩)
   · exact .inl h
-  · exact .inr (.inl ⟨h, Int.fdiv_eq_ediv_of_nonneg a (by omega), idiv_facts a b h⟩)
+  · exact .inr (.inl ⟨h, idiv_facts a b h⟩)
 
 /-- What grind learns about each remainder. -/
 theorem left_facts (a b : Int) : (b = 0 ∧ left a b = a)
@@ -650,6 +650,10 @@ theorem quot_left (a b : Int) (ha : 0 ≤ a) (hb : 0 < b) : b * quot a b + left 
   ⟨((rem_facts a b hb).2.2.1 ha).2.2, idiv_rem_sum a b ha hb⟩
 
 grind_pattern quot_facts => quot a b
+/-- Division by a number that is written out is one Lean decides by itself. -/
+theorem quot_value (a b : Int) (h : 0 < b) : quot a b = a / b := Int.fdiv_eq_ediv_of_nonneg a (by omega)
+grind_pattern quot_value => quot a b where
+  is_value b
 grind_pattern left_facts => left a b
 grind_pattern quot_left => quot a b, left a b
 
@@ -800,6 +804,8 @@ grind_pattern joined_text => joined l by_
 /-- The whole numbers from `least` to `most`. -/
 @[grind] def IsWithin (least most z : Int) : Prop := least ≤ z ∧ z ≤ most
 
+@[grind] def peekAny (a : Array Any) (i : Int) : Any := if 0 ≤ i ∧ i < a.size then a[i.toNat]! else .undefined
+
 /-! ## The proof search -/
 open Lean Elab Tactic Meta
 
@@ -916,13 +922,43 @@ theorem within_mul (a b l h m n : Int) (ha : IsWithin l h a) (hb : IsWithin m n 
     omega
 grind_pattern within_mul => a * b, IsWithin l h a, IsWithin m n b
 
+theorem mul_gap (a b c : Int) (hc : 0 ≤ c) :
+    (a ≤ b → a * c ≤ b * c) ∧ (b ≤ a → b * c ≤ a * c) ∧ (a + 1 ≤ b → a * c + c ≤ b * c) ∧ (b + 1 ≤ a → b * c + c ≤ a * c) := by
+  have one : ∀ x : Int, (x + 1) * c = x * c + c := fun x => by rw [Int.add_mul, Int.one_mul]
+  refine ⟨fun h => Int.mul_le_mul_of_nonneg_right h hc, fun h => Int.mul_le_mul_of_nonneg_right h hc, fun h => ?_, fun h => ?_⟩
+  · rw [← one]; exact Int.mul_le_mul_of_nonneg_right h hc
+  · rw [← one]; exact Int.mul_le_mul_of_nonneg_right h hc
+/-- How two products with one side in common stand to each other, for a proof about pages, rows and steps. -/
+theorem products (a b c : Int) (hc : 0 ≤ c) :
+    (a ≤ b → a * c ≤ c * b) ∧ (b ≤ a → c * b ≤ a * c) ∧ (a + 1 ≤ b → a * c + c ≤ c * b) ∧ (b + 1 ≤ a → c * b + c ≤ a * c)
+      ∧ (a + b ≤ 0 → a * c + c * b ≤ 0) ∧ (0 ≤ a + b → 0 ≤ a * c + c * b) ∧ (a + b + 1 ≤ 0 → a * c + c * b + c ≤ 0) ∧ (1 ≤ a + b → c ≤ a * c + c * b) := by
+  rw [Int.mul_comm c b]
+  have g := mul_gap a b c hc
+  have n := mul_gap a (-b) c hc
+  rw [Int.neg_mul] at n
+  refine ⟨g.1, g.2.1, g.2.2.1, g.2.2.2, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+  · have := n.1 (by omega); omega
+  · have := n.2.1 (by omega); omega
+  · have := n.2.2.1 (by omega); omega
+  · have := n.2.2.2 (by omega); omega
+
+theorem products' (a b c : Int) (hc : 0 ≤ c) :
+    (a ≤ b → c * a ≤ c * b) ∧ (b ≤ a → c * b ≤ c * a) ∧ (a + 1 ≤ b → c * a + c ≤ c * b) ∧ (b + 1 ≤ a → c * b + c ≤ c * a) := by
+  rw [Int.mul_comm c a, Int.mul_comm c b]; exact mul_gap a b c hc
+namespace Products
+scoped grind_pattern mul_gap => a * c, b * c
+scoped grind_pattern products => a * c, c * b
+scoped grind_pattern products' => c * a, c * b
+end Products
+
 /-- Proves that a product is exact from how large its two sides can be. -/
 macro "js_mul" : tactic => `(tactic| first
   | exact mul_exact 94906265 94906265 _ _ (by grind) (by grind) (by decide)
   | exact mul_exact 4294967296 2097151 _ _ (by grind) (by grind) (by decide)
   | exact mul_exact 2097151 4294967296 _ _ (by grind) (by grind) (by decide)
   | exact mul_exact 8796093022207 1024 _ _ (by grind) (by grind) (by decide)
-  | exact mul_exact 1024 8796093022207 _ _ (by grind) (by grind) (by decide))
+  | exact mul_exact 1024 8796093022207 _ _ (by grind) (by grind) (by decide)
+  | open Products in grind)
 
 /-- Splits a goal's facts about loops and strings into plain ones. -/
 macro "js_letters" : tactic => `(tactic| simp only [js_text, text, letters, Nat.reduceMod, Nat.reduceDiv, Nat.cast_ofNat] at *)

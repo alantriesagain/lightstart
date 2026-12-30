@@ -290,7 +290,6 @@ export const createSource = (project: Project): Source => {
     if (!isPlainName(name)) throw new Refusal(host, "this name has letters Lean cannot hold");
     if (node.asteriskToken !== undefined) throw new Refusal(host, "a generator is not supported");
     if (node.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword) === true) throw new Refusal(host, "an `async` function is not supported");
-    if ((node.typeParameters?.length ?? 0) > 0) throw new Refusal(host, "a function with type parameters is not supported yet");
     const base = reading(parsed);
     const nameFor = base.name;
     const loops: Loop[] = [];

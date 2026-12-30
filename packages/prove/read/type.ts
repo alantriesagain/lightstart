@@ -125,7 +125,7 @@ const readUnion = (node: ts.UnionTypeNode, at: ts.Node, reading: TypeReading): T
     const type = readType(part, at, reading);
     if ((found.kind === "record" || (found.kind === "maybe" && found.of.kind === "record")) && (type.kind === "maybe" ? type.of : type).kind === "record") throw new Refusal(node, "a union of objects is not supported yet");
     const joined = join(found, type);
-    if (joined === null || (joined.kind === "any" && type.kind !== "any")) throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
+    if (joined === null) throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
     found = joined;
   }
   return found;
@@ -291,6 +291,19 @@ const readConstantItems = (node: ts.TypeQueryNode, reading: TypeReading): Type |
   return words.includes(null) ? null : { kind: "text", values: words.filter((word) => word !== null) };
 };
 
+/**
+ * What a function's own type parameter stands for: what it extends, or a value
+ * nothing is known of. A proof for every such value holds for each type given.
+ */
+const parameterOf = (name: string, node: ts.Node, at: ts.Node, reading: TypeReading): Type | null => {
+  for (let own: ts.Node | undefined = node.parent; own !== undefined; own = own.parent) {
+    const declared = ts.isJSDoc(own) ? (own.tags ?? []).flatMap((tag) => (ts.isJSDocTemplateTag(tag) ? [...tag.typeParameters] : [])) : ts.isFunctionLike(own) ? (own.typeParameters ?? []) : [];
+    const found = declared.find((parameter) => parameter.name.text === name);
+    if (found !== undefined) return found.constraint === undefined ? ANY : readType(found.constraint, at, reading);
+  }
+  return null;
+};
+
 /** `Range<0, 100>` */
 const readRange = (node: ts.TypeReferenceNode | ts.ImportTypeNode): Type => {
   const [least, most] = (node.typeArguments ?? []).map((part) => Number(part.getText()));
@@ -365,8 +378,8 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
   }
   if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
     const name = node.typeName.text;
-    const parameter = reading.parameters?.get(name);
-    if (parameter !== undefined) return parameter;
+    const parameter = reading.parameters?.get(name) ?? parameterOf(name, node, at, reading);
+    if (parameter !== null) return parameter;
     if (isInt(name, reading)) return INT;
     if (name === "Range" && reading.project.find(reading.parsed, name, "type") === null) return readRange(node);
     const found = reading.project.find(reading.parsed, name, "type");

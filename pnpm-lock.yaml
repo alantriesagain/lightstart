@@ -213,6 +213,9 @@ importers:
       '@lightstart/dev':
         specifier: workspace:*
         version: link:../dev
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
@@ -278,6 +281,9 @@ importers:
       '@lightstart/app':
         specifier: workspace:*
         version: link:../app
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/sqlite':
         specifier: workspace:*
         version: link:../sqlite
@@ -421,6 +427,9 @@ importers:
       '@lightstart/light':
         specifier: workspace:*
         version: link:../light
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5

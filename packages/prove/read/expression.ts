@@ -302,7 +302,6 @@ const peek = (of: Expression, index: Expression, node: ts.Node, back: boolean): 
   const type = typeOf(of);
   if (type.kind !== "list" && type.kind !== "text") throw new Refusal(node, `this must be an array, and it is ${describe(type)}`);
   const item = type.kind === "text" ? TEXT : type.item;
-  if (item.kind === "any") throw new Refusal(node, "an array of unknown values cannot be read by index yet");
   return { kind: "peek", of, index, back, type: maybe(item, { undefined: true }) };
 };
 

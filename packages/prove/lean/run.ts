@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The Lean this version of the tool is made for; a proof is checked by no other. */
@@ -62,7 +62,7 @@ export const prepareLibrary = async (lean: Lean): Promise<string> => {
   if (existsSync(compiled)) return folder;
   mkdirSync(folder, { recursive: true });
   const own = join(folder, `Prove.${String(process.pid)}.olean`);
-  const { code, out } = await start(lean.command, [...lean.before, "-o", own, library]);
+  const { code, out } = await start(lean.command, [...lean.before, "-o", own, basename(library)], { cwd: dirname(library) });
   if (code !== 0) throw new Error(`the Lean library did not compile:\n${out}`);
   renameSync(own, compiled);
   return folder;

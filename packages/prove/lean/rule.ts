@@ -118,7 +118,7 @@ export const createRules = (types: Types): Rules => {
     const index = value(e.index, names);
     const at = e.back ? `(Js.fromEnd ${of} ${index})` : index;
     const from = typeOf(e.of);
-    return from.kind === "text" ? `(Js.peekLetter ${of} ${at})` : from.kind === "list" && from.item.kind === "maybe" ? `(Js.peekIn ${of} ${at})` : `(Js.peek ${of} ${at})`;
+    return from.kind === "text" ? `(Js.peekLetter ${of} ${at})` : from.kind === "list" && from.item.kind === "any" ? `(Js.peekAny ${of} ${at})` : from.kind === "list" && from.item.kind === "maybe" ? `(Js.peekIn ${of} ${at})` : `(Js.peek ${of} ${at})`;
   };
 
   const value = (e: Expression, names: Names = sameNames): string => {

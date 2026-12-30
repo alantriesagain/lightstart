@@ -26,7 +26,6 @@ const CASES: Array<[string, string, string]> = [
   ["an assignment inside an expression", "(a: Int): Int { let b = 0; return (b = a); }", "statement of its own"],
   ["a number too large", "(a: Int): Int { return 9007199254740993; }", "exactly"],
   ["a change to the caller's object", "(a: { b: Int }): Int { a.b = 1; return a.b; }", "{ ...a }"],
-  ["a type parameter", "<T>(a: T): T { return a; }", "type parameters"],
   ["a union of objects", '(a: { k: "x"; v: Int } | { k: "y" }): Int { return 0; }', "union of objects"],
   ["a map", "(a: Map<string, Int>): Int { return a.size; }", "type `Map<string, Int>`"],
   ["a function that gives a function", "(a: Int): (b: Int) => Int { return (b) => b; }", "type `(b: Int) => Int`"],

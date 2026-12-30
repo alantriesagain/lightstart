@@ -1,5 +1,5 @@
 import { idiv, max, min } from "@lightstart/prove";
-import type { Int } from "@lightstart/prove";
+import type { Int, Range } from "@lightstart/prove";
 
 /** Names Lean uses for itself, and one name declared twice. @proven */
 export function names(k: Int, s: Int, end: Int[]): Int {
@@ -84,3 +84,16 @@ export function careless(list: Int[], i: Int, by: Int): Int {
   for (const item of copy) total += item;
   return idiv(total, by) - i;
 }
+
+/** @proven */
+export const page = <T>(rows: T[], from: Range<0, 1000000>, size: Range<1, 1000>): T[] => rows.slice(from, from + size);
+
+/** @proven */
+export const lastOf = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
+
+/** @proven */
+export const oldest = <P extends { age: Int }>(people: P[]): Int => {
+  let most = 0;
+  for (const { age } of people) if (age > most) most = age;
+  return most;
+};
