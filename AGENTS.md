@@ -116,7 +116,9 @@ A new module is its own scoped package, `@lightstart/<name>` in `packages/<name>
 
 ## Workflow
 
-A big change reaches `main` through an issue and a pull request on GitHub, so each one is visible and linked to why it was made. A change is big when it adds a package or a module, changes or removes a public API, moves code across packages, needs another repository to follow, or spans more than a few files. A small change (a typo, a doc fix, a fix confined to a file or two with its test) is committed on `main` directly.
+Most changes are committed on `main` directly, in the `<area>: <summary>` form, once their gates pass: fixes, tests, docs, and features in the packages or the terminal host, however many files they touch.
+
+A design or architectural change to light itself goes through an issue and a pull request on GitHub, so the decision is visible and linked to why it was made. That is a change to how light works or how apps are written on it: a new concept or convention, a public API of `@lightstart/light` or `@lightstart/app` changed or removed, responsibilities moved between packages, or a break other repositories have to follow. Adding to an API without changing what is there is not one. For such a change:
 
 1. Open an issue first: what changes and why, and what is left for later.
 2. Branch from the latest `origin/main` in a worktree of its own (`git fetch origin && git worktree add -b <area>/<name> ../light-<name> origin/main`), never by switching the main checkout. Commits keep the `<area>: <summary>` form.
