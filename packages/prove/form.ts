@@ -21,7 +21,8 @@ export type Type =
   /** `closed` names the fields the source has and the tool cannot read, with the reason. */
   | { kind: "record"; name: string; tuple: boolean; fields: Field[]; closed: Map<string, string> }
   | { kind: "table"; item: Type }
-  | { kind: "any" }
+  /** `whole` tries no decimal for a value the survey takes for a whole number. */
+  | { kind: "any"; whole?: true }
   | { kind: "never" };
 
 /** The kinds of `Type`, for a type that is always one of them. */

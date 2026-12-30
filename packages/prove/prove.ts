@@ -87,7 +87,7 @@ const HARMS: Record<string, (text: string) => string> = {
   inexact: (text) => `\`${text}\` leaves the exact whole-number range`,
   outside: (text) => `\`${text}\` reads or writes outside the array or string`,
   zero: (text) => `\`${text}\` divides by zero`,
-  missing: (text) => `\`${text}\` is not there`,
+  missing: (text) => `\`${text}\` is not there, or is not what the code takes it for`,
   cast: (text) => `\`${text}\` is not what its cast or type says`,
   inherited: (text) => `\`${text}\` reads what every object inherits`,
   thrown: (text) => `\`${text}\` is reached`,

@@ -35,7 +35,7 @@ export default defineCommand({
     test: { flag: true, description: "Try many inputs without Lean; nothing is proven" },
     binary: { flag: true, description: "Also compile the functions with scriptc and compare what the native binary answers with what Node answers" },
     fresh: { flag: true, description: "Prove everything again, without the results recorded in proofs.json" },
-    survey: { flag: true, description: "Try every function as it stands, marked or not, and list the ones an input breaks" },
+    survey: { flag: true, description: "Try many inputs on every function as it stands, marked or not and without Lean, and list the ones an input breaks" },
   },
   async run(ctx, args) {
     const { paths } = args;
@@ -45,13 +45,14 @@ export default defineCommand({
       ctx.log.log("No function is marked @proven or @requires, and there is no proof file.");
       return 0;
     }
-    const lean = args.test ? null : await findLean();
+    const quick = args.test || args.survey;
+    const lean = quick ? null : await findLean();
     const scriptc = args.binary ? findScriptc(sources[0] ?? base) : null;
     if (args.binary && scriptc === null) {
       ctx.log.log("The project has no scriptc, so there is no binary to compare. Add it with: pnpm add -D scriptc");
       return 1;
     }
-    const records = args.test || args.survey ? null : openRecords(args.fresh);
+    const records = quick ? null : openRecords(args.fresh);
     const all: Result[] = [];
     for (let i = 0; i < sources.length; i += AT_ONCE) {
       const group = sources.slice(i, i + AT_ONCE);
@@ -64,10 +65,11 @@ export default defineCommand({
     }
     records?.save();
     ctx.log.log(`\n${summaryLine(all)}`);
-    if (!args.test && lean === null && all.some((result) => result.outcome === "tested")) {
+    if (!quick && lean === null && all.some((result) => result.outcome === "tested")) {
       ctx.log.log(`Lean ${LEAN_VERSION} is not installed, so what proofs.json does not already hold was not proven. Install it from https://lean-lang.org/install, or use --test to only try inputs.`);
       return 1;
     }
+    if (args.survey) return all.some((result) => result.outcome === "broken") ? 1 : 0;
     return all.every((result) => result.outcome === "proven" || (args.test && result.outcome === "tested")) ? 0 : 1;
   },
 });

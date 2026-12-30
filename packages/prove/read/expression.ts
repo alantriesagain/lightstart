@@ -390,6 +390,14 @@ const readPattern = (node: ts.Expression): RegExp => {
   return new RegExp(text.slice(1, end), text.slice(end + 1));
 };
 
+/** Where a slice of `of` ends: for undefined, as when it is left out, at the end of `of`. */
+const readEnd = (node: ts.Expression, of: Expression, reading: Reading): Expression => {
+  const value = readExpression(node, reading);
+  const type = typeOf(value);
+  if (type.kind !== "maybe" || type.of.kind !== "int" || type.null) return readInt(node, reading);
+  return { kind: "choose", test: missing(value, "undefined"), yes: { kind: "length", of }, no: unwrap(value, node, reading), type: INT };
+};
+
 const readTextMethod = (method: string, node: ts.CallExpression, of: Expression, reading: Reading): Expression | null => {
   const text = (i: number): Expression => readExpression(node.arguments[i] ?? node, reading, TEXT);
   if (method in HIDDEN) {
@@ -567,11 +575,11 @@ const readCall = (node: ts.CallExpression, reading: Reading, want: Type | null):
     const type = typeOf(of);
     if (name === "slice" && (type.kind === "text" || type.kind === "list")) {
       const [from, to] = argumentsOf(node, 0, 2);
-      return { kind: "slice", of, from: from === undefined ? { kind: "int", value: 0 } : readInt(from, reading), to: to === undefined ? null : readInt(to, reading), swaps: false, type: type.kind === "text" ? TEXT : type };
+      return { kind: "slice", of, from: from === undefined ? { kind: "int", value: 0 } : readInt(from, reading), to: to === undefined ? null : readEnd(to, of, reading), swaps: false, type: type.kind === "text" ? TEXT : type };
     }
     if (name === "substring" && type.kind === "text") {
       const [from, to] = argumentsOf(node, 1, 2);
-      return { kind: "slice", of, from: readInt(from ?? node, reading), to: to === undefined ? null : readInt(to, reading), swaps: true, type: TEXT };
+      return { kind: "slice", of, from: readInt(from ?? node, reading), to: to === undefined ? null : readEnd(to, of, reading), swaps: true, type: TEXT };
     }
     if (name === "at" && (type.kind === "text" || type.kind === "list")) return peek(of, readInt(argumentsOf(node, 1)[0] ?? node, reading), node, true);
     if ((name === "toString" || name === "toFixed") && type.kind === "int" && node.arguments.length === 0) return shown(of, node);

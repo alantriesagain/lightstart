@@ -79,7 +79,7 @@ const small = (type: Type, hints: Hints, depth: number): Value[] => {
     case "maybe":
       return [...(type.undefined ? [undefined] : []), ...(type.null ? [null] : []), ...small(type.of, hints, depth)];
     case "any":
-      return [undefined, null, false, true, 0n, 1n, "", "a", 0.5, Number.NaN, ...hints.texts.slice(0, 6), []];
+      return [undefined, null, false, true, 0n, 1n, "", "a", ...(type.whole === true ? [] : [0.5, Number.NaN]), ...hints.texts.slice(0, 6), []];
     case "list": {
       const items = small(type.item, hints, depth + 1).slice(0, 5);
       const at = (i: number): Value => items[i % items.length];
@@ -130,7 +130,7 @@ export function* inputsFor(parameters: Variable[], seed: number, hints: Hints): 
         if (below(3) > 0) return make(type.of, depth);
         return type.null && (!type.undefined || below(2) === 0) ? null : type.undefined ? undefined : make(type.of, depth);
       case "any":
-        return pick<() => Value>([int, text, () => below(2) === 0, () => null, () => undefined, () => random() * 100, () => []])();
+        return pick<() => Value>([int, text, () => below(2) === 0, () => null, () => undefined, type.whole === true ? int : () => random() * 100, () => []])();
       case "list": {
         const length = below(3) === 0 ? below(depth === 0 ? 40 : 8) : below(6);
         const near = type.item.kind === "int" && type.item.values === null && type.item.range === undefined && below(2) === 0;

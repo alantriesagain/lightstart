@@ -123,6 +123,8 @@ export const limited = (type: Type, size: number): Type => {
       return { ...type, of: limited(type.of, size) };
     case "record":
       return { ...type, fields: type.fields.map((field) => ({ ...field, type: limited(field.type, size) })) };
+    case "any":
+      return { ...type, whole: true };
     default:
       return type;
   }

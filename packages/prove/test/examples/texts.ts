@@ -1,4 +1,4 @@
-import type { Int } from "@lightstart/prove";
+import type { Int, Range } from "@lightstart/prove";
 
 const SEPARATOR = "::";
 const LEVELS = ["low", "middle", "high"] as const;
@@ -73,3 +73,6 @@ export const slug = (title: string): string =>
     .split(" ")
     .filter((word) => word !== "")
     .join("-");
+
+/** An end that is undefined is the end of the text. @proven */
+export const shortened = (text: string, most: Range<0, 1000> | undefined): string => text.slice(0, most ? most + 1 : undefined).substring(0, most);

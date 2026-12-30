@@ -41,7 +41,7 @@ if (lean === null) {
     return `${String(results.length)} ${left.join("; ")}`;
   };
   const [texts, objects, loops, numbers] = await Promise.all([all("texts.ts"), all("objects.ts"), all("loops.ts"), all("numbers.ts")]);
-  eq("code on strings is proven", texts, "17 ");
+  eq("code on strings is proven", texts, "18 ");
   eq("code on objects, missing values and unknown ones is proven", objects, "26 ");
   eq("loops of every kind are proven with no rule", loops, "9 ");
   eq("arithmetic of 32 bits and rounding is proven", numbers, "7 ");
