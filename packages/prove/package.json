@@ -1,0 +1,55 @@
+{
+  "name": "@lightstart/prove",
+  "version": "0.1.0",
+  "description": "Proofs for small TypeScript and JavaScript functions: safety from one tag, theorems written like tests, checked by Lean.",
+  "type": "module",
+  "types": "./index.ts",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://lightstart.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alantriesagain/light.git",
+    "directory": "packages/prove"
+  },
+  "bugs": {
+    "url": "https://github.com/alantriesagain/light/issues"
+  },
+  "keywords": [
+    "proof",
+    "lean",
+    "theorem",
+    "verification",
+    "testing",
+    "light"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.ts",
+    "form.ts",
+    "prove.ts",
+    "report.ts",
+    "read/",
+    "try/",
+    "lean/",
+    "cli/",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@lightstart/cli": "workspace:*",
+    "typescript": "^6.0.3"
+  },
+  "devDependencies": {
+    "@lightstart/test": "workspace:*",
+    "@types/node": "^26.6.5"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
