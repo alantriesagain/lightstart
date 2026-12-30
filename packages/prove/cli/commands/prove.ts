@@ -12,10 +12,12 @@ import { LEAN_VERSION, findLean } from "../../lean/run.ts";
 import { mentionsProofs, proofFileOf, proveFile } from "../../prove.ts";
 import type { Result } from "../../prove.ts";
 import { findScriptc } from "../../try/binary.ts";
+import { openRecords } from "../../record.ts";
 import { reportLines, summaryLine } from "../../report.ts";
 
 const SOURCE = /\.[cm]?[jt]s$/;
-const SKIPPED = new Set(["node_modules", "dist", "build", "out"]);
+/** Folders a search leaves out: what is not the project's own source, and tests. */
+const SKIPPED = new Set(["node_modules", "dist", "build", "out", "test", "tests", "fixtures"]);
 
 /** Lean needs about a gigabyte for each file it checks. */
 const AT_ONCE = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
@@ -27,11 +29,12 @@ const sourcesIn = (path: string, survey: boolean): string[] => {
 
 export default defineCommand({
   description: "Prove the functions marked @proven or @requires and the theorems of their .proof.ts files, with Lean checking each proof; --test only tries inputs",
-  usage: "light prove [paths...] [--test] [--survey] [--binary]",
+  usage: "light prove [paths...] [--test] [--survey] [--binary] [--fresh]",
   args: {
     paths: { positional: true, rest: true, description: "Files or folders (default: the project)" },
     test: { flag: true, description: "Try many inputs without Lean; nothing is proven" },
     binary: { flag: true, description: "Also compile the functions with scriptc and compare what the native binary answers with what Node answers" },
+    fresh: { flag: true, description: "Prove everything again, without the results recorded in proofs.json" },
     survey: { flag: true, description: "Try every function as it stands, marked or not, and list the ones an input breaks" },
   },
   async run(ctx, args) {
@@ -48,19 +51,21 @@ export default defineCommand({
       ctx.log.log("The project has no scriptc, so there is no binary to compare. Add it with: pnpm add -D scriptc");
       return 1;
     }
+    const records = args.test || args.survey ? null : openRecords(args.fresh);
     const all: Result[] = [];
     for (let i = 0; i < sources.length; i += AT_ONCE) {
       const group = sources.slice(i, i + AT_ONCE);
-      const found = await Promise.all(group.map((source) => proveFile(source, lean, { survey: args.survey, scriptc })));
+      const found = await Promise.all(group.map((source) => proveFile(source, lean, { survey: args.survey, scriptc, records })));
       for (const [j, results] of found.entries()) {
         const told = args.survey ? results.filter((result) => result.outcome === "broken") : results;
         all.push(...results);
         if (told.length > 0) ctx.log.log(reportLines(group[j] ?? "", told, base).join("\n"));
       }
     }
+    records?.save();
     ctx.log.log(`\n${summaryLine(all)}`);
-    if (!args.test && lean === null) {
-      ctx.log.log(`Lean ${LEAN_VERSION} is not installed, so nothing was proven. Install it from https://lean-lang.org/install, or use --test to only try inputs.`);
+    if (!args.test && lean === null && all.some((result) => result.outcome === "tested")) {
+      ctx.log.log(`Lean ${LEAN_VERSION} is not installed, so what proofs.json does not already hold was not proven. Install it from https://lean-lang.org/install, or use --test to only try inputs.`);
       return 1;
     }
     return all.every((result) => result.outcome === "proven" || (args.test && result.outcome === "tested")) ? 0 : 1;

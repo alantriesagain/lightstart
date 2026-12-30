@@ -1,0 +1,17 @@
+{
+  "server/permissions.ts": {
+    "hash": "1e59c389b0df08f059a06d01f66ff771",
+    "proven": [
+      "permissionFor",
+      "publicFields",
+      "check",
+      "\"an anonymous caller needs a public operation\"",
+      "\"an anonymous caller reads only the public fields\"",
+      "\"none refuses everyone but an admin\"",
+      "\"an owner reaches only their own rows\"",
+      "\"an owner signs what they create\"",
+      "\"an admin is never limited\"",
+      "\"a refusal carries nothing\""
+    ]
+  }
+}

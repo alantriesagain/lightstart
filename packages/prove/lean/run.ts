@@ -5,7 +5,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,13 +54,23 @@ export const findLean = async (): Promise<Lean | null> => {
 
 const cacheRoot = (): string => process.env["LIGHT_PROVE_CACHE"] ?? join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "lightstart", "prove");
 
+/** Stands for the version of Lean and the library: a proof checked under one key may not hold under another. */
+export const libraryKey = (): string => createHash("sha256").update(LEAN_VERSION).update(readFileSync(library)).digest("hex").slice(0, 16);
+
+const DAY = 86400000;
+
+/** Removes the folders of runs that were stopped before they could remove their own. */
+const sweep = (root: string): void => {
+  for (const name of readdirSync(root)) if (name.startsWith("run-") && Date.now() - statSync(join(root, name)).mtimeMs > DAY) rmSync(join(root, name), { recursive: true, force: true });
+};
+
 /** The folder that holds the compiled library, compiling it the first time. */
 export const prepareLibrary = async (lean: Lean): Promise<string> => {
-  const key = createHash("sha256").update(LEAN_VERSION).update(readFileSync(library)).digest("hex").slice(0, 16);
-  const folder = join(cacheRoot(), key);
+  const folder = join(cacheRoot(), libraryKey());
   const compiled = join(folder, "Prove.olean");
   if (existsSync(compiled)) return folder;
   mkdirSync(folder, { recursive: true });
+  sweep(cacheRoot());
   const own = join(folder, `Prove.${String(process.pid)}.olean`);
   const { code, out } = await start(lean.command, [...lean.before, "-o", own, basename(library)], { cwd: dirname(library) });
   if (code !== 0) throw new Error(`the Lean library did not compile:\n${out}`);

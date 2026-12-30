@@ -7,10 +7,12 @@ import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Fn, Place, Refused, Theorem, Unit } from "./form.ts";
-import { checkLean } from "./lean/run.ts";
+import { checkLean, libraryKey } from "./lean/run.ts";
 import type { Checked, Gap, Lean } from "./lean/run.ts";
 import { FIRST_FACT, reachedBy, writeUnit } from "./lean/write.ts";
 import type { Written } from "./lean/write.ts";
+import { hashOf } from "./record.ts";
+import type { Records } from "./record.ts";
 import { createProject } from "./read/project.ts";
 import { limited } from "./read/types.ts";
 import { readProof, readSubjects } from "./read/proof.ts";
@@ -53,6 +55,8 @@ export interface ReadOptions {
   survey?: boolean;
   /** The scriptc that compiles the functions, to compare the binary with Node. */
   scriptc?: string | null;
+  /** The proofs recorded before: Lean is not asked again for those that still hold, and new ones are added. */
+  records?: Records | null;
 }
 
 /** The largest number a survey tries: a function that states no limit is not blamed for sums beyond 2^53. */
@@ -230,7 +234,14 @@ export const proveFile = async (source: string, lean: Lean | null, options: Read
   }
   for (const theorem of unit.theorems) record(theorem, "theorem", theorem.title, tryTheorem(theorem));
 
+  const { records } = options;
+  const all = [...results.values()];
+  const keyOf = (result: Result): string => (result.kind === "theorem" ? `"${result.name}"` : result.name);
+  const hash = records ? hashOf(writeUnit(unit).text, libraryKey()) : "";
+  const before = records?.read(source, hash);
+  if (before !== undefined) for (const result of all) if (result.outcome === "tested" && before.has(keyOf(result))) result.outcome = "proven";
   if (lean !== null) await proveAll(source, unit, lean, results, placeAt);
+  if (records && (lean !== null || all.some((result) => result.outcome === "proven"))) records.write(source, { hash, proven: all.map(keyOf).filter((key) => all.every((result) => keyOf(result) !== key || result.outcome === "proven")) });
   if (typeof options.scriptc === "string") await compareAll(source, unit.asked.filter((fn) => typeof real[fn.name] === "function"), options.scriptc, results);
   return [...results.values(), ...refused];
 };

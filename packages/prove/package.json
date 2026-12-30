@@ -29,6 +29,7 @@
     "index.ts",
     "form.ts",
     "prove.ts",
+    "record.ts",
     "report.ts",
     "read/",
     "try/",
