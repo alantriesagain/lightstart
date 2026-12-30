@@ -25,8 +25,21 @@ export class Palette {
   warn = "#e5c07b";
   /** The agent's own work and the session's marks: thinking, compacting, a subagent, a commit. */
   think = "#c678dd";
-  /** What can be followed or is shown: headings, links, the shown tab, a renamed file. */
+  /** What can be followed or is shown: links, the shown tab, a renamed file. */
   link = "#61afef";
+  /** Headings by level. */
+  heading1 = "#ff9ed2";
+  heading2 = "#c3a6ff";
+  heading3 = "#7fd6e8";
+  heading4 = "#a9b8d8";
+  heading5 = "#98a2b8";
+  heading6 = "#868e9e";
+  /** Strong text in prose. */
+  strong = "#ffd787";
+  /** Emphasized text in prose. */
+  em = "#a5d6a7";
+  /** Underlined text in prose. */
+  underline = "#7fe0c8";
   /** Code in prose, a command, and a code block's band. */
   code = "#d19a66";
   codeBg = "#1b1d26";
@@ -82,6 +95,17 @@ export class Palette {
     const light = 0.299 * r + 0.587 * g + 0.114 * b > 128;
     this.surface = light ? mixHex("#000000", background, 0.1) : mixHex("#ffffff", background, 0.12);
     return light;
+  }
+
+  /** A heading's color for `level`, clamped to 1 through 6. */
+  headingOf(level: number): string {
+    const n = Math.max(1, Math.min(6, Math.floor(level)));
+    if (n === 1) return this.heading1;
+    if (n === 2) return this.heading2;
+    if (n === 3) return this.heading3;
+    if (n === 4) return this.heading4;
+    if (n === 5) return this.heading5;
+    return this.heading6;
   }
 
   /** Pane `id`'s accent. */

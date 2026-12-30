@@ -3,13 +3,16 @@
  * rendered on its own (a soft break starts a new line, as Claude writes one paragraph per line):
  * headings bold and colored, list items with a bullet and a hanging indent, quotes behind a bar,
  * fenced code on a tinted background wrapped onto continuation rows, tables in columns (table.ts),
- * rules as a line; inline code, bold, italic, links, images, wiki links and raw HTML styled. Raw HTML stays
- * text.
+ * rules as a line; inline code, bold, italic, underline, links, images, wiki links and raw HTML
+ * styled, with `<u>` and `<ins>` drawing underlined. Raw HTML stays text otherwise.
+ *
+ * Each line also carries what a copy needs: runs mark their Markdown styles, decoration runs carry
+ * their Markdown source, and code blocks, tables, rules and images carry a shared `LineBlock`.
  *
  * A label goes as it is on a first line that is not a wrapped paragraph (a fence, a rule).
  */
 import { palette } from "@lightstart/tui/palette.ts";
-import { Line, LineImage, Run } from "@lightstart/light/native/tui/lines.ts";
+import { Line, LineBlock, LineImage, Run } from "@lightstart/light/native/tui/lines.ts";
 import type { ImageGraphic } from "@lightstart/light/native/tui/graphics.ts";
 import { expandTabs, wrap } from "@lightstart/tui/text.ts";
 import { graphemes, graphemeWidth, stringWidth } from "@lightstart/light/native/tui/width.ts";
@@ -86,14 +89,54 @@ const imageAllowed = (src: string): boolean => {
   return m === null || /^https?:$/i.test(m[0]);
 };
 
-const makeRun = (text: string, fg: string, bold: boolean, italic: boolean, underline: boolean, dim: boolean, href: string, target = ""): Run => {
-  const r = new Run(text, fg);
-  r.bold = bold;
-  r.italic = italic;
-  r.underline = underline;
-  r.dim = dim;
-  r.href = href;
-  r.target = target;
+/** The Markdown inline styles and state while one line's inlines are drawn. */
+class Style {
+  fg = "";
+  heading = false;
+  baseBold = false;
+  strong = false;
+  em = false;
+  struck = false;
+  under = false;
+  linked = false;
+  extraDim = false;
+  href = "";
+}
+
+const styled = (s: Style, change: (c: Style) => void): Style => {
+  const c = new Style();
+  c.fg = s.fg;
+  c.heading = s.heading;
+  c.baseBold = s.baseBold;
+  c.strong = s.strong;
+  c.em = s.em;
+  c.struck = s.struck;
+  c.under = s.under;
+  c.linked = s.linked;
+  c.extraDim = s.extraDim;
+  c.href = s.href;
+  change(c);
+  return c;
+};
+
+const colorOf = (s: Style, code: boolean): string => {
+  if (code) return palette.code;
+  if (s.linked) return palette.link;
+  if (s.heading) return s.fg;
+  if (s.strong || s.baseBold) return palette.strong;
+  if (s.em) return palette.em;
+  if (s.under) return palette.underline;
+  return s.fg;
+};
+
+const makeRun = (text: string, s: Style, code = false): Run => {
+  const r = new Run(text, colorOf(s, code));
+  r.bold = s.baseBold || s.strong;
+  r.italic = s.em;
+  r.underline = !code && (s.linked || s.under);
+  r.dim = s.struck || s.extraDim;
+  r.href = s.href;
+  r.marks = (s.strong ? "b" : "") + (s.em ? "i" : "") + (s.struck ? "s" : "") + (s.under ? "u" : "") + (code ? "c" : "");
   return r;
 };
 
@@ -109,34 +152,85 @@ class ImageRef {
   }
 }
 
-const addInline = (out: Run[], nodes: Inline[], fg: string, bold: boolean, italic: boolean, underline: boolean, dim: boolean, href: string, refs: ImageRef[] | null = null): void => {
-  for (const node of nodes) {
-    if (node instanceof Strong) addInline(out, node.children, fg, true, italic, underline, dim, href, refs);
-    else if (node instanceof Em) addInline(out, node.children, fg, bold, true, underline, dim, href, refs);
-    else if (node instanceof Del) addInline(out, node.children, fg, bold, italic, underline, true, href, refs);
-    else if (node instanceof Text) out.push(makeRun(node.text, fg, bold, italic, underline, dim, href));
-    else if (node instanceof CodeSpan) out.push(makeRun(node.text, palette.code, bold, italic, false, dim, href));
-    else if (node instanceof Link) addInline(out, node.children, palette.link, bold, italic, true, dim, targetOf(node.href), refs);
-    else if (node instanceof Image) {
-      if (refs !== null && imageAllowed(node.href)) refs.push(new ImageRef(node.href, node.alt, href));
-      else out.push(makeRun(node.alt, fg, bold, italic, underline, dim, href, imageAllowed(node.href) ? node.href : ""));
+/** The tag an InlineHtml node names when it is a bare `<u>`, `<ins>` or their closing tag; else "". */
+const underlineTag = (node: Inline, close: boolean): string => {
+  if (!(node instanceof InlineHtml)) return "";
+  const m = close ? /^<\/(u|ins)>$/i.exec(node.text) : /^<(u|ins)>$/i.exec(node.text);
+  return m !== null ? m[1].toLowerCase() : "";
+};
+
+/** The matching closing `</u>` or `</ins>` for an opening tag at `start` among its siblings, or -1. */
+const underlineClose = (nodes: Inline[], start: number, tag: string): number => {
+  let depth = 1;
+  for (let i = start + 1; i < nodes.length; i++) {
+    const open = underlineTag(nodes[i], false);
+    if (open === tag) depth++;
+    const close = underlineTag(nodes[i], true);
+    if (close === tag) {
+      depth--;
+      if (depth === 0) return i;
     }
-    else if (node instanceof WikiLink) out.push(makeRun(node.display, fg, bold, italic, underline, dim, href));
-    else if (node instanceof FootnoteRef) out.push(makeRun("[" + node.number + "]", palette.dim, bold, italic, underline, true, href));
-    else if (node instanceof InlineHtml) out.push(makeRun(node.text, fg, bold, italic, underline, dim, href));
-    else if (node instanceof HardBreak) out.push(makeRun("\n", fg, bold, italic, underline, dim, href));
-    else if (node instanceof SoftBreak) out.push(makeRun("\n", fg, bold, italic, underline, dim, href));
+  }
+  return -1;
+};
+
+const addInline = (out: Run[], nodes: Inline[], base: Style, refs: ImageRef[] | null = null): void => {
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (node instanceof Strong) addInline(out, node.children, styled(base, (c) => { c.strong = true; }), refs);
+    else if (node instanceof Em) addInline(out, node.children, styled(base, (c) => { c.em = true; }), refs);
+    else if (node instanceof Del) addInline(out, node.children, styled(base, (c) => { c.struck = true; }), refs);
+    else if (node instanceof Text) out.push(makeRun(node.text, base));
+    else if (node instanceof CodeSpan) out.push(makeRun(node.text, base, true));
+    else if (node instanceof Link) addInline(out, node.children, styled(base, (c) => { c.linked = true; c.href = targetOf(node.href); }), refs);
+    else if (node instanceof Image) {
+      if (refs !== null && imageAllowed(node.href)) refs.push(new ImageRef(node.href, node.alt, base.href));
+      else {
+        const r = makeRun(node.alt, base);
+        r.target = imageAllowed(node.href) ? node.href : "";
+        out.push(r);
+      }
+    }
+    else if (node instanceof WikiLink) out.push(makeRun(node.display, base));
+    else if (node instanceof FootnoteRef) {
+      const r = makeRun("[" + node.number + "]", styled(base, (c) => { c.extraDim = true; }), false);
+      r.fg = palette.dim;
+      r.dim = true;
+      out.push(r);
+    }
+    else if (node instanceof InlineHtml) {
+      const tag = underlineTag(node, false);
+      if (tag.length > 0) {
+        const close = underlineClose(nodes, i, tag);
+        if (close >= 0) {
+          addInline(out, nodes.slice(i + 1, close), styled(base, (c) => { c.under = true; }), refs);
+          i = close;
+          continue;
+        }
+      }
+      out.push(makeRun(node.text, base));
+    }
+    else if (node instanceof HardBreak) out.push(makeRun("\n", base));
+    else if (node instanceof SoftBreak) out.push(makeRun("\n", base));
   }
 };
 
-/** Inline styles over one line of text, as runs on top of `fg`. */
+/** Inline styles over one line of text, as runs on top of `fg`; `bold` is the base weight (a table header), not a Markdown strong. */
 export const inline = (text: string, fg: string, bold: boolean): Run[] => {
   const out: Run[] = [];
-  addInline(out, parseInline(text), fg, bold, false, false, false, "");
+  const s = new Style();
+  s.fg = fg;
+  s.baseBold = bold;
+  addInline(out, parseInline(text), s);
   return out;
 };
 
-const spaces = (n: number): Run[] => (n > 0 ? [new Run(" ".repeat(n), "")] : []);
+const spaces = (n: number): Run[] => {
+  if (n <= 0) return [];
+  const r = new Run(" ".repeat(n), "");
+  r.source = r.text;
+  return [r];
+};
 
 const prefixWidth = (runs: Run[]): number => {
   let w = 0;
@@ -147,6 +241,11 @@ const prefixWidth = (runs: Run[]): number => {
 const hasWords = (runs: Run[]): boolean => {
   for (const r of runs) if (r.text.trim().length > 0) return true;
   return false;
+};
+
+const imageMarkdown = (ref: ImageRef): string => {
+  const img = "![" + ref.alt + "](" + ref.src + ")";
+  return ref.href.length > 0 ? "[" + img + "](" + ref.href + ")" : img;
 };
 
 const placeImageText = (l: Line, draw: ImageDraw, ref: ImageRef): void => {
@@ -170,6 +269,7 @@ const placeImageText = (l: Line, draw: ImageDraw, ref: ImageRef): void => {
 const imageLines = (ref: ImageRef, draw: ImageDraw, prefix: Run[], rest: Run[], width: number, out: Line[]): void => {
   let available = width - prefixWidth(prefix);
   if (available < 1) available = 1;
+  const block = new LineBlock("whole", imageMarkdown(ref), []);
   if (draw.pixels !== null && draw.width > 0 && draw.height > 0) {
     const cols = draw.width < available ? draw.width : available;
     let rows = Math.ceil(draw.height / 2);
@@ -181,6 +281,7 @@ const imageLines = (ref: ImageRef, draw: ImageDraw, prefix: Run[], rest: Run[], 
       l.decor = p.length;
       for (const run of p) l.runs.push(run.restyle(run.text));
       l.image = new LineImage(draw.pixels, draw.width, draw.height, r, ref.src, ref.href, cols, draw.graphic);
+      l.block = block;
       out.push(l);
     }
     return;
@@ -189,6 +290,7 @@ const imageLines = (ref: ImageRef, draw: ImageDraw, prefix: Run[], rest: Run[], 
   l.decor = prefix.length;
   for (const run of prefix) l.runs.push(run.restyle(run.text));
   placeImageText(l, draw, ref);
+  l.block = block;
   out.push(l);
 };
 
@@ -238,6 +340,12 @@ const renderCode = (block: Code, width: number, lead: Run[], indent: Run[], fg: 
   const language = languageForFence(block.info);
   const state = new HlState();
   if (block.text.length === 0) return;
+  const lineBlock = new LineBlock("code", block.info, block.text.split("\n"));
+  const addCode = (l: Line, text: string, color: string): Run => {
+    const r = l.add(text, color);
+    r.marks = "c";
+    return r;
+  };
   const restRoom = Math.max(1, width - prefixWidth(indent) - 2);
   const firstRoom = Math.max(1, width - prefixWidth(lead) - 2);
   let first = true;
@@ -252,7 +360,7 @@ const renderCode = (block: Code, width: number, lead: Run[], indent: Run[], fg: 
       for (const r of prefix) l.runs.push(r);
       l.add("  ", fg);
       l.decor = prefix.length + 1;
-      if (language.length === 0) l.add(chunk.text, fg);
+      if (language.length === 0) addCode(l, chunk.text, fg);
       else {
         let at = chunk.from;
         for (const t of tokens) {
@@ -260,14 +368,15 @@ const renderCode = (block: Code, width: number, lead: Run[], indent: Run[], fg: 
           if (t.from >= chunk.to) break;
           const from = Math.max(t.from, chunk.from);
           const to = Math.min(t.to, chunk.to);
-          if (from > at) l.add(expanded.slice(at, from), fg);
-          const run = l.add(expanded.slice(from, to), TOKEN_COLORS.get(t.type) ?? fg);
+          if (from > at) addCode(l, expanded.slice(at, from), fg);
+          const run = addCode(l, expanded.slice(from, to), TOKEN_COLORS.get(t.type) ?? fg);
           if (t.type === "comment") run.italic = true;
           at = to;
         }
-        if (at < chunk.to) l.add(expanded.slice(at, chunk.to), fg);
+        if (at < chunk.to) addCode(l, expanded.slice(at, chunk.to), fg);
       }
       l.bg = palette.codeBg;
+      l.block = lineBlock;
       if (c > 0) {
         l.wrapped = true;
         l.joint = "";
@@ -292,8 +401,15 @@ const renderList = (list: List, width: number, indent: Run[], lead: Run[], fg: s
   let first = true;
   for (const item of list.items) {
     let marker = list.ordered ? String(number) + ". " : "• ";
-    if (item.task) marker += item.checked ? "[x] " : "[ ] ";
-    const itemLead = (first ? lead : indent).concat([new Run(marker, palette.dim)]);
+    let markerSource = list.ordered ? String(number) + ". " : "- ";
+    if (item.task) {
+      const check = item.checked ? "[x] " : "[ ] ";
+      marker += check;
+      markerSource += check;
+    }
+    const markerRun = new Run(marker, palette.dim);
+    markerRun.source = markerSource;
+    const itemLead = (first ? lead : indent).concat([markerRun]);
     const at = out.length;
     renderBlocks(item.blocks, width, indent.concat(spaces(marker.length)), itemLead, fg, out, images);
     if (out.length === at) {
@@ -311,12 +427,21 @@ const renderBlock = (block: Block, width: number, indent: Run[], lead: Run[], fg
   const at = out.length;
   if (block instanceof Heading) {
     const runs: Run[] = [];
-    addInline(runs, block.children, palette.link, true, false, false, false, "");
-    for (const l of wrap(runs, width, lead, indent, "")) out.push(l);
+    const color = palette.headingOf(block.level);
+    const hs = new Style();
+    hs.fg = color;
+    hs.heading = true;
+    hs.baseBold = true;
+    addInline(runs, block.children, hs);
+    const mark = new Run("", color);
+    mark.source = "#".repeat(block.level) + " ";
+    for (const l of wrap(runs, width, lead.concat([mark]), indent, "")) out.push(l);
   } else if (block instanceof Paragraph) {
     const runs: Run[] = [];
     const refs: ImageRef[] = [];
-    addInline(runs, block.children, fg, false, false, false, false, "", images !== null ? refs : null);
+    const ps = new Style();
+    ps.fg = fg;
+    addInline(runs, block.children, ps, images !== null ? refs : null);
     const words = hasWords(runs);
     if (words || refs.length === 0) for (const l of wrap(runs, width, lead, indent, "")) out.push(l);
     if (images !== null && refs.length > 0) {
@@ -336,6 +461,7 @@ const renderBlock = (block: Block, width: number, indent: Run[], lead: Run[], fg
     const l = new Line();
     for (const r of indent) l.runs.push(r);
     l.runs.push(new Run("─".repeat(Math.max(1, Math.min(width - 2, 60))), palette.dim));
+    l.block = new LineBlock("whole", "---", []);
     out.push(l);
     relead(out, at, indent, lead);
   } else if (block instanceof Table) {
@@ -343,6 +469,7 @@ const renderBlock = (block: Block, width: number, indent: Run[], lead: Run[], fg
     relead(out, at, indent, lead);
   } else if (block instanceof Quote) {
     const bar = new Run("│ ", palette.dim);
+    bar.source = "> ";
     renderBlocks(block.blocks, width, indent.concat([bar]), lead.concat([bar]), palette.dim, out, images);
   } else if (block instanceof List) {
     renderList(block, width, indent, lead, fg, out, images);
@@ -350,11 +477,14 @@ const renderBlock = (block: Block, width: number, indent: Run[], lead: Run[], fg
     const rule = new Line();
     for (const r of indent) rule.runs.push(r);
     rule.runs.push(new Run("─".repeat(Math.max(1, Math.min(width - 2, 60))), palette.dim));
+    rule.block = new LineBlock("whole", "---", []);
     out.push(rule);
     let first = true;
     for (const item of block.items) {
       const marker = item.number + ". ";
-      const itemLead = (first ? lead : indent).concat([new Run(marker, palette.dim)]);
+      const markerRun = new Run(marker, palette.dim);
+      markerRun.source = marker;
+      const itemLead = (first ? lead : indent).concat([markerRun]);
       const atItem = out.length;
       renderBlocks(item.blocks, width, indent.concat(spaces(marker.length)), itemLead, fg, out, images);
       if (out.length === atItem) {

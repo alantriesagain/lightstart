@@ -6,13 +6,17 @@
  * `href` names the link target the run draws, "" for none, copied by
  * `restyle` and read by `hrefAt`). A
  * `target` names the image a run draws (its source, "" for none), beside
- * `href` for a linked image. A `Line` is its runs and the row's background,
- * what a press on it acts on (`tag`), how many leading runs only decorate
- * (`decor`: a prompt's "› ", an indent, left out of a copy), whether it
- * continues the row above (`wrapped`, joined back by `joint` in a copy), and
+ * `href` for a linked image. A run also remembers the Markdown styles it was
+ * written in (`marks`: letters from "b" bold, "i" italic, "s" struck, "u"
+ * underlined, "c" code, in that order) and, for a decoration run, the Markdown
+ * source it stands for (`source`). A `Line` is its runs and the row's
+ * background, what a press on it acts on (`tag`), how many leading runs only
+ * decorate (`decor`: a prompt's "› ", an indent, left out of a copy), whether
+ * it continues the row above (`wrapped`, joined back by `joint` in a copy),
  * one cell row of an image (`image`: its packed pixels, pixel width and
  * height, row, target and link target), painted after the runs before it as
- * its indent. A `LineSource` answers a
+ * its indent, and the block it belongs to (`block`, `blockRow`: the body row
+ * when one block draws several rows). A `LineSource` answers a
  * count and builds a line on demand for a width, so a long transcript or
  * file is never one node per line: a `LineView` asks for the visible window
  * only. No view code here, so what renders lines, and its tests, stay free
@@ -33,6 +37,10 @@ export class Run {
   live: string;
   href: string;
   target: string;
+  /** The Markdown styles the run was written in: letters from "b", "i", "s", "u", "c" in that order. */
+  marks: string;
+  /** For a decoration run, the Markdown it stands for ("" for none). */
+  source: string;
 
   constructor(text: string, fg: string) {
     this.text = text;
@@ -46,9 +54,11 @@ export class Run {
     this.live = "";
     this.href = "";
     this.target = "";
+    this.marks = "";
+    this.source = "";
   }
 
-  /** A run with `text` in this run's style, its inverse and live marks included. */
+  /** A run with `text` in this run's style, its inverse and live marks and Markdown marks and source included. */
   restyle(text: string): Run {
     const c = new Run(text, this.fg);
     c.bg = this.bg;
@@ -60,7 +70,22 @@ export class Run {
     c.live = this.live;
     c.href = this.href;
     c.target = this.target;
+    c.marks = this.marks;
+    c.source = this.source;
     return c;
+  }
+}
+
+/** A block of Markdown drawn across lines: a code block, a table, or an object drawn whole (a rule or an image). */
+export class LineBlock {
+  readonly kind: string;
+  readonly head: string;
+  readonly rows: string[];
+
+  constructor(kind: string, head: string, rows: string[]) {
+    this.kind = kind;
+    this.head = head;
+    this.rows = rows;
   }
 }
 
@@ -96,6 +121,10 @@ export class Line {
   wrapped = false;
   joint = " ";
   image: LineImage | null = null;
+  /** The Markdown block this line belongs to, or null. */
+  block: LineBlock | null = null;
+  /** The block's body row this line shows, or -1 for a header or rule. */
+  blockRow = 0;
 
   /** Add a run of `text` in `fg`; answers it, for its other styles. */
   add(text: string, fg: string): Run {

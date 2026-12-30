@@ -4,8 +4,8 @@
  * with a hanging indent (a list's or a quote's). Widths count terminal cells (wide characters take
  * two). A line never holds a newline: a row on the screen is one line.
  *
- * Text joins the last run when it looks the same, but never a decoration run (the prefix a copy
- * leaves out). A word wider than the room breaks by characters.
+ * Text joins the last run when it looks the same and its Markdown marks and source agree, but never a
+ * decoration run (the prefix a copy leaves out). A word wider than the room breaks by characters.
  */
 import { graphemes, graphemeWidth, stringWidth } from "@lightstart/light/native/tui/width.ts";
 import { Line, Run } from "@lightstart/light/native/tui/lines.ts";
@@ -59,7 +59,7 @@ const pieces = (runs: Run[]): Piece[] => {
 /** Append `text` in `run`'s style, joining the last run when the style is the same object. */
 const push = (line: Line, run: Run, text: string): void => {
   const last = line.runs.length > line.decor ? line.runs[line.runs.length - 1] : null;
-  if (last !== null && last.fg === run.fg && last.bg === run.bg && last.bold === run.bold && last.dim === run.dim && last.italic === run.italic && last.underline === run.underline && last.href === run.href) last.text += text;
+  if (last !== null && last.fg === run.fg && last.bg === run.bg && last.bold === run.bold && last.dim === run.dim && last.italic === run.italic && last.underline === run.underline && last.href === run.href && last.marks === run.marks && last.source === run.source) last.text += text;
   else line.runs.push(run.restyle(text));
 };
 

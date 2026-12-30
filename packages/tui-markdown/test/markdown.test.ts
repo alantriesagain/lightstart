@@ -54,6 +54,30 @@ eq("headings and list items", blocks.join("|"), "Title|• one|• two");
 const rich = inline("**bold** `code` *em*", "", false);
 ok("inline bold, code and italic keep their runs", rich.some((r) => r.text === "bold" && r.bold) && rich.some((r) => r.text === "code" && r.fg.length > 0) && rich.some((r) => r.text === "em" && r.italic));
 
+// Colors and underline: headings by level, strong, em, underline, code and links keeping theirs.
+{
+  const h1 = renderMarkdown("# Title **strong** [link](https://e.com) `code` <u>under</u>", 80, [], "");
+  const hRuns = h1[0].runs;
+  ok("a heading is bold in its level's color", hRuns.some((r) => r.text.trim() === "Title" && r.bold && r.fg === palette.headingOf(1)));
+  ok("a heading's link keeps the link color and a code span the code color", hRuns.some((r) => r.text === "link" && r.fg === palette.link) && hRuns.some((r) => r.text === "code" && r.fg === palette.code));
+  const strongInHeading = hRuns.find((r) => r.text === "strong");
+  ok("strong inside a heading stays in the heading color", strongInHeading !== undefined && strongInHeading.bold && strongInHeading.fg === palette.headingOf(1));
+  const underInHeading = hRuns.find((r) => r.text === "under");
+  ok("underline inside a heading stays in the heading color", underInHeading !== undefined && underInHeading.underline && underInHeading.fg === palette.headingOf(1));
+  eq("headings of different levels have different colors", [1, 2, 3, 4, 5, 6].map((n) => palette.headingOf(n)).join(","), [palette.heading1, palette.heading2, palette.heading3, palette.heading4, palette.heading5, palette.heading6].join(","));
+  eq("heading levels clamp to 1 through 6", palette.headingOf(0) + " " + palette.headingOf(9), palette.heading1 + " " + palette.heading6);
+  const p = inline("**b** *i* <u>u</u> <ins>v</ins> **`c`** [**l**](https://e.com)", "", false);
+  ok("bold, italic and underline get their palette colors", p.some((r) => r.text === "b" && r.bold && r.fg === palette.strong) && p.some((r) => r.text === "i" && r.italic && r.fg === palette.em) && p.some((r) => r.text === "u" && r.underline && r.fg === palette.underline) && p.some((r) => r.text === "v" && r.underline));
+  ok("bold code keeps the code color and its bold attribute", p.some((r) => r.text === "c" && r.bold && r.fg === palette.code));
+  ok("a bold link keeps the link color", p.some((r) => r.text === "l" && r.bold && r.fg === palette.link && r.href === "https://e.com"));
+  const raw = inline("<u>open <b>raw</b> <U>closed</U> <ins>all</ins>", "", false);
+  ok("open tags without their close stay text, other raw HTML stays text", raw.some((r) => r.text === "<u>" && !r.underline) && raw.some((r) => r.text === "open " && !r.underline) && raw.some((r) => r.text === "<b>" && !r.underline) && raw.some((r) => r.text === "raw" && !r.underline) && raw.some((r) => r.text === "closed" && r.underline && r.fg === palette.underline) && raw.some((r) => r.text === "all" && r.underline));
+  const tableHead = renderMarkdown("| **Head** | Plain |\n|---|---|\n| *cell* | x |", 60, [], "");
+  ok("a table header is bold in the strong color and its cells keep their inline colors", tableHead[0].runs.some((r) => r.text === "Head" && r.bold && r.fg === palette.strong) && tableHead[0].runs.some((r) => r.text === "Plain" && r.bold && r.fg === palette.strong) && tableHead[2].runs.some((r) => r.text === "cell" && r.italic && r.fg === palette.em));
+  const dimThinking = renderMarkdown("**bold** plain", 60, [], palette.dim);
+  ok("dim text keeps its dim base color and still colors bold", dimThinking[0].runs.some((r) => r.text === "bold" && r.fg === palette.strong) && dimThinking[0].runs.some((r) => r.text === " plain" && r.fg === palette.dim));
+}
+
 const ragged = text(renderMarkdown("| a | b |\n|---|---|\n| 1 |\n| 2 | 3 | 4 |", 40, [], ""));
 eq("a short row is padded and a long one cut to the header's columns", ragged.slice(2).join("\n"), "1 │\n2 │ 3");
 
