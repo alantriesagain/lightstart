@@ -8,7 +8,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 |---|---|
 | `index.ts` | The package's types |
 | `server/d1.ts` | `D1Like` and its statement and result shapes |
-| `server/permissions.ts` | `readPermissions`, `permissionFor`, `check`, `publicFields`, `Caller`, `Permissions`, `PermissionLevel` |
+| `rules/permissions.ts` | `readPermissions`, `permissionFor`, `check`, `publicFields`, `Caller`, `Permissions`, `PermissionLevel` |
 | `server/crud.ts` | `crudApp`: the `/api/<model>` routes on a `@lightstart/server` `App` |
 | `server/endpoint.ts` | `defineEndpoint`, `Endpoint` and its request, access and method shapes |
 | `server/app.ts` | `serverApp`: the endpoints first, then `crudApp` |
@@ -25,6 +25,7 @@ What the package is and how to use it: [README.md](README.md). This file is what
 
 ## Rules the sources keep
 
+- `rules/` holds pure logic and `light check` keeps it so (`light/rules-are-pure`). `rules/permissions.proof.ts` says what `check` promises: change it only when the promise changes, and run `light prove packages/api` after changing either file.
 - Server code only reaches the database through `D1Like` and awaits every call, so the D1 binding and `d1Of` run it alike. Never import the node driver into `server/`.
 - The query string the adapter writes is the one `crudApp` reads; `end-to-end.test.ts` holds both to it. Change them together.
 - A schema without `$permissions` is `auth` for every operation; an admin is never row-scoped or capped; an `owner` row outside the caller's scope answers 404, never 403, so its existence is not revealed.

@@ -17,7 +17,7 @@ import { Database } from "@lightstart/sqlite/node";
 import { d1Of, type D1Binding } from "@lightstart/sqlite/d1";
 import { done, eq, eqn, ok } from "@lightstart/test/assert.ts";
 
-import type { Caller } from "../server/permissions.ts";
+import type { Caller } from "../rules/permissions.ts";
 import { writeServerEntry } from "../node/server-entry.ts";
 
 type JsonObject = Record<string, unknown>;

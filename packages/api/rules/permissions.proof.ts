@@ -9,13 +9,22 @@ type Rules = Permissions | undefined;
 const isAdmin = (caller: Caller): boolean => caller?.admin === true;
 const ownerField = (rules: Rules): string => rules?.ownerField ?? "owner";
 
-theorem("an anonymous caller needs a public operation", (rules: Rules, operation: Operation) => check(rules, operation, null).allowed === (permissionFor(rules, operation) === "public"));
+theorem("an anonymous caller needs a public operation",
+  (rules: Rules, operation: Operation) => check(rules, operation, null).allowed === (permissionFor(rules, operation) === "public"));
 
-theorem("an anonymous caller reads only the public fields", (rules: Rules) => {
+theorem("an anonymous caller reads the fields listed as public, or every field when none are listed", (rules: Rules) => {
   const answer = check(rules, "read", null);
   given(answer.allowed);
   return same(answer.fields, publicFields(rules));
 });
+
+theorem("auth lets in everyone signed in, without limits", (rules: Rules, operation: Operation, caller: Caller) => {
+  given(permissionFor(rules, operation) === "auth");
+  const answer = check(rules, operation, caller);
+  return answer.allowed === (caller !== null) && answer.scope === null;
+});
+
+theorem("a model without permissions is auth for everything", (operation: Operation) => permissionFor(undefined, operation) === "auth");
 
 theorem("none refuses everyone but an admin", (rules: Rules, operation: Operation, caller: Caller) => {
   given(permissionFor(rules, operation) === "none" && !isAdmin(caller));

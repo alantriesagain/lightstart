@@ -5,7 +5,7 @@
  * db:migrate` brings a local database to the models' schemas.
  */
 
-export type { Caller, Operation, PermissionCheck, PermissionLevel, Permissions } from "./server/permissions.ts";
+export type { Caller, Operation, PermissionCheck, PermissionLevel, Permissions } from "./rules/permissions.ts";
 export type { CrudOptions } from "./server/crud.ts";
 export type { DatabaseSource, ServerOptions } from "./server/app.ts";
 export type { Endpoint, EndpointAccess, EndpointDefinition, EndpointHandler, EndpointMethod, EndpointRequest } from "./server/endpoint.ts";

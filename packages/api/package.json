@@ -26,6 +26,7 @@
   },
   "files": [
     "index.ts",
+    "rules/",
     "server/",
     "page/",
     "node/",

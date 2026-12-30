@@ -9,7 +9,7 @@
 
 import { HttpError } from "@lightstart/server";
 
-import type { Caller } from "./permissions.ts";
+import type { Caller } from "../rules/permissions.ts";
 import type { D1Like } from "./d1.ts";
 
 /** Who may call an endpoint: anyone, any caller, or an admin. */

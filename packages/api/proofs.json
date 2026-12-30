@@ -1,12 +1,14 @@
 {
-  "server/permissions.ts": {
-    "hash": "1e59c389b0df08f059a06d01f66ff771",
+  "rules/permissions.ts": {
+    "hash": "16f3d0c5488ddf00766d36222f7d2b9e",
     "proven": [
       "permissionFor",
       "publicFields",
       "check",
       "\"an anonymous caller needs a public operation\"",
-      "\"an anonymous caller reads only the public fields\"",
+      "\"an anonymous caller reads the fields listed as public, or every field when none are listed\"",
+      "\"auth lets in everyone signed in, without limits\"",
+      "\"a model without permissions is auth for everything\"",
       "\"none refuses everyone but an admin\"",
       "\"an owner reaches only their own rows\"",
       "\"an owner signs what they create\"",
