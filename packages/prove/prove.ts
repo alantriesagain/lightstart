@@ -194,15 +194,15 @@ const proveAll = async (source: string, unit: Unit, lean: Lean, results: Map<Fn 
 };
 
 /** Compiles `fns` and marks as broken each one whose binary answers otherwise than Node. */
-const compareAll = async (source: string, fns: Fn[], scriptc: string, results: Map<Fn | Theorem, Result>): Promise<void> => {
-  const compiled = await compareBinary(source, fns, scriptc);
+const compareAll = async (source: string, fns: Fn[], isExported: (fn: Fn) => boolean, scriptc: string, results: Map<Fn | Theorem, Result>): Promise<void> => {
+  const compiled = await compareBinary(source, fns.filter(isExported), scriptc);
   for (const fn of fns) {
     const result = results.get(fn);
     if (result === undefined) continue;
     result.binary = compiled.same.get(fn) ?? null;
     const differs = compiled.differs.get(fn);
     if (differs !== undefined) result.outcome = "broken";
-    const text = differs ?? compiled.skipped.get(fn);
+    const text = differs ?? (isExported(fn) ? compiled.skipped.get(fn) : "the binary was not compared, as the function is not exported");
     if (text !== undefined) result.notes.push({ place: result.place, text });
   }
 };
@@ -242,6 +242,6 @@ export const proveFile = async (source: string, lean: Lean | null, options: Read
   if (before !== undefined) for (const result of all) if (result.outcome === "tested" && before.has(keyOf(result))) result.outcome = "proven";
   if (lean !== null) await proveAll(source, unit, lean, results, placeAt);
   if (records && (lean !== null || all.some((result) => result.outcome === "proven"))) records.write(source, { hash, proven: all.map(keyOf).filter((key) => all.every((result) => keyOf(result) !== key || result.outcome === "proven")) });
-  if (typeof options.scriptc === "string") await compareAll(source, unit.asked.filter((fn) => typeof real[fn.name] === "function"), options.scriptc, results);
+  if (typeof options.scriptc === "string") await compareAll(source, unit.asked, (fn) => typeof real[fn.name] === "function", options.scriptc, results);
   return [...results.values(), ...refused];
 };
