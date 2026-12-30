@@ -115,7 +115,7 @@ const compare = async (file: string, command: NonNullable<typeof lean>, path: st
       } catch (error) {
         if (error instanceof LongRun) continue;
         if (!(error instanceof UnsafeRun) && !isThrown(error)) throw error;
-        expected = error instanceof UnsafeRun ? "unsafe" : "thrown";
+        expected = error instanceof UnsafeRun && error.harm !== "thrown" ? "unsafe" : "thrown";
         unsafe++;
       }
       seen.add(line);
@@ -133,7 +133,7 @@ const compare = async (file: string, command: NonNullable<typeof lean>, path: st
     .flatMap((type) => {
       if (written.has(shapeOf(type))) return [];
       written.add(shapeOf(type));
-      return [`instance : Coded ${types.name(type)} := ⟨fun j => ${types.make(type, type.fields.map((_, i) => `(Coded.read ((items j).getD ${String(i)} .null))`))}, fun x => .arr #[${type.fields.map((field) => `Coded.show' x.${fieldName(field.name)}`).join(", ")}]⟩`];
+      return [`instance : Coded ${types.name(type)} := ⟨fun j => ${types.make(type, (field) => `(Coded.read ((items j).getD ${String(type.fields.indexOf(field))} .null))`)}, fun x => .arr #[${type.fields.map((field) => `Coded.show' x.${fieldName(field.name)}`).join(", ")}]⟩`];
     });
   const cases = unit.asked.map((fn) => `  | .str "${fn.name}" => showRun (${leanName(fn)} ${fn.parameters.map((_, i) => `(Coded.read (j.getD ${String(i + 1)} .null))`).join(" ")})`);
   const text = ["import Prove", "open Js", "set_option linter.unusedVariables false", ...definitions, HELPERS, ...coders, "def answerLine (line : String) : String :=", "  let j := items ((Json.parse line).toOption.getD .null)", "  match j.getD 0 .null with", ...cases, '  | _ => "?"', "def main (args : List String) : IO Unit := do", "  for line in (← IO.FS.lines args.head!) do IO.println (answerLine line)", ""].join("\n");

@@ -11,6 +11,9 @@
  * control character (below U+0020, or DEL) anywhere. Those refuse
  * `//evil.example`, `/\evil.example`, a tab or newline a browser would drop
  * into `//evil.example`, and an absolute URL, while keeping `/x?y#z` and `/`.
+ * `next.proof.ts` states this as theorems.
+ *
+ * @proven
  */
 export const safeNext = (target: string | null | undefined): string => {
   if (typeof target !== "string" || target === "" || target.charCodeAt(0) === 32) return "/";

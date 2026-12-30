@@ -7,7 +7,7 @@ import { INT } from "../form.ts";
 import type { Constant, Expression, Fn, Loop, Statement, Theorem, Type, Unit, Variable } from "../form.ts";
 import { changedBy, has, mapParts, partsOf, substitute } from "../read/flow.ts";
 import { markName } from "../read/names.ts";
-import { typeOf } from "../read/types.ts";
+import { isPlain, typeOf } from "../read/types.ts";
 import { both, createRules, sameNames } from "./rule.ts";
 import type { Names, Rules } from "./rule.ts";
 import { createTypes, integer } from "./types.ts";
@@ -400,10 +400,51 @@ export const writeDefinitions = (unit: Unit, types: Types = createTypes(), rules
   return [...types.lines, ...constants, ...functions];
 };
 
-/** Writes `unit` as a Lean file that imports the library. */
-export const writeUnit = (unit: Unit): Written => {
+/** The functions `fns` run: themselves, and what they call. */
+export const reachedBy = (fns: Fn[]): Set<Fn> => {
+  const reached = new Set<Fn>();
+  const seen = new Set<object>();
+  const visit = (part: unknown): void => {
+    if (typeof part !== "object" || part === null || seen.has(part)) return;
+    seen.add(part);
+    if ("kind" in part && part.kind === "call" && "fn" in part) add(part.fn as Fn);
+    Object.values(part).forEach(visit);
+  };
+  const add = (fn: Fn): void => {
+    if (reached.has(fn)) return;
+    reached.add(fn);
+    visit(fn.body);
+  };
+  fns.forEach(add);
+  return reached;
+};
+
+/** The fields `parts` read or make, or null when whole objects are compared, which takes every field. */
+const fieldsIn = (parts: unknown[]): Set<string> | null => {
+  const names = new Set<string>();
+  const seen = new Set<object>();
+  let all = false;
+  const visit = (part: unknown): void => {
+    if (typeof part !== "object" || part === null || seen.has(part)) return;
+    seen.add(part);
+    if ("kind" in part) {
+      const e = part as Expression;
+      if (e.kind === "field") names.add(e.name);
+      else if (e.kind === "record") e.fields.forEach((field) => "value" in field && names.add(field.name));
+      else if (e.kind === "same" && !isPlain(typeOf(e.left))) all = true;
+    }
+    Object.values(part).forEach(visit);
+  };
+  parts.forEach(visit);
+  return all ? null : names;
+};
+
+/** Writes `unit` as a Lean file that imports the library, with only the functions and fields its proofs can reach. */
+export const writeUnit = (whole: Unit): Written => {
+  const reached = reachedBy([...whole.asked, ...whole.theorems.flatMap((theorem) => theorem.steps.flatMap((step) => (step.kind === "call" ? [step.fn] : [])))]);
+  const unit: Unit = { ...whole, functions: whole.functions.filter((fn) => reached.has(fn)) };
   const proofs = new Map<string, Fn | Theorem>();
-  const types = createTypes();
+  const types = createTypes(fieldsIn([unit.functions.map((fn) => [fn.body, fn.requires]), unit.theorems.map((theorem) => [theorem.steps, theorem.claim])]));
   const rules = createRules(types);
   const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${types.name(parameter.type)})`).join("");
   const statements: string[] = [];

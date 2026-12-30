@@ -114,3 +114,18 @@ export const pair = (a: Int, b: string): [Int, string] => [a, b];
 
 /** @proven */
 export const nested = (rows: Int[][], i: Int, j: Int): Int => rows[i]?.[j] ?? -1;
+
+const Kind = { Land: 0, Sea: 1, Air: 2 } as const;
+type Kind = (typeof Kind)[keyof typeof Kind];
+
+const SPEED: Record<Kind, { most: Int; name: string }> = {
+  [Kind.Land]: { most: 100, name: "land" },
+  [Kind.Sea]: { most: 60, name: "sea" },
+  [Kind.Air]: { most: 900, name: "air" },
+};
+
+/** @proven */
+export const fastest = (kind: Kind): Int => SPEED[kind].most * 2;
+
+/** @proven */
+export const kindName = ({ kind = Kind.Sea }: { kind?: Kind }): string => SPEED[kind].name;

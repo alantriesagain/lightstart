@@ -176,8 +176,9 @@ const readUtility = (name: string, node: Reference, at: ts.Node, reading: TypeRe
       if (second === undefined) return null;
       const key = read(first);
       const item = read(second);
-      if (key.kind !== "text") throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
-      return key.values === null ? { kind: "table", item } : record("", key.values.map((word) => ({ name: word, type: item })));
+      if (key.kind === "text" && key.values === null) return { kind: "table", item };
+      if ((key.kind !== "text" && key.kind !== "int") || key.values === null) throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
+      return record("", key.values.map((word) => ({ name: String(word), type: item })));
     }
     default:
       return null;
@@ -187,7 +188,7 @@ const readUtility = (name: string, node: Reference, at: ts.Node, reading: TypeRe
 /** Whether `name` in `parsed` is the whole-number type of the library, or the file's own alias for `number`. */
 const isInt = (name: string, reading: TypeReading): boolean => {
   if (name !== "Int") return false;
-  const own = reading.project.find(reading.parsed, name);
+  const own = reading.project.find(reading.parsed, name, "type");
   return own === null || (ts.isTypeAliasDeclaration(own.node) && own.node.type.kind === ts.SyntaxKind.NumberKeyword);
 };
 
@@ -212,7 +213,7 @@ const readNamed = (name: string, node: Reference, found: ReturnType<Project["fin
       let base: Type | null = null;
       for (const parent of declaration.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
         if (!ts.isIdentifier(parent.expression)) throw new Refusal(node, `the type \`${name}\` is not supported yet`);
-        const type = readUtility(parent.expression.text, parent, at, inner) ?? readNamed(parent.expression.text, parent, reading.project.find(parsed, parent.expression.text), at, inner);
+        const type = readUtility(parent.expression.text, parent, at, inner) ?? readNamed(parent.expression.text, parent, reading.project.find(parsed, parent.expression.text, "type"), at, inner);
         const own = recordOf(type, node);
         base = base === null ? own : { ...own, fields: [...(base as TypeOf<"record">).fields, ...own.fields], closed: new Map([...(base as TypeOf<"record">).closed, ...own.closed]) };
       }
@@ -222,7 +223,7 @@ const readNamed = (name: string, node: Reference, found: ReturnType<Project["fin
       const parent = declaration.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
       if (parent === undefined) return readClass(declaration, name, inner, null);
       if (!ts.isIdentifier(parent.expression)) throw new Refusal(node, `the type \`${name}\` is not supported yet`);
-      return readClass(declaration, name, inner, recordOf(readNamed(parent.expression.text, parent, reading.project.find(parsed, parent.expression.text), at, inner), node));
+      return readClass(declaration, name, inner, recordOf(readNamed(parent.expression.text, parent, reading.project.find(parsed, parent.expression.text, "type"), at, inner), node));
     }
     if (ts.isJSDocTypedefTag(declaration) && declaration.typeExpression !== undefined) {
       if (ts.isJSDocTypeExpression(declaration.typeExpression)) return named(readType(declaration.typeExpression.type, at, inner));
@@ -252,10 +253,36 @@ const readJSDocLiteral = (node: ts.JSDocTypeLiteral, name: string, reading: Type
   return node.isArrayType ? { kind: "list", item: record(name, fields, closed) } : record(name, fields, closed);
 };
 
+/** The type of a written-out constant such as `const Kind = { Land: 0, Sea: 1 } as const`, where each value is one of its own. */
+const typeOfConstant = (node: ts.TypeQueryNode, reading: TypeReading): Type | null => {
+  if (!ts.isIdentifier(node.exprName)) return null;
+  const found = reading.project.find(reading.parsed, node.exprName.text, "value");
+  if (found === null || !ts.isVariableDeclaration(found.node) || found.node.initializer === undefined || (ts.getCombinedNodeFlags(found.node) & ts.NodeFlags.Const) === 0) return null;
+  const typeOfValue = (value: ts.Expression): Type | null => {
+    if (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value)) return typeOfValue(value.expression);
+    if (ts.isStringLiteralLike(value)) return { kind: "text", values: [value.text] };
+    if (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword) return BOOL;
+    const number = Number(ts.isNumericLiteral(value) || (ts.isPrefixUnaryExpression(value) && ts.isNumericLiteral(value.operand)) ? value.getText().replaceAll("_", "") : Number.NaN);
+    if (Number.isSafeInteger(number)) return { kind: "int", values: [number] };
+    if (!ts.isObjectLiteralExpression(value)) return null;
+    const fields: Field[] = [];
+    const closed = new Map<string, string>();
+    for (const own of value.properties) {
+      const key = own.name === undefined ? null : nameOf(own.name);
+      if (key === null) return null;
+      const type = ts.isPropertyAssignment(own) ? typeOfValue(own.initializer) : null;
+      if (type === null) closed.set(key, "its value is not written out");
+      else fields.push({ name: key, type });
+    }
+    return record("", fields, closed);
+  };
+  return typeOfValue(found.node.initializer);
+};
+
 /** The strings of a constant such as `const LEVELS = ["low", "high"] as const`. */
 const readConstantItems = (node: ts.TypeQueryNode, reading: TypeReading): Type | null => {
   if (!ts.isIdentifier(node.exprName)) return null;
-  const found = reading.project.find(reading.parsed, node.exprName.text);
+  const found = reading.project.find(reading.parsed, node.exprName.text, "value");
   if (found === null || !ts.isVariableDeclaration(found.node) || found.node.initializer === undefined) return null;
   let value = found.node.initializer;
   while (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value)) value = value.expression;
@@ -314,6 +341,10 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
     });
     return { kind: "record", name: "", tuple: true, fields, closed: new Map() };
   }
+  if (ts.isTypeQueryNode(node)) {
+    const type = typeOfConstant(node, reading);
+    if (type !== null) return type;
+  }
   if (ts.isTypeLiteralNode(node)) return membersOf(node.members, "", node, reading, null);
   if (ts.isIndexedAccessTypeNode(node)) {
     let object = node.objectType;
@@ -323,6 +354,10 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
       if (items !== null) return items;
     }
     const type = readType(object, at, reading);
+    if (type.kind === "record" && type.closed.size === 0 && ts.isTypeOperatorNode(node.indexType) && node.indexType.operator === ts.SyntaxKind.KeyOfKeyword && node.indexType.type.getText() === object.getText()) {
+      const all = type.fields.reduce<Type | null>((joined, field) => (joined === null ? null : join(joined, field.type)), NEVER);
+      if (all !== null) return all;
+    }
     if (type.kind === "list" && node.indexType.kind === ts.SyntaxKind.NumberKeyword) return type.item;
     const key = ts.isLiteralTypeNode(node.indexType) && ts.isStringLiteral(node.indexType.literal) ? node.indexType.literal.text : null;
     const field = type.kind === "record" ? type.fields.find((f) => f.name === key) : undefined;
@@ -333,8 +368,8 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
     const parameter = reading.parameters?.get(name);
     if (parameter !== undefined) return parameter;
     if (isInt(name, reading)) return INT;
-    if (name === "Range" && reading.project.find(reading.parsed, name) === null) return readRange(node);
-    const found = reading.project.find(reading.parsed, name);
+    if (name === "Range" && reading.project.find(reading.parsed, name, "type") === null) return readRange(node);
+    const found = reading.project.find(reading.parsed, name, "type");
     const range = found === null ? TYPED.get(name) : undefined;
     if (range !== undefined) return { kind: "list", item: { kind: "int", values: null, range }, typed: true };
     const utility = found === null ? readUtility(name, node, at, reading) : null;
@@ -343,7 +378,7 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
   if (ts.isImportTypeNode(node) && node.qualifier !== undefined && ts.isIdentifier(node.qualifier) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
     if (node.argument.literal.text === "@lightstart/prove" && node.qualifier.text === "Int") return INT;
     if (node.argument.literal.text === "@lightstart/prove" && node.qualifier.text === "Range") return readRange(node);
-    return readNamed(node.qualifier.text, node, reading.project.findIn(reading.parsed, node.argument.literal.text, node.qualifier.text), at, reading);
+    return readNamed(node.qualifier.text, node, reading.project.findIn(reading.parsed, node.argument.literal.text, node.qualifier.text, "type"), at, reading);
   }
   throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
 };

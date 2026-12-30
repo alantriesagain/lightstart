@@ -1,6 +1,6 @@
 /** @file Writes types for Lean: what holds a value of each, and what each says about its values. */
 
-import type { Type, TypeOf, Value } from "../form.ts";
+import type { Field, Type, TypeOf, Value } from "../form.ts";
 import { shapeOf } from "../read/types.ts";
 
 /** A whole number as Lean writes it. */
@@ -26,7 +26,7 @@ export interface Types {
   /** What `type` says about the value `text`, if anything. */
   fact: (type: Type, text: string) => string[];
   /** A record of `type` from the text of each of its fields. */
-  make: (type: TypeOf<"record">, values: string[]) => string;
+  make: (type: TypeOf<"record">, value: (field: Field) => string) => string;
   /** The definitions written so far. */
   lines: string[];
   /** A value as Lean writes it. */
@@ -35,8 +35,15 @@ export interface Types {
   text: (value: string) => string;
 }
 
-/** Makes an empty set of types. */
-export const createTypes = (): Types => {
+/** How many fields a record may have for Lean to be told how to compare two of them, which takes it long. */
+const COMPARED = 12;
+
+/**
+ * Makes an empty set of types. `kept` names the only fields the file needs: a
+ * function that reads three fields of a large object is proven without the rest.
+ */
+export const createTypes = (kept: Set<string> | null = null): Types => {
+  const fieldsOf = (type: TypeOf<"record">): Field[] => (kept === null || type.tuple ? type.fields : type.fields.filter((field) => kept.has(field.name)));
   const lines: string[] = [];
   const shapes = new Map<string, string>();
   const predicates = new Map<string, string>();
@@ -66,7 +73,7 @@ export const createTypes = (): Types => {
     return own;
   };
 
-  const holdsTable = (type: Type): boolean => type.kind === "table" || (type.kind === "record" ? type.fields.some((field) => holdsTable(field.type)) : type.kind === "maybe" ? holdsTable(type.of) : type.kind === "list" && holdsTable(type.item));
+  const isHeavy = (type: Type): boolean => type.kind === "table" || (type.kind === "record" ? fieldsOf(type).length > COMPARED || fieldsOf(type).some((field) => isHeavy(field.type)) : type.kind === "maybe" ? isHeavy(type.of) : type.kind === "list" && isHeavy(type.item));
 
   const name = (type: Type): string => {
     switch (type.kind) {
@@ -90,10 +97,10 @@ export const createTypes = (): Types => {
         const shape = shapeOf(type);
         const known = shapes.get(shape);
         if (known !== undefined) return known;
-        const fields = type.fields.map((field) => `  ${fieldName(field.name)} : ${name(field.type)}`);
+        const fields = fieldsOf(type).map((field) => `  ${fieldName(field.name)} : ${name(field.type)}`);
         const own = `T.«${unique(type.name === "" ? (type.tuple ? "Tuple" : "Object") : type.name)}»`;
         shapes.set(shape, own);
-        lines.push(`structure ${own} where`, "  make ::", ...fields, `  deriving ${holdsTable(type) ? "" : "DecidableEq, "}Inhabited`, "");
+        lines.push(`structure ${own} where`, "  make ::", ...fields, `  deriving ${isHeavy(type) ? "" : "DecidableEq, "}Inhabited`, "");
         return own;
       }
     }
@@ -122,8 +129,8 @@ export const createTypes = (): Types => {
         const known = predicates.get(key);
         if (known !== undefined) return known;
         const holder = name(type);
-        const facts = type.fields.flatMap((field) => fact(field.type, `x.${fieldName(field.name)}`));
-        const own = `Is.${holder.slice(2, -1)}${unique(`is ${holder}`).slice(`is ${holder}`.length)}»`;
+        const facts = fieldsOf(type).flatMap((field) => fact(field.type, `x.${fieldName(field.name)}`));
+        const own = `Is.${holder.slice(2, -1)}${unique(`is ${holder}`).slice(`is ${holder}`.length).replace("'", " rule ")}»`;
         predicates.set(key, own);
         lines.push(`@[grind, js_is] def ${own} (x : ${holder}) : Prop := ${facts.length === 0 ? "True" : facts.join(" ∧ ")}`, "");
         return own;
@@ -136,7 +143,10 @@ export const createTypes = (): Types => {
     return own === "Js.Whatever" ? [] : [`(${own} ${text})`];
   };
 
-  const make = (type: TypeOf<"record">, values: string[]): string => `(${name(type)}.make${values.map((value) => ` ${value}`).join("")})`;
+  const make = (type: TypeOf<"record">, value: (field: Field) => string): string => {
+    const values = fieldsOf(type).map(value);
+    return `(${name(type)}.make${values.map((own) => ` ${own}`).join("")})`;
+  };
 
   const write = (value: Value, type: Type): string => {
     if (type.kind === "maybe") return value === null || value === undefined ? `(Js.Maybe.${String(value)} : ${name(type)})` : `(Js.Maybe.value ${write(value, type.of)})`;
@@ -144,7 +154,7 @@ export const createTypes = (): Types => {
     if (typeof value === "string") return text(value);
     if (Array.isArray(value) && type.kind === "list") return `(#[${value.map((item) => write(item, type.item)).join(", ")}] : ${name(type)})`;
     if (value instanceof Map && type.kind === "table") return [...value].reduce((table, [key, item]) => `(${table}.put ${text(key)} ${write(item, type.item)})`, `(Js.Table.empty : ${name(type)})`);
-    if (type.kind === "record") return make(type, type.fields.map((field) => write(Array.isArray(value) ? value[Number(field.name)] : (value as Record<string, Value>)[field.name], field.type)));
+    if (type.kind === "record") return make(type, (field) => write(Array.isArray(value) ? value[Number(field.name)] : (value as Record<string, Value>)[field.name], field.type));
     return String(value);
   };
 

@@ -149,7 +149,7 @@ export const createSource = (project: Project): Source => {
   };
 
   const constantOf = (parsed: Parsed, name: string, node: ts.Node): Expression | undefined => {
-    const found = project.find(parsed, name);
+    const found = project.find(parsed, name, "value");
     if (found === null || !ts.isVariableDeclaration(found.node) || functionOf(found.node) !== null) return undefined;
     const { node: declaration, parsed: owner } = found;
     const ready = constants.get(declaration);
@@ -243,12 +243,12 @@ export const createSource = (project: Project): Source => {
         return made;
       },
       call: (node, name, own) => {
-        const found = project.find(parsed, name);
+        const found = project.find(parsed, name, "value");
         const fn = found === null ? null : read(found, node);
         return fn === null ? undefined : { kind: "call", at: own.place(node), fn, values: argumentsFor(fn, node, own) };
       },
       inline: (node, name, values, own) => {
-        const found = project.find(parsed, name);
+        const found = project.find(parsed, name, "value");
         const declared = found === null ? null : functionOf(found.node);
         if (found === null || declared === null) return undefined;
         const { node: fn, host } = declared;

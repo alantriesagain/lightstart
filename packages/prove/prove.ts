@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import type { Fn, Place, Refused, Theorem, Unit } from "./form.ts";
 import { checkLean } from "./lean/run.ts";
 import type { Gap, Lean } from "./lean/run.ts";
-import { FIRST_FACT, writeUnit } from "./lean/write.ts";
+import { FIRST_FACT, reachedBy, writeUnit } from "./lean/write.ts";
 import { createProject } from "./read/project.ts";
 import { limited } from "./read/types.ts";
 import { readProof, readSubjects } from "./read/proof.ts";
@@ -110,25 +110,6 @@ const loadModule = async (source: string): Promise<Record<string, unknown>> => {
   } catch {
     return {};
   }
-};
-
-/** The functions `fn` runs: itself, and what it calls. */
-const reachedBy = (fns: Fn[]): Set<Fn> => {
-  const reached = new Set<Fn>();
-  const seen = new Set<object>();
-  const visit = (part: unknown): void => {
-    if (typeof part !== "object" || part === null || seen.has(part)) return;
-    seen.add(part);
-    if ("kind" in part && part.kind === "call" && "fn" in part) add(part.fn as Fn);
-    Object.values(part).forEach(visit);
-  };
-  const add = (fn: Fn): void => {
-    if (reached.has(fn)) return;
-    reached.add(fn);
-    visit(fn.body);
-  };
-  fns.forEach(add);
-  return reached;
 };
 
 const ROUNDS = 6;

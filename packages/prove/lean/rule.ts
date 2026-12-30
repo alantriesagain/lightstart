@@ -91,10 +91,10 @@ export const createRules = (types: Types): Rules => {
     if (from.kind === "record" && to.kind === "record")
       return types.make(
         to,
-        to.fields.map((field) => {
+        (field) => {
           const own = from.fields.find((f) => f.name === field.name);
           return own === undefined ? `(Js.Maybe.undefined : ${types.name(field.type)})` : convert(`${text}.${fieldName(field.name)}`, own.type, field.type);
-        }),
+        },
       );
     throw new Error(`no conversion from ${shapeOf(from)} to ${shapeOf(to)}`);
   };
@@ -158,7 +158,7 @@ export const createRules = (types: Types): Rules => {
       case "field":
         return `${of(e.of)}.${fieldName(e.name)}`;
       case "record":
-        return e.type.kind === "record" ? types.make(e.type, e.type.fields.map((field) => of(e.fields.find((own) => own.name === field.name)?.value ?? { kind: "nothing", value: "undefined", type: field.type }))) : "";
+        return e.type.kind === "record" ? types.make(e.type, (field) => of(e.fields.find((own) => own.name === field.name)?.value ?? { kind: "nothing", value: "undefined", type: field.type })) : "";
       case "table":
         return e.entries.reduce((table, entry) => `(${table}.put ${of(entry.key)} ${of(entry.value)})`, e.over === null ? `(Js.Table.empty : ${types.name(e.type)})` : of(e.over));
       case "entry": {

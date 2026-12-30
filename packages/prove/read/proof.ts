@@ -47,7 +47,7 @@ export const readProof = (project: Project, source: Source, parsed: Parsed, subj
   const fnOf = (name: string, node: ts.Node): Fn | null => {
     const subject = subjects.get(name);
     if (subject === undefined) {
-      const found = project.find(parsed, name);
+      const found = project.find(parsed, name, "value");
       return found === null || found.parsed === parsed ? null : source.read(found, node);
     }
     const fn = functions.find((f) => f.name === subject);
@@ -137,7 +137,7 @@ export const readProof = (project: Project, source: Source, parsed: Parsed, subj
         return fn === null ? undefined : step(node, name, fn, own, false);
       },
       (node, name, values, own) => {
-        const found = project.find(parsed, name);
+        const found = project.find(parsed, name, "value");
         return found === null || found.parsed === parsed ? undefined : source.reading(found.parsed).inline(node, found.name, values, own);
       },
     );
@@ -169,7 +169,7 @@ export const readProof = (project: Project, source: Source, parsed: Parsed, subj
   const readLoopFact = (kind: string, call: ts.CallExpression): void => {
     const [subject, position, claim] = call.arguments;
     if (subject === undefined || !ts.isIdentifier(subject) || position === undefined || !ts.isNumericLiteral(position) || claim === undefined || !ts.isArrowFunction(claim) || ts.isBlock(claim.body) || call.arguments.length !== 3) throw new Refusal(call, kind === "invariant" ? "an invariant is written invariant(fn, 1, (value: Int) => ...)" : "what shrinks is written decreases(fn, 1, (value: Int) => ...)");
-    if (!subjects.has(subject.text) && project.find(parsed, subject.text)?.parsed === parsed) throw new Refusal(subject, `\`${subject.text}\` is not imported from the source file`);
+    if (!subjects.has(subject.text) && project.find(parsed, subject.text, "value")?.parsed === parsed) throw new Refusal(subject, `\`${subject.text}\` is not imported from the source file`);
     const fn = fnOf(subject.text, subject);
     if (fn === null) throw new Refusal(subject, `\`${subject.text}\` is not imported from the source file`);
     const loop = fn.loops[Number(position.text) - 1];
@@ -191,7 +191,7 @@ export const readProof = (project: Project, source: Source, parsed: Parsed, subj
       { ...base, rule: true, inside: true, lookup: (name) => known.get(name), name: (name) => markName(nameFor(name), String(loop.number)) },
       () => undefined,
       (node, name, values, own) => {
-        const found = project.find(parsed, name);
+        const found = project.find(parsed, name, "value");
         return found === null || found.parsed === parsed ? undefined : source.reading(found.parsed).inline(node, found.name, values, own);
       },
     );

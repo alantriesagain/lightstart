@@ -11,7 +11,7 @@
 
 import ts from "typescript";
 import { ANY, BOOL, INT, NEVER, TEXT } from "../form.ts";
-import type { BitOperator, Comparison, Expression, Field, Hidden, Operator, Type, TypeOf, Variable } from "../form.ts";
+import type { BitOperator, Comparison, Expression, Field, Hidden, Operator, Type, TypeOf, Variable, Value } from "../form.ts";
 import { Refusal } from "./project.ts";
 import type { Parsed, Project } from "./project.ts";
 import { readType } from "./type.ts";
@@ -283,6 +283,12 @@ export const fieldOf = (of: Expression, name: string, node: ts.Node, reading: Pi
     const own = source.fields.find((f) => f.name === name);
     if (own !== undefined && source.fields.length === 1) return own.value;
   }
+  if (source.kind === "constant" && !type.tuple && !(source.constant.value instanceof Map)) {
+    const value = (source.constant.value as Record<string, Value>)[name];
+    if (typeof value === "bigint") return { kind: "int", value: Number(value) };
+    if (typeof value === "string") return word(value);
+    if (typeof value === "boolean") return { kind: "bool", value };
+  }
   return { kind: "field", of: source, name, type: field.type };
 };
 
@@ -307,14 +313,15 @@ const readElement = (node: ts.ElementAccessExpression, reading: Reading): Expres
   const key = bare(node.argumentExpression);
   if (type.kind === "table") return entry(of, readExpression(key, reading, TEXT), node, reading, false);
   if (type.kind !== "record") return peek(of, readInt(key, reading), node, false);
-  if (ts.isStringLiteralLike(key) || (type.tuple && ts.isNumericLiteral(key))) return fieldOf(of, key.text, node, reading);
+  if (ts.isStringLiteralLike(key) || ts.isNumericLiteral(key)) return fieldOf(of, key.text, node, reading);
   const index = readExpression(key, reading);
   const words = typeOf(unwrap(index, key, reading));
-  if (type.tuple || words.kind !== "text" || words.values === null || words.values.length === 0) throw new Refusal(node, "this key can be any string, so what it reads is not known");
+  if (type.tuple || (words.kind !== "text" && words.kind !== "int") || words.values === null || words.values.length === 0) throw new Refusal(node, "this key can be any one, so what it reads is not known");
   const plain = unwrap(index, key, reading);
   const sure: Expression = { kind: "cast", at: reading.place(key), value: plain, type: words };
   const [last, ...others] = [...words.values].reverse();
-  return others.reduce<Expression>((rest, own, i) => choose({ kind: "same", left: i === others.length - 1 ? sure : plain, right: word(own) }, fieldOf(of, own, node, reading), rest, node, reading), fieldOf(of, last ?? "", node, reading));
+  const literal = (own: string | number): Expression => (typeof own === "number" ? { kind: "int", value: own } : word(own));
+  return others.reduce<Expression>((rest, own, i) => choose({ kind: "same", left: i === others.length - 1 ? sure : plain, right: literal(own) }, fieldOf(of, String(own), node, reading), rest, node, reading), fieldOf(of, String(last ?? ""), node, reading));
 };
 
 const TYPEOF: Partial<Record<Type["kind"], string>> = { int: "number", bool: "boolean", text: "string", list: "object", record: "object", table: "object" };
@@ -652,10 +659,19 @@ export const plus = (left: Expression, right: Expression, node: ts.Node, leftNod
   return { kind: "operation", operator: "add", at: reading.place(node), left: coerce(left, INT, leftNode, reading), right: coerce(right, INT, rightNode, reading) };
 };
 
+/** The name of a field as it is written: a word, a whole number, or a constant in brackets. */
+const keyOf = (name: ts.PropertyName, reading: Reading): string | null => {
+  if (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) return name.text;
+  if (ts.isNumericLiteral(name)) return String(Number(name.text));
+  if (!ts.isComputedPropertyName(name)) return null;
+  const key = readExpression(name.expression, reading);
+  return key.kind === "text" || key.kind === "int" ? String(key.value) : null;
+};
+
 const readObject = (node: ts.ObjectLiteralExpression, reading: Reading, want: Type | null): Expression => {
   const wanted = want === null ? null : present(want);
   const computed = node.properties.some((property) => property.name !== undefined && ts.isComputedPropertyName(property.name));
-  if (wanted?.kind === "table" || computed) {
+  if (wanted?.kind === "table" || (computed && wanted?.kind !== "record")) {
     const item = wanted?.kind === "table" ? wanted.item : null;
     let over: Expression | null = null;
     const entries: Array<{ key: Expression; value: Expression }> = [];
@@ -700,11 +716,11 @@ const readObject = (node: ts.ObjectLiteralExpression, reading: Reading, want: Ty
       for (const field of type.fields) set(field.name, fieldOf(base, field.name, property, reading), property);
       continue;
     }
-    const name = property.name;
-    if ((!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) || name === undefined || !(ts.isIdentifier(name) || ts.isStringLiteralLike(name))) throw new Refusal(property, "this part of an object is not supported yet");
-    if (name.text === "__proto__") throw new Refusal(property, "`__proto__` is not an ordinary key");
-    const type = target?.fields.find((field) => field.name === name.text)?.type ?? null;
-    set(name.text, readExpression(ts.isPropertyAssignment(property) ? property.initializer : property.name, reading, type), property);
+    const name = property.name === undefined ? null : keyOf(property.name, reading);
+    if ((!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) || name === null) throw new Refusal(property, "this part of an object is not supported yet");
+    if (name === "__proto__") throw new Refusal(property, "`__proto__` is not an ordinary key");
+    const type = target?.fields.find((field) => field.name === name)?.type ?? null;
+    set(name, readExpression(ts.isPropertyAssignment(property) ? property.initializer : property.name, reading, type), property);
   }
   if (target !== null) return completed(fields, target, node, reading);
   return { kind: "record", fields, type: { kind: "record", name: "", tuple: false, fields: fields.map((field): Field => ({ name: field.name, type: typeOf(field.value) })), closed: new Map() } };

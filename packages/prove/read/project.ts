@@ -25,6 +25,9 @@ export interface Parsed {
 /** What a top-level name stands for. */
 export type Declaration = ts.FunctionDeclaration | ts.VariableDeclaration | ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.ClassDeclaration | ts.JSDocTypedefTag;
 
+/** What is looked for under a name: one name can be a constant and a type at once. */
+export type Sort = "type" | "value";
+
 /** A declaration, and the file it is in. */
 export interface Found {
   parsed: Parsed;
@@ -38,9 +41,9 @@ export interface Project {
   /** Whether `number` is taken as `Int`, as a survey does. */
   wholeNumbers: boolean;
   load: (file: string) => Parsed;
-  find: (parsed: Parsed, name: string) => Found | null;
+  find: (parsed: Parsed, name: string, sort: Sort) => Found | null;
   /** The name `name` of the module `specifier`, as `parsed` imports it. */
-  findIn: (parsed: Parsed, specifier: string, name: string) => Found | null;
+  findIn: (parsed: Parsed, specifier: string, name: string, sort: Sort) => Found | null;
 }
 
 const LIBRARY = "@lightstart/prove";
@@ -79,11 +82,13 @@ const tagsOf = (tree: ts.SourceFile): ts.JSDocTag[] =>
     .flatMap((doc) => [...(doc.tags ?? [])]);
 
 /** What this file itself declares as `name`. */
-const declared = (parsed: Parsed, name: string): Declaration | null => {
+const declared = (parsed: Parsed, name: string, sort: Sort): Declaration | null => {
   for (const statement of parsed.tree.statements) {
-    if ((ts.isFunctionDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return statement;
-    if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
+    if (sort === "value" && ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
+    if (sort === "type" && (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return statement;
+    if (sort === "value" && ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
   }
+  if (sort === "value") return null;
   return (
     tagsOf(parsed.tree)
       .filter(ts.isJSDocTypedefTag)
@@ -101,7 +106,7 @@ export const createProject = (places: Place[], wholeNumbers = false): Project =>
     files.set(file, parsed);
     return parsed;
   };
-  const findIn = (parsed: Parsed, specifier: string, name: string, depth = 0): Found | null => {
+  const findIn = (parsed: Parsed, specifier: string, name: string, sort: Sort, depth = 0): Found | null => {
     if (specifier === LIBRARY || depth > 20) return null;
     const file = ts.resolveModuleName(specifier, parsed.file, OPTIONS, ts.sys).resolvedModule?.resolvedFileName;
     if (file === undefined || !/\.[cm]?[jt]s$/.test(file)) return null;
@@ -111,24 +116,24 @@ export const createProject = (places: Place[], wholeNumbers = false): Project =>
     } catch {
       return null;
     }
-    return findFrom(target, name, depth + 1);
+    return findFrom(target, name, sort, depth + 1);
   };
-  const findFrom = (parsed: Parsed, name: string, depth: number): Found | null => {
-    const own = declared(parsed, name);
+  const findFrom = (parsed: Parsed, name: string, sort: Sort, depth: number): Found | null => {
+    const own = declared(parsed, name, sort);
     if (own !== null) return { parsed, name, node: own };
     for (const statement of parsed.tree.statements) {
       if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
         const bindings = statement.importClause?.namedBindings;
         const element = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === name) : undefined;
-        if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
+        if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, sort, depth);
       }
       if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)) {
         if (statement.exportClause === undefined) {
-          const found = findIn(parsed, statement.moduleSpecifier.text, name, depth);
+          const found = findIn(parsed, statement.moduleSpecifier.text, name, sort, depth);
           if (found !== null) return found;
         } else if (ts.isNamedExports(statement.exportClause)) {
           const element = statement.exportClause.elements.find((e) => e.name.text === name);
-          if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
+          if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, sort, depth);
         }
       }
     }
@@ -136,9 +141,9 @@ export const createProject = (places: Place[], wholeNumbers = false): Project =>
       if (!ts.isJSDocImportTag(tag) || !ts.isStringLiteral(tag.moduleSpecifier)) continue;
       const bindings = tag.importClause?.namedBindings;
       const element = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === name) : undefined;
-      if (element !== undefined) return findIn(parsed, tag.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
+      if (element !== undefined) return findIn(parsed, tag.moduleSpecifier.text, (element.propertyName ?? element.name).text, sort, depth);
     }
     return null;
   };
-  return { places, wholeNumbers, load, find: (parsed, name) => findFrom(parsed, name, 0), findIn: (parsed, specifier, name) => findIn(parsed, specifier, name) };
+  return { places, wholeNumbers, load, find: (parsed, name, sort) => findFrom(parsed, name, sort, 0), findIn: (parsed, specifier, name, sort) => findIn(parsed, specifier, name, sort) };
 };
