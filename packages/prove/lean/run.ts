@@ -79,9 +79,11 @@ export interface Checked {
   proven: Set<string>;
   gaps: Map<string, Gap[]>;
   trouble: string[];
+  /** Whether Lean ran out of time before it had checked them all. */
+  stopped: boolean;
 }
 
-/** Checks `text`, whose proofs are `names`. */
+/** Checks `text`, whose proofs are `names`. What Lean had proven when it ran out of time still counts. */
 export const checkLean = async (lean: Lean, text: string, names: string[]): Promise<Checked> => {
   const path = await prepareLibrary(lean);
   mkdirSync(cacheRoot(), { recursive: true });
@@ -89,13 +91,13 @@ export const checkLean = async (lean: Lean, text: string, names: string[]): Prom
   try {
     writeFileSync(join(folder, "Unit.lean"), text);
     const { code, out } = await start(lean.command, [...lean.before, "--json", "Unit.lean"], { cwd: folder, path });
-    const checked: Checked = { proven: new Set(), gaps: new Map(names.map((name) => [name, []])), trouble: [] };
+    const checked: Checked = { proven: new Set(), gaps: new Map(names.map((name) => [name, []])), trouble: [], stopped: code === null };
     for (const line of out.split("\n").filter(Boolean)) {
       let message: { severity?: string; data?: string };
       try {
         message = JSON.parse(line) as { severity?: string; data?: string };
       } catch {
-        checked.trouble.push(line);
+        if (code !== null) checked.trouble.push(line);
         continue;
       }
       const data = message.data ?? "";
@@ -107,7 +109,6 @@ export const checkLean = async (lean: Lean, text: string, names: string[]): Prom
         if (used.every((name) => AXIOMS.has(name))) checked.proven.add(axioms[1] ?? "");
       } else if (message.severity === "error") checked.trouble.push(data);
     }
-    if (code === null) checked.trouble.push("Lean stopped before it finished");
     if (checked.trouble.length > 0) checked.proven.clear();
     for (const [name, gaps] of checked.gaps) if (gaps.length > 0) checked.proven.delete(name);
     return checked;

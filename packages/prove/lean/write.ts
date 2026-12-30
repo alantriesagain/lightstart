@@ -60,7 +60,7 @@ const factId = (loop: Loop, offset: number): number => FIRST_FACT + loop.at * 10
 /** Writes one function's body. */
 const writeBody = (fn: Fn, types: Types, rules: Rules, dropped: ReadonlySet<number>): string[] => {
   let count = 0;
-  const temporary = (): string => `t'${String(++count)}`;
+  const temporary = (): string => `«#${String(++count)}»`;
   const text = (written: string, type: Type): Expression => ({ kind: "variable", name: written, type });
 
   /** Adds to `lines` what computes `e`, and gives the term that names it. */
@@ -383,10 +383,24 @@ const constantsOf = (roots: unknown[]): Constant[] => {
   return [...found.values()];
 };
 
+/** The most entries a table can have for a proof to look at each of them from the start. Of a larger one it first uses only that every value has the table's type. */
+const OPENED = 8;
+
 /** The definitions of `unit`: its types, its constants, and each function with what it requires. */
 export const writeDefinitions = (unit: Unit, types: Types = createTypes(), rules: Rules = createRules(types)): string[] => {
   const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${types.name(parameter.type)})`).join("");
-  const constants = constantsOf([unit.functions, unit.theorems]).flatMap((constant) => [`@[grind] def Source.«${constant.id} =» : ${types.name(constant.type)} :=`, `  ${types.write(constant.value, constant.type)}`, ""]);
+  const constants = constantsOf([unit.functions, unit.theorems]).flatMap((constant) => {
+    const name = `Source.«${constant.id} =»`;
+    const { type } = constant;
+    const entries = type.kind === "table" && constant.value instanceof Map ? constant.value.size : 0;
+    const [fact] = entries > OPENED ? types.fact(type, name) : [];
+    return [
+      `@[${fact === undefined ? "grind" : "js_table"}] def ${name} : ${types.name(type)} :=`,
+      `  ${types.write(constant.value, type)}`,
+      ...(fact === undefined ? [] : [`theorem Source.«${constant.id} = is» : ${fact} := by`, `  unfold ${name}`, `  exact ${"Js.Table.Is.put (".repeat(entries)}Js.Table.Is.empty${") (by grind)".repeat(entries)}`, `grind_pattern Source.«${constant.id} = is» => ${name}`]),
+      "",
+    ];
+  });
   const functions = unit.functions.flatMap((fn) => [
     comment(`The inputs \`${fn.name}\` allows`),
     `@[grind] def ${leanName(fn)}.Requires${binders(fn.parameters)} : Prop :=`,

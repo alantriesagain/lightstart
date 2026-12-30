@@ -8,13 +8,15 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Fn, Place, Refused, Theorem, Unit } from "./form.ts";
 import { checkLean } from "./lean/run.ts";
-import type { Gap, Lean } from "./lean/run.ts";
+import type { Checked, Gap, Lean } from "./lean/run.ts";
 import { FIRST_FACT, reachedBy, writeUnit } from "./lean/write.ts";
+import type { Written } from "./lean/write.ts";
 import { createProject } from "./read/project.ts";
 import { limited } from "./read/types.ts";
 import { readProof, readSubjects } from "./read/proof.ts";
 import { createSource, functionNames, readFunctions, readStrayMarks } from "./read/source.ts";
 import { guessFacts } from "./try/guess.ts";
+import { compareBinary } from "./try/binary.ts";
 import { tryFunction, tryTheorem } from "./try/try.ts";
 import type { Tried } from "./try/try.ts";
 
@@ -32,6 +34,8 @@ export interface Result {
   outcome: Outcome;
   held: number;
   notes: Array<{ place: Place; text: string }>;
+  /** How many answers of the native binary were the same as Node's; null when they were not compared. */
+  binary: number | null;
 }
 
 /** Whether `path` can hold functions to prove, going by its text alone. */
@@ -47,6 +51,8 @@ export const proofFileOf = (source: string): string | null => {
 /** How a file is read. A survey takes every function of it and every `number` as a whole one, and never runs the file itself. */
 export interface ReadOptions {
   survey?: boolean;
+  /** The scriptc that compiles the functions, to compare the binary with Node. */
+  scriptc?: string | null;
 }
 
 /** The largest number a survey tries: a function that states no limit is not blamed for sums beyond 2^53. */
@@ -112,6 +118,23 @@ const loadModule = async (source: string): Promise<Record<string, unknown>> => {
   }
 };
 
+/** Checks what `written` holds. When that takes Lean too long, each proof gets a file and time of its own, so that a slow one does not take the others with it. */
+const checkAll = async (lean: Lean, unit: Unit, written: Written): Promise<Checked> => {
+  const together = await checkLean(lean, written.text, [...written.proofs.keys()]);
+  if (!together.stopped || written.proofs.size === 1) return together;
+  for (const [name, about] of written.proofs) {
+    if (together.proven.has(name) || (together.gaps.get(name)?.length ?? 0) > 0) continue;
+    const alone = writeUnit({ ...unit, asked: unit.asked.filter((fn) => fn === about), theorems: unit.theorems.filter((theorem) => theorem === about) });
+    const [own] = [...alone.proofs.keys()];
+    if (own === undefined) continue;
+    const checked = await checkLean(lean, alone.text, [own]);
+    if (checked.proven.has(own)) together.proven.add(name);
+    together.gaps.set(name, checked.gaps.get(own) ?? []);
+    together.trouble.push(...checked.trouble);
+  }
+  return together;
+};
+
 const ROUNDS = 6;
 
 /**
@@ -127,7 +150,7 @@ const proveAll = async (source: string, unit: Unit, lean: Lean, results: Map<Fn 
   for (let round = 0; round < ROUNDS; round++) {
     const written = writeUnit({ ...unit, asked: unit.asked.filter(isLeft), theorems: unit.theorems.filter(isLeft) });
     if (written.proofs.size === 0) break;
-    const checked = await checkLean(lean, written.text, [...written.proofs.keys()]);
+    const checked = await checkAll(lean, unit, written);
     if (checked.trouble.length > 0) throw new Error(`Lean could not read the file generated for ${source}; this is a fault in the tool:\n${checked.trouble.slice(0, 3).join("\n")}`);
     const dropped = new Set<number>();
     last = new Map();
@@ -162,7 +185,21 @@ const proveAll = async (source: string, unit: Unit, lean: Lean, results: Map<Fn 
       if (!seen.has(key)) result.notes.push({ place, text });
       seen.add(key);
     }
-    if (result.notes.length === 0) result.notes.push({ place: result.place, text: "Lean did not finish this proof" });
+    if (result.notes.length === 0) result.notes.push({ place: result.place, text: "Lean ran out of time on this proof" });
+  }
+};
+
+/** Compiles `fns` and marks as broken each one whose binary answers otherwise than Node. */
+const compareAll = async (source: string, fns: Fn[], scriptc: string, results: Map<Fn | Theorem, Result>): Promise<void> => {
+  const compiled = await compareBinary(source, fns, scriptc);
+  for (const fn of fns) {
+    const result = results.get(fn);
+    if (result === undefined) continue;
+    result.binary = compiled.same.get(fn) ?? null;
+    const differs = compiled.differs.get(fn);
+    if (differs !== undefined) result.outcome = "broken";
+    const text = differs ?? compiled.skipped.get(fn);
+    if (text !== undefined) result.notes.push({ place: result.place, text });
   }
 };
 
@@ -170,12 +207,12 @@ const proveAll = async (source: string, unit: Unit, lean: Lean, results: Map<Fn 
 export const proveFile = async (source: string, lean: Lean | null, options: ReadOptions = {}): Promise<Result[]> => {
   const unit = readUnit(join(dirname(source), basename(source)), options);
   const placeAt = (at: number): Place => unit.places[at] ?? { file: source, line: 1, column: 1, text: "" };
-  const refused: Result[] = unit.refused.map(({ name, at, reason }) => ({ kind: "function", name, place: placeAt(at), outcome: "refused", held: 0, notes: [{ place: placeAt(at), text: reason }] }));
+  const refused: Result[] = unit.refused.map(({ name, at, reason }) => ({ kind: "function", name, place: placeAt(at), outcome: "refused", held: 0, binary: null, notes: [{ place: placeAt(at), text: reason }] }));
   if (unit.asked.length === 0) return refused;
   const real = options.survey === true ? {} : await loadModule(source);
   const results = new Map<Fn | Theorem, Result>();
   const record = (about: Fn | Theorem, kind: Result["kind"], name: string, tried: Tried): void => {
-    const result: Result = { kind, name, place: placeAt(about.at), outcome: tried.broken === null ? "tested" : "broken", held: tried.held, notes: [] };
+    const result: Result = { kind, name, place: placeAt(about.at), outcome: tried.broken === null ? "tested" : "broken", held: tried.held, binary: null, notes: [] };
     if (tried.broken !== null) {
       const { inputs, at, harm, detail } = tried.broken;
       const place = placeAt(at);
@@ -194,5 +231,6 @@ export const proveFile = async (source: string, lean: Lean | null, options: Read
   for (const theorem of unit.theorems) record(theorem, "theorem", theorem.title, tryTheorem(theorem));
 
   if (lean !== null) await proveAll(source, unit, lean, results, placeAt);
+  if (typeof options.scriptc === "string") await compareAll(source, unit.asked.filter((fn) => typeof real[fn.name] === "function"), options.scriptc, results);
   return [...results.values(), ...refused];
 };

@@ -20,7 +20,7 @@ export interface TypeReading {
 const record = (name: string, fields: Field[], closed: Map<string, string> = new Map()): Type => ({ kind: "record", name, tuple: false, fields, closed });
 
 /** The arrays whose items have a fixed number of bits, and the least and the most of each. Those of decimals are left out. */
-const TYPED: ReadonlyMap<string, [number, number]> = new Map([
+export const TYPED: ReadonlyMap<string, [number, number]> = new Map([
   ["Int8Array", [-128, 127]],
   ["Uint8Array", [0, 255]],
   ["Uint8ClampedArray", [0, 255]],

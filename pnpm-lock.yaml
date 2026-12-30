@@ -253,6 +253,9 @@ importers:
       '@lightstart/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test

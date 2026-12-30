@@ -1,4 +1,4 @@
-import type { Int } from "@lightstart/prove";
+import type { Int, Range } from "@lightstart/prove";
 
 /** A place on a grid. */
 export interface Point {
@@ -129,3 +129,11 @@ export const fastest = (kind: Kind): Int => SPEED[kind].most * 2;
 
 /** @proven */
 export const kindName = ({ kind = Kind.Sea }: { kind?: Kind }): string => SPEED[kind].name;
+
+const PORTS: Record<string, number> = { ftp: 21, ssh: 22, smtp: 25, dns: 53, http: 80, pop: 110, ntp: 123, imap: 143, https: 443, imaps: 993 };
+
+/** A table of more entries than a proof looks at one by one. @proven */
+export const portOf = (scheme: string): Int => (Object.hasOwn(PORTS, scheme) ? (PORTS[scheme] ?? 0) : 0);
+
+/** One entry of it. @proven */
+export const securePort = (): Range<1, 1000> => PORTS["https"]!;

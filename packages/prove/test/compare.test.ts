@@ -73,7 +73,16 @@ instance [Coded α] : Coded (Table α) := ⟨fun j => ⟨(items j).toList.map fu
 instance : Coded Any := ⟨fun j => match (items j).getD 0 .null, (items j).getD 1 .null with
   | .str "text", v => .text (Coded.read v) | .str "bool", v => .bool (Coded.read v) | .str "whole", v => .whole (Coded.read v)
   | .str "number", v => .number (v.getNat?.toOption.getD 0) | .str "array", _ => .array 0 | .str "object", _ => .object 0
-  | _, _ => if j == .str "null" then .null else .undefined, fun _ => .null⟩
+  | _, _ => if j == .str "null" then .null else .undefined,
+  fun a => match a with
+    | .text s => .arr #[.str "text", Coded.show' s]
+    | .bool b => .arr #[.str "bool", .bool b]
+    | .whole z => .arr #[.str "whole", .num z]
+    | .number n => .arr #[.str "number", .num n]
+    | .array _ => .arr #[.str "array"]
+    | .object _ => .arr #[.str "object"]
+    | .null => .str "null"
+    | _ => .str "undefined"⟩
 def showRun [Coded α] : Run α → String
   | .ok a => (Json.arr #[Coded.show' a]).compress
   | .error .thrown => "thrown" | .error .endless => "endless" | .error .memory => "memory" | .error _ => "unsafe"
@@ -149,7 +158,7 @@ const compare = async (file: string, command: NonNullable<typeof lean>, path: st
   };
   const differ = lines.findIndex((_, i) => answer(i, got[i]) !== answer(i, want[i]));
   eq(`${file}: Lean answers as node does`, differ === -1 ? "every time" : `${lines[differ] ?? ""}: Lean ${got[differ] === "" || got[differ] === undefined ? (error + out).slice(0, 600) : got[differ]}, node ${want[differ] ?? ""}`, "every time");
-  ok(`${file}: every function was compared on many inputs`, unit.refused.length === 0 && unit.asked.every((fn) => about.filter((own) => own === fn).length > 2));
+  ok(`${file}: every function was compared on many inputs`, unit.refused.length === 0 && unit.asked.every((fn) => about.filter((own) => own === fn).length > (fn.parameters.length === 0 ? 0 : 2)));
   if (file === "broken.ts") ok("unsafe runs were compared too", unsafe > 1000);
 };
 

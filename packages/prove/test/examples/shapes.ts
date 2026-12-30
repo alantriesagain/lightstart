@@ -97,3 +97,9 @@ export const oldest = <P extends { age: Int }>(people: P[]): Int => {
   for (const { age } of people) if (age > most) most = age;
   return most;
 };
+
+/** Names the generated Lean uses for itself. @proven */
+export const within = (min: Range<0, 100>, max: Range<0, 100>, t: { from: Range<0, 100> }): Int => {
+  const size = Math.max(min, Math.min(max, 2 * t.from + 1));
+  return size + 3 * t.from + max;
+};

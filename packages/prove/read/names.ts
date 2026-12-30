@@ -3,8 +3,8 @@
  * Lean reserves can clash with it, and two variables never share one.
  */
 
-/** Names the generated Lean binds itself. A variable of the source called one of these is numbered from 2, so it is never taken for it. */
-const OWN = new Set(["turn", "item", "inputs"]);
+/** Names the generated Lean uses itself. A variable of the source called one of these is numbered from 2, so it is never taken for it. */
+const OWN = new Set(["turn", "item", "inputs", "min", "max", "decide", "pure", "default", "throw", "size", "id", "not", "some", "none", "true", "false"]);
 
 /** A maker of names, for one function or theorem. */
 export const createNames = (): ((source: string) => string) => {

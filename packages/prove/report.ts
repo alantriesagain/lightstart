@@ -9,7 +9,7 @@ const WORDS: Record<Outcome, string> = { proven: "proven", broken: "broken", unp
 export const reportLines = (source: string, results: Result[], root: string): string[] => [
   relative(root, source),
   ...results.flatMap((result) => [
-    `  ${WORDS[result.outcome].padEnd(13)} ${result.kind === "theorem" ? `"${result.name}"` : result.name}${result.outcome === "proven" && result.kind === "function" ? " is safe" : ""}${result.outcome === "tested" ? ` with ${String(result.held)} inputs` : ""}`,
+    `  ${WORDS[result.outcome].padEnd(13)} ${result.kind === "theorem" ? `"${result.name}"` : result.name}${result.outcome === "proven" && result.kind === "function" ? " is safe" : ""}${result.outcome === "tested" ? ` with ${String(result.held)} inputs` : ""}${result.binary === null ? "" : `, and its binary gives the same ${String(result.binary)} answers`}`,
     ...result.notes.map((note) => `                  ${relative(root, note.place.file)}:${String(note.place.line)}: ${note.text}`),
   ]),
 ];

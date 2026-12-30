@@ -33,7 +33,7 @@ if (lean === null) {
   eq("split is safe, and its theorems are true", split.map((r) => `${r.name}: ${r.outcome}`).join("; "), "split: proven; one part each: proven; adds up: proven; nobody pays much more: proven");
   eq("Lean by itself proves no broken copy", [...refused.proven].join(" "), "");
   ok("and says where each one fails", [...refused.gaps.values()].every((gaps) => gaps.length > 0) && refused.trouble.length === 0);
-  eq("less usual code is proven too", shapes.map((r) => `${r.name}: ${r.outcome}`).join("; "), "names: proven; pairs: proven; spread: proven; divide: proven; flags: proven; guarded: proven; between: proven; careless: broken");
+  eq("less usual code is proven too", shapes.map((r) => `${r.name}: ${r.outcome}`).join("; "), "names: proven; pairs: proven; spread: proven; divide: proven; flags: proven; guarded: proven; between: proven; careless: broken; page: proven; lastOf: proven; oldest: proven; within: proven");
 
   const all = async (name: string): Promise<string> => {
     const results = await proveFile(example(name), lean);
@@ -42,7 +42,7 @@ if (lean === null) {
   };
   const [texts, objects, loops, numbers] = await Promise.all([all("texts.ts"), all("objects.ts"), all("loops.ts"), all("numbers.ts")]);
   eq("code on strings is proven", texts, "17 ");
-  eq("code on objects, missing values and unknown ones is proven", objects, "22 ");
+  eq("code on objects, missing values and unknown ones is proven", objects, "26 ");
   eq("loops of every kind are proven with no rule", loops, "9 ");
   eq("arithmetic of 32 bits and rounding is proven", numbers, "7 ");
   const [ranges, js, people, hidden] = await Promise.all([all("ranges.ts"), all("js/small.js"), all("js/people.js"), proveFile(example("hidden.ts"), lean)]);

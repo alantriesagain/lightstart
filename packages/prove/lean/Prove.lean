@@ -814,6 +814,9 @@ register_simp_attr js_is
 /-- The long strings of the source, for a proof that needs their letters. -/
 register_simp_attr js_text
 
+/-- The tables of the source with too many entries to look at each from the start. -/
+register_simp_attr js_table
+
 /-! ## Long strings, each held as one number so that Lean reads it at once -/
 
 def letters : Nat → Nat → List Int
@@ -961,6 +964,7 @@ macro "js_mul" : tactic => `(tactic| first
   | open Products in grind)
 
 /-- Splits a goal's facts about loops and strings into plain ones. -/
+macro "js_tables" : tactic => `(tactic| simp only [js_table] at *)
 macro "js_letters" : tactic => `(tactic| simp only [js_text, text, letters, Nat.reduceMod, Nat.reduceDiv, Nat.cast_ofNat] at *)
 macro "js_tidy" : tactic => `(tactic| simp only [js_is, Before.none, Before.next, Maybe.Is.value, Maybe.Is.ite, All.ite, All.append, All.cons, All.nil, OneOf.ite, IsText.ite, IsText.append, IsText.cons, IsText.nil, IsUnit, Int.reduceLE, Int.reduceLT, and_true, true_and])
 
@@ -982,7 +986,8 @@ elab "js_close" : tactic => do
         attempt (← `(tactic| (subst_vars; try dsimp only [At]) <;> (try js_tidy) <;> grind))
       else pure false
     let closed ← if settled then pure true else
-      if ← attempt (← `(tactic| js_letters <;> (try dsimp only [At]) <;> (try js_tidy) <;> grind)) then pure true else
+      if ← attempt (← `(tactic| js_tables <;> (try dsimp only [At]) <;> (try js_tidy) <;> grind)) then pure true else
+      if ← attempt (← `(tactic| (try js_tables) <;> js_letters <;> (try dsimp only [At]) <;> (try js_tidy) <;> grind)) then pure true else
       if facts.any fun fact => (fact.find? (·.isConstOf ``Before)).isSome then
         attempt (← `(tactic| (try dsimp only [At]) <;> (try js_tidy) <;> grind [Before]))
       else if (target.find? (·.isConstOf ``HMul.hMul)).isSome then attempt (← `(tactic| (try dsimp only [At]) <;> js_mul))

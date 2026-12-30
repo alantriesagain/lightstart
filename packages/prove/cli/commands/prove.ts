@@ -11,6 +11,7 @@ import { walkFiles } from "@lightstart/cli/node";
 import { LEAN_VERSION, findLean } from "../../lean/run.ts";
 import { mentionsProofs, proofFileOf, proveFile } from "../../prove.ts";
 import type { Result } from "../../prove.ts";
+import { findScriptc } from "../../try/binary.ts";
 import { reportLines, summaryLine } from "../../report.ts";
 
 const SOURCE = /\.[cm]?[jt]s$/;
@@ -26,10 +27,11 @@ const sourcesIn = (path: string, survey: boolean): string[] => {
 
 export default defineCommand({
   description: "Prove the functions marked @proven or @requires and the theorems of their .proof.ts files, with Lean checking each proof; --test only tries inputs",
-  usage: "light prove [paths...] [--test] [--survey]",
+  usage: "light prove [paths...] [--test] [--survey] [--binary]",
   args: {
     paths: { positional: true, rest: true, description: "Files or folders (default: the project)" },
     test: { flag: true, description: "Try many inputs without Lean; nothing is proven" },
+    binary: { flag: true, description: "Also compile the functions with scriptc and compare what the native binary answers with what Node answers" },
     survey: { flag: true, description: "Try every function as it stands, marked or not, and list the ones an input breaks" },
   },
   async run(ctx, args) {
@@ -41,10 +43,15 @@ export default defineCommand({
       return 0;
     }
     const lean = args.test ? null : await findLean();
+    const scriptc = args.binary ? findScriptc(sources[0] ?? base) : null;
+    if (args.binary && scriptc === null) {
+      ctx.log.log("The project has no scriptc, so there is no binary to compare. Add it with: pnpm add -D scriptc");
+      return 1;
+    }
     const all: Result[] = [];
     for (let i = 0; i < sources.length; i += AT_ONCE) {
       const group = sources.slice(i, i + AT_ONCE);
-      const found = await Promise.all(group.map((source) => proveFile(source, lean, { survey: args.survey })));
+      const found = await Promise.all(group.map((source) => proveFile(source, lean, { survey: args.survey, scriptc })));
       for (const [j, results] of found.entries()) {
         const told = args.survey ? results.filter((result) => result.outcome === "broken") : results;
         all.push(...results);
