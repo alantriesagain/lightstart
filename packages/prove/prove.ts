@@ -3,15 +3,17 @@
  * inputs, writes the Lean file and has Lean check it.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Fn, Place, Refused, Theorem, Unit } from "./form.ts";
 import { checkLean } from "./lean/run.ts";
-import type { Lean } from "./lean/run.ts";
-import { writeUnit } from "./lean/write.ts";
+import type { Gap, Lean } from "./lean/run.ts";
+import { FIRST_FACT, writeUnit } from "./lean/write.ts";
+import { createProject } from "./read/project.ts";
 import { readProof, readSubjects } from "./read/proof.ts";
-import { parseFile, readFunctions, readStrayMarks } from "./read/source.ts";
+import { createSource, functionNames, readFunctions, readStrayMarks } from "./read/source.ts";
+import { guessFacts } from "./try/guess.ts";
 import { tryFunction, tryTheorem } from "./try/try.ts";
 import type { Tried } from "./try/try.ts";
 
@@ -41,33 +43,52 @@ export const proofFileOf = (source: string): string | null => {
   return names.find((file) => existsSync(file)) ?? null;
 };
 
+/** How a file is read. A survey takes every function of it, and every `number` as a whole one. */
+export interface ReadOptions {
+  survey?: boolean;
+}
+
 /** Reads `source` and its proof file into the internal form. */
-export const readUnit = (source: string): Unit => {
+export const readUnit = (source: string, options: ReadOptions = {}): Unit => {
   const places: Place[] = [];
   const refused: Refused[] = [];
-  const parsed = parseFile(source, readFileSync(source, "utf8"), places);
+  const project = createProject(places, options.survey === true);
+  const reader = createSource(project);
+  const parsed = project.load(source);
   const proof = proofFileOf(source);
-  const proofParsed = proof === null ? null : parseFile(proof, readFileSync(proof, "utf8"), places);
+  const proofParsed = proof === null ? null : project.load(proof);
   const subjects = proofParsed === null ? new Map<string, string>() : readSubjects(proofParsed, basename(source));
-  const functions = readFunctions(parsed, new Set(subjects.values()), refused);
-  readStrayMarks(parsed, refused);
-  const theorems = proofParsed === null ? [] : readProof(proofParsed, subjects, functions, refused);
-  return { source, proof, places, functions, theorems, refused };
+  const asked = readFunctions(reader, parsed, new Set(options.survey === true ? functionNames(parsed) : subjects.values()), refused);
+  if (options.survey !== true) readStrayMarks(parsed, refused);
+  const theorems = proofParsed === null ? [] : readProof(project, reader, proofParsed, subjects, asked, refused);
+  return { source, proof, places, functions: reader.functions, asked, theorems, refused, dropped: new Set() };
 };
 
 const HARMS: Record<string, (text: string) => string> = {
   inexact: (text) => `\`${text}\` leaves the exact whole-number range`,
-  outside: (text) => `\`${text}\` reads or writes outside the array`,
+  outside: (text) => `\`${text}\` reads or writes outside the array or string`,
   zero: (text) => `\`${text}\` divides by zero`,
+  missing: (text) => `\`${text}\` is not there`,
+  cast: (text) => `\`${text}\` is not what its cast or type says`,
+  inherited: (text) => `\`${text}\` reads what every object inherits`,
+  thrown: (text) => `\`${text}\` is reached`,
+  allowed: (text) => `\`${text}\` breaks what the function it calls requires`,
 };
 
 const GAPS: Record<string, (text: string) => string> = {
   exact: (text) => `could not prove that \`${text}\` stays in the exact whole-number range`,
-  inside: (text) => `could not prove that \`${text}\` is inside the array`,
+  inside: (text) => `could not prove that \`${text}\` is inside the array or string`,
   zero: (text) => `could not prove that \`${text}\` never divides by zero`,
+  present: (text) => `could not prove that \`${text}\` is there, rather than null, undefined or another type`,
+  cast: (text) => `could not prove that \`${text}\` is what its cast or type says`,
+  inherited: (text) => `could not prove that \`${text}\` never reads what every object inherits, such as "constructor"`,
+  each: (text) => `could not prove that \`${text}\` is safe for every item`,
+  thrown: (text) => `could not prove that \`${text}\` is never reached; if it may be, add @throws`,
+  allowed: (text) => `could not prove that \`${text}\` gives the function it calls what it requires`,
   start: () => "could not prove that this loop's facts are true before its first turn",
   turn: () => "could not prove that this loop's facts stay true after a turn",
-  result: () => "could not prove that the result is an exact whole number",
+  ends: () => "could not prove that this loop ends; say what shrinks with decreases(...) in the proof file",
+  result: () => "could not prove that the result is what its type says",
   claim: () => "could not prove this from the code and the loop facts",
 };
 
@@ -82,12 +103,85 @@ const loadModule = async (source: string): Promise<Record<string, unknown>> => {
   }
 };
 
+/** The functions `fn` runs: itself, and what it calls. */
+const reachedBy = (fns: Fn[]): Set<Fn> => {
+  const reached = new Set<Fn>();
+  const seen = new Set<object>();
+  const visit = (part: unknown): void => {
+    if (typeof part !== "object" || part === null || seen.has(part)) return;
+    seen.add(part);
+    if ("kind" in part && part.kind === "call" && "fn" in part) add(part.fn as Fn);
+    Object.values(part).forEach(visit);
+  };
+  const add = (fn: Fn): void => {
+    if (reached.has(fn)) return;
+    reached.add(fn);
+    visit(fn.body);
+  };
+  fns.forEach(add);
+  return reached;
+};
+
+const ROUNDS = 6;
+
+/**
+ * Has Lean prove what the quick test did not break. The first round uses the
+ * facts that follow from the code. Where that is not enough, later rounds add
+ * facts guessed from runs, and leave out each one Lean cannot prove.
+ */
+const proveAll = async (source: string, unit: Unit, lean: Lean, results: Map<Fn | Theorem, Result>, placeAt: (at: number) => Place): Promise<void> => {
+  const isLeft = (about: Fn | Theorem): boolean => results.get(about)?.outcome === "tested";
+  const roots = (about: Fn | Theorem): Fn[] => ("steps" in about ? about.steps.flatMap((step) => (step.kind === "call" ? [step.fn] : [])) : [about]);
+  let last = new Map<Fn | Theorem, Gap[]>();
+  let guessed = false;
+  for (let round = 0; round < ROUNDS; round++) {
+    const written = writeUnit({ ...unit, asked: unit.asked.filter(isLeft), theorems: unit.theorems.filter(isLeft) });
+    if (written.proofs.size === 0) break;
+    const checked = await checkLean(lean, written.text, [...written.proofs.keys()]);
+    if (checked.trouble.length > 0) throw new Error(`Lean could not read the file generated for ${source}; this is a fault in the tool:\n${checked.trouble.slice(0, 3).join("\n")}`);
+    const dropped = new Set<number>();
+    last = new Map();
+    for (const [name, about] of written.proofs) {
+      const result = results.get(about);
+      if (result !== undefined && checked.proven.has(name)) result.outcome = "proven";
+      else {
+        const gaps = checked.gaps.get(name) ?? [];
+        for (const gap of gaps) if (gap.at >= FIRST_FACT) dropped.add(gap.at);
+        last.set(about, gaps.filter((gap) => gap.at < FIRST_FACT));
+      }
+    }
+    for (const id of dropped) unit.dropped.add(id);
+    const loops = [...last.keys()].flatMap((about) => [...reachedBy(roots(about))].flatMap((fn) => fn.loops));
+    if (loops.length === 0) break;
+    if (!guessed) {
+      guessed = true;
+      for (const about of last.keys()) for (const root of roots(about)) for (const [loop, facts] of guessFacts(root, [...reachedBy([root])].flatMap((fn) => fn.loops))) if (loop.guesses.length === 0) loop.guesses = facts;
+      if (loops.some((loop) => loop.guesses.length > 0)) continue;
+    }
+    if (dropped.size === 0) break;
+  }
+  for (const [about, gaps] of last) {
+    const result = results.get(about);
+    if (result === undefined) continue;
+    result.outcome = "unproven";
+    const seen = new Set<string>();
+    for (const gap of gaps) {
+      const place = placeAt(gap.at);
+      const text = GAPS[gap.goal]?.(short(place.text)) ?? "could not finish this proof";
+      const key = `${place.file} ${String(place.line)} ${text}`;
+      if (!seen.has(key)) result.notes.push({ place, text });
+      seen.add(key);
+    }
+    if (result.notes.length === 0) result.notes.push({ place: result.place, text: "Lean did not finish this proof" });
+  }
+};
+
 /** Proves the marked functions and the theorems of `source`; without `lean`, only tries inputs. */
-export const proveFile = async (source: string, lean: Lean | null): Promise<Result[]> => {
-  const unit = readUnit(join(dirname(source), basename(source)));
+export const proveFile = async (source: string, lean: Lean | null, options: ReadOptions = {}): Promise<Result[]> => {
+  const unit = readUnit(join(dirname(source), basename(source)), options);
   const placeAt = (at: number): Place => unit.places[at] ?? { file: source, line: 1, column: 1, text: "" };
   const refused: Result[] = unit.refused.map(({ name, at, reason }) => ({ kind: "function", name, place: placeAt(at), outcome: "refused", held: 0, notes: [{ place: placeAt(at), text: reason }] }));
-  if (unit.functions.length === 0) return refused;
+  if (unit.asked.length === 0) return refused;
   const real = await loadModule(source);
   const results = new Map<Fn | Theorem, Result>();
   const record = (about: Fn | Theorem, kind: Result["kind"], name: string, tried: Tried): void => {
@@ -103,30 +197,12 @@ export const proveFile = async (source: string, lean: Lean | null): Promise<Resu
     }
     results.set(about, result);
   };
-  for (const fn of unit.functions) {
+  for (const fn of unit.asked) {
     const own = real[fn.name];
     record(fn, "function", fn.name, tryFunction(fn, typeof own === "function" ? (own as (...values: unknown[]) => unknown) : null));
   }
   for (const theorem of unit.theorems) record(theorem, "theorem", theorem.title, tryTheorem(theorem));
 
-  if (lean !== null) {
-    const written = writeUnit({ ...unit, theorems: unit.theorems.filter((theorem) => results.get(theorem)?.outcome === "tested") });
-    const checked = await checkLean(lean, written.text, [...written.proofs.keys()]);
-    if (checked.trouble.length > 0) throw new Error(`Lean could not read the file generated for ${source}; this is a fault in the tool:\n${checked.trouble.slice(0, 3).join("\n")}`);
-    for (const [name, about] of written.proofs) {
-      const result = results.get(about);
-      if (result === undefined || result.outcome !== "tested") continue;
-      result.outcome = checked.proven.has(name) ? "proven" : "unproven";
-      const seen = new Set<string>();
-      for (const gap of checked.gaps.get(name) ?? []) {
-        const place = placeAt(gap.at);
-        const text = GAPS[gap.goal]?.(short(place.text)) ?? "could not finish this proof";
-        const key = `${String(gap.at)} ${text}`;
-        if (!seen.has(key)) result.notes.push({ place, text });
-        seen.add(key);
-      }
-      if (result.outcome === "unproven" && result.notes.length === 0) result.notes.push({ place: result.place, text: "Lean did not finish this proof" });
-    }
-  }
+  if (lean !== null) await proveAll(source, unit, lean, results, placeAt);
   return [...results.values(), ...refused];
 };

@@ -38,7 +38,7 @@ export function countOver(list: readonly Int[], limit: Int): Int {
 /** @proven */
 export function indexOf(list: Int[], wanted: Int): Int {
   for (let i = 0; i <= list.length; i++) {
-    if (list[i] === wanted) return i;
+    if (list[i]! === wanted) return i;
   }
   return -1;
 }

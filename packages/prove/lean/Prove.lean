@@ -1,26 +1,323 @@
 import Lean
 
-/-! JavaScript's whole numbers and arrays, the runs that use them, and the rules that prove them. -/
+/-! JavaScript's whole numbers, strings, arrays and objects, the runs that use them, and the rules that prove them. -/
 namespace Js
 
-/-- Why a run is not safe. -/
-inductive Unsafe
-  | inexact | outside | zero
-  deriving Repr, DecidableEq
+/-- Why a run has no value. `thrown` is a `throw` of the source, and `memory` an array or string larger than JavaScript holds. -/
+inductive Stop
+  | inexact | outside | zero | unmet | endless | thrown | memory
+  deriving Repr, DecidableEq, Inhabited
 
-/-- A run of JavaScript: a value, or the first unsafe thing it did. -/
-abbrev Run := Except Unsafe
+/-- A run of JavaScript: a value, or what stopped it. -/
+abbrev Run := Except Stop
 
 /-- A whole number JavaScript represents exactly: within `Number.MAX_SAFE_INTEGER` of zero. -/
 @[grind] def IsInt (z : Int) : Prop := -9007199254740991 ≤ z ∧ z ≤ 9007199254740991
 
 instance (z : Int) : Decidable (IsInt z) := by unfold IsInt; infer_instance
 
-/-- An array of whole numbers. -/
-def Ints (a : Array Int) : Prop := ∀ x ∈ a, IsInt x
+/-! ## What a type says about its values -/
 
-/-- A JavaScript array holds fewer than 2^32 items. -/
-@[grind] def Fits (a : Array α) : Prop := (a.size : Int) < 4294967296
+/-- Every item of `a` satisfies `P`. -/
+def All (P : α → Prop) (a : Array α) : Prop := ∀ x ∈ a, P x
+@[grind] def Whatever (_ : α) : Prop := True
+/-- A 16-bit unit of a string. -/
+@[grind] def IsUnit (z : Int) : Prop := 0 ≤ z ∧ z < 65536
+/-- A string, as its 16-bit units. -/
+abbrev Str := Array Int
+@[grind] def OneOf (values : List α) (x : α) : Prop := x ∈ values
+
+/-- A value that may be `null` or `undefined`. -/
+inductive Maybe (α : Type)
+  | value (a : α) | null | undefined
+  deriving Repr, DecidableEq, Inhabited
+
+@[grind] def Maybe.here : Maybe α → Bool
+  | .value _ => true | _ => false
+@[grind] def Maybe.val [Inhabited α] : Maybe α → α
+  | .value a => a | _ => default
+theorem Maybe.eta [Inhabited α] (x : Maybe α) : x = .value x.val ∨ x = .null ∨ x = .undefined := by
+  cases x <;> simp [Maybe.val]
+grind_pattern Maybe.eta => x.val
+theorem Maybe.cases' (x : Maybe α) : (x.here = true ∧ x ≠ .null ∧ x ≠ .undefined) ∨ x = .null ∨ x = .undefined := by
+  cases x <;> simp [Maybe.here]
+grind_pattern Maybe.cases' => x.here
+/-- A value of `T | null`, `T | undefined` or both. -/
+@[grind] def Maybe.Is [Inhabited α] (null undefined : Bool) (P : α → Prop) (x : Maybe α) : Prop :=
+  (x = .null → null = true) ∧ (x = .undefined → undefined = true) ∧ (x.here = true → P x.val)
+
+@[grind =] theorem Maybe.here_value (a : α) : (Maybe.value a).here = true := rfl
+@[grind] def Maybe.map (f : α → β) : Maybe α → Maybe β
+  | .value a => .value (f a) | .null => .null | .undefined => .undefined
+/-- Whether two values that may be missing are the same, given how to compare the ones that are there. -/
+@[grind] def Maybe.Same (same : α → α → Prop) : Maybe α → Maybe α → Prop
+  | .value a, .value b => same a b | .null, .null => True | .undefined, .undefined => True | _, _ => False
+
+/-- Lets a definition test what no program could compute; a run that is only reasoned about may. -/
+noncomputable instance (priority := low) anyDecidable (p : Prop) : Decidable p := Classical.propDecidable p
+instance [DecidableEq α] (values : List α) (x : α) : Decidable (OneOf values x) := by unfold OneOf; infer_instance
+instance (P : α → Prop) [DecidablePred P] (a : Array α) : Decidable (All P a) := by unfold All; infer_instance
+
+/-! ## Strings and arrays -/
+
+@[grind] def IsText (s : Str) : Prop := All IsUnit s
+
+/-- Where a slice starts or ends in `n` items: a negative index counts from the end. -/
+@[grind] def bound (n : Nat) (i : Int) : Nat := if i < 0 then (n + i).toNat else min i.toNat n
+/-- `a.slice(i, j)` -/
+@[grind] def slice (a : Array α) (i j : Int) : Array α := a.extract (bound a.size i) (bound a.size j)
+/-- `s.substring(i, j)` -/
+@[grind] def substring (s : Str) (i j : Int) : Str :=
+  s.extract (min (min i.toNat s.size) (min j.toNat s.size)) (max (min i.toNat s.size) (min j.toNat s.size))
+/-- `a[i]`, where the code allows it to be undefined. -/
+@[grind] def peek [Inhabited α] (a : Array α) (i : Int) : Maybe α :=
+  if 0 ≤ i ∧ i < a.size then .value a[i.toNat]! else .undefined
+@[grind] def peekIn [Inhabited α] (a : Array (Maybe α)) (i : Int) : Maybe α :=
+  if 0 ≤ i ∧ i < a.size then a[i.toNat]! else .undefined
+@[grind] def peekLetter (s : Str) (i : Int) : Maybe Str :=
+  if 0 ≤ i ∧ i < s.size then .value #[s[i.toNat]!] else .undefined
+/-- The index `a.at(i)` reads. -/
+@[grind] def fromEnd (a : Array α) (i : Int) : Int := if i < 0 then i + a.size else i
+
+def starts (s p : Str) : Bool := decide (p.size ≤ s.size ∧ s.extract 0 p.size = p)
+def ends (s p : Str) : Bool := decide (p.size ≤ s.size ∧ s.extract (s.size - p.size) s.size = p)
+@[grind =] theorem starts_iff (s p : Str) : (starts s p = true) = (p.size ≤ s.size ∧ s.extract 0 p.size = p) := by simp [starts]
+@[grind =] theorem ends_iff (s p : Str) : (ends s p = true) = (p.size ≤ s.size ∧ s.extract (s.size - p.size) s.size = p) := by simp [ends]
+
+/-- `s.indexOf(p)` -/
+def position (s p : Str) : Int :=
+  match (List.range (s.size + 1)).find? fun i => decide (i + p.size ≤ s.size ∧ s.extract i (i + p.size) = p) with
+  | .some i => i | .none => -1
+/-- `s.lastIndexOf(p)` -/
+def lastPosition (s p : Str) : Int :=
+  match (List.range (s.size + 1)).reverse.find? fun i => decide (i + p.size ≤ s.size ∧ s.extract i (i + p.size) = p) with
+  | .some i => i | .none => -1
+theorem position_facts (s p : Str) : position s p = -1 ∨
+    (0 ≤ position s p ∧ position s p + p.size ≤ s.size ∧ s.extract (position s p).toNat ((position s p).toNat + p.size) = p) := by
+  unfold position; split
+  · next h => have := List.find?_some h; simp only [decide_eq_true_eq] at this; right; exact ⟨by omega, by omega, this.2⟩
+  · exact .inl rfl
+theorem lastPosition_facts (s p : Str) : lastPosition s p = -1 ∨
+    (0 ≤ lastPosition s p ∧ lastPosition s p + p.size ≤ s.size ∧ s.extract (lastPosition s p).toNat ((lastPosition s p).toNat + p.size) = p) := by
+  unfold lastPosition; split
+  · next h => have := List.find?_some h; simp only [decide_eq_true_eq] at this; right; exact ⟨by omega, by omega, this.2⟩
+  · exact .inl rfl
+theorem position_none (s p : Str) (h : position s p = -1) (i : Nat) (hi : i + p.size ≤ s.size) : s.extract i (i + p.size) ≠ p := by
+  unfold position at h; split at h
+  · omega
+  · next n => have := List.find?_eq_none.mp n i (List.mem_range.mpr (by omega)); simp only [decide_eq_true_eq] at this; exact fun e => this ⟨hi, e⟩
+grind_pattern position_facts => position s p
+grind_pattern lastPosition_facts => lastPosition s p
+
+/-- `a.find(p)` -/
+def find [Inhabited α] (p : α → Bool) (a : Array α) : Maybe α :=
+  match a.find? p with | .some x => .value x | .none => .undefined
+/-- `a.findIndex(p)` -/
+def findIndex (p : α → Bool) (a : Array α) : Int :=
+  match a.findIdx? p with | .some i => i | .none => -1
+theorem find_facts [Inhabited α] (p : α → Bool) (a : Array α) :
+    (find p a = .undefined ∧ ∀ x ∈ a, ¬p x = true) ∨ (find p a = .value (find p a).val ∧ p (find p a).val = true ∧ (find p a).val ∈ a) := by
+  unfold find; split
+  · next h => right; exact ⟨rfl, by simpa [Maybe.val] using Array.find?_some h, by simpa [Maybe.val] using Array.mem_of_find?_eq_some h⟩
+  · next h => left; exact ⟨rfl, by simpa using h⟩
+theorem findIndex_facts [Inhabited α] (p : α → Bool) (a : Array α) :
+    findIndex p a = -1 ∨ (0 ≤ findIndex p a ∧ findIndex p a < a.size ∧ p a[(findIndex p a).toNat]! = true) := by
+  unfold findIndex; split
+  · next i h =>
+    right
+    have ⟨hi, e, _⟩ := Array.findIdx?_eq_some_iff_getElem.mp h
+    exact ⟨by omega, by omega, by simpa [hi] using e⟩
+  · exact .inl rfl
+grind_pattern find_facts => find p a
+grind_pattern findIndex_facts => findIndex p a
+
+/-- A whole number as JavaScript writes it. -/
+def showInt (z : Int) : Str := ((toString z).toList.map fun c => ((c.toNat % 65536 : Nat) : Int)).toArray
+/-- A function from text to text that a proof knows nothing about. -/
+opaque hiddenText (which : Nat) (s : Str) : {r : Str // IsText r} := ⟨#[], by simp [IsText, All]⟩
+/-- A test of text that a proof knows nothing about. -/
+opaque hiddenTest (which : Nat) (s : Str) : Bool
+
+/-! ## Numbers of 32 bits -/
+
+/-- The 32-bit number JavaScript makes of `z`. -/
+def low (z : Int) : BitVec 32 := BitVec.ofInt 32 z
+/-- `Math.floor(a / b)`, under a name of its own: Lean's own simplifier rewrites `fdiv` into a form the facts below no longer match. -/
+def quot (a b : Int) : Int := a.fdiv b
+/-- `a % b`, under a name of its own for the same reason. -/
+def left (a b : Int) : Int := a.tmod b
+def bitAnd (a b : Int) : Int := (low a &&& low b).toInt
+def bitOr (a b : Int) : Int := (low a ||| low b).toInt
+def bitXor (a b : Int) : Int := (low a ^^^ low b).toInt
+def shiftLeft (a b : Int) : Int := (low a <<< (b.emod 32).toNat).toInt
+def shiftRight (a b : Int) : Int := (low a).toInt.fdiv (2 ^ (b.emod 32).toNat)
+def shiftRightZero (a b : Int) : Int := ((low a).toNat >>> (b.emod 32).toNat : Nat)
+def imul (a b : Int) : Int := (low a * low b).toInt
+@[grind] def Is32 (z : Int) : Prop := -2147483648 ≤ z ∧ z ≤ 2147483647
+theorem is32 (b : BitVec 32) : Is32 b.toInt := by
+  have := b.toInt_lt; have := b.le_toInt; unfold Is32; omega
+theorem bitAnd_range (a b : Int) : Is32 (bitAnd a b) := is32 _
+theorem bitOr_range (a b : Int) : Is32 (bitOr a b) := is32 _
+theorem bitXor_range (a b : Int) : Is32 (bitXor a b) := is32 _
+theorem shiftLeft_range (a b : Int) : Is32 (shiftLeft a b) := is32 _
+theorem imul_range (a b : Int) : Is32 (imul a b) := is32 _
+theorem low_same (a : Int) (h : Is32 a) : (low a).toInt = a := by
+  unfold low Is32 at *; rw [BitVec.toInt_ofInt]; exact Int.bmod_eq_of_le (by omega) (by omega)
+/-- `a | 0` keeps a number that has 32 bits. -/
+theorem bitOr_zero (a : Int) (h : Is32 a) : bitOr a 0 = a := by
+  have : low a ||| low 0 = low a := by simp [low]
+  unfold bitOr; rw [this]; exact low_same a h
+/-- `a >> n` divides by a power of two, rounding down. -/
+theorem shiftRight_same (a b : Int) (h : Is32 a) : shiftRight a b = quot a (2 ^ (b.emod 32).toNat) := by
+  unfold shiftRight; rw [low_same a h]; rfl
+theorem shiftRight_one (a : Int) (h : Is32 a) : shiftRight a 1 = quot a 2 := shiftRight_same a 1 h
+theorem shiftRight_range (a b : Int) : Is32 (shiftRight a b) := by
+  have r := is32 (low a)
+  unfold shiftRight
+  generalize (low a).toInt = z at r
+  have p : (0 : Int) < 2 ^ (b.emod 32).toNat := Int.pow_pos (by omega)
+  generalize (2 : Int) ^ (b.emod 32).toNat = d at p
+  unfold Is32 at *
+  rw [Int.fdiv_eq_ediv_of_nonneg _ (by omega)]
+  by_cases hz : 0 ≤ z
+  · have := Int.ediv_nonneg hz (by omega : 0 ≤ d); have := Int.ediv_le_self d hz; omega
+  · have := Int.ediv_neg_of_neg_of_pos (by omega : z < 0) p
+    have m := Int.mul_ediv_add_emod z d
+    have e := Int.emod_nonneg z (by omega : d ≠ 0)
+    have l := Int.emod_lt_of_pos z p
+    have : (d - 1) * (z / d) ≤ (d - 1) * -1 := Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
+    rw [Int.sub_mul] at this
+    generalize d * (z / d) = q at *
+    omega
+theorem shiftRightZero_range (a b : Int) : 0 ≤ shiftRightZero a b ∧ shiftRightZero a b < 4294967296 := by
+  unfold shiftRightZero
+  have := (low a).isLt
+  have : (low a).toNat >>> (b.emod 32).toNat ≤ (low a).toNat := Nat.shiftRight_le _ _
+  generalize (low a).toNat >>> (b.emod 32).toNat = z at *
+  omega
+/-- `a >>> 0` keeps a number that is not negative and has 32 bits. -/
+theorem shiftRightZero_zero (a : Int) (h : 0 ≤ a ∧ a < 4294967296) : shiftRightZero a 0 = a := by
+  have e : ((0 : Int).emod 32).toNat = 0 := rfl
+  unfold shiftRightZero low; rw [e]; simp; omega
+grind_pattern bitAnd_range => bitAnd a b
+grind_pattern bitOr_range => bitOr a b
+grind_pattern bitXor_range => bitXor a b
+grind_pattern shiftLeft_range => shiftLeft a b
+grind_pattern shiftRight_range => shiftRight a b
+grind_pattern imul_range => imul a b
+grind_pattern bitOr_zero => bitOr a 0
+grind_pattern shiftRight_one => shiftRight a 1
+grind_pattern shiftRightZero_range => shiftRightZero a b
+grind_pattern shiftRightZero_zero => shiftRightZero a 0
+
+/-! ## Values of an unknown type -/
+
+/-- An unknown value. What an array or object holds is not known, only that it is one. -/
+inductive Any
+  | undefined | null | bool (b : Bool) | whole (z : Int) | number (which : Nat) | text (s : Str)
+  | array (which : Nat) | object (which : Nat) | function (which : Nat)
+  deriving Repr, DecidableEq, Inhabited
+namespace Any
+@[grind] def isText : Any → Bool | .text _ => true | _ => false
+@[grind] def isBool : Any → Bool | .bool _ => true | _ => false
+@[grind] def isWhole : Any → Bool | .whole _ => true | _ => false
+@[grind] def isNumber : Any → Bool | .whole _ => true | .number _ => true | _ => false
+@[grind] def isArray : Any → Bool | .array _ => true | _ => false
+@[grind] def isFunction : Any → Bool | .function _ => true | _ => false
+/-- Whether `if (x)` goes in. The number 0 stands for one that is not a number. -/
+@[grind] def isTrue : Any → Bool
+  | .undefined => false | .null => false | .bool b => b | .whole z => z ≠ 0 | .number n => n ≠ 0 | .text s => s ≠ #[] | _ => true
+@[grind] def isObject : Any → Bool | .null => true | .array _ => true | .object _ => true | _ => false
+@[grind] def textOf : Any → Str | .text s => s | _ => #[]
+@[grind] def boolOf : Any → Bool | .bool b => b | _ => false
+@[grind] def wholeOf : Any → Int | .whole z => z | _ => 0
+@[grind] def Is : Any → Prop | .text s => IsText s | .whole z => IsInt z | _ => True
+theorem text_eta (x : Any) (h : x.isText = true) : x = .text x.textOf := by cases x <;> simp_all [isText, textOf]
+theorem whole_eta (x : Any) (h : x.isWhole = true) : x = .whole x.wholeOf := by cases x <;> simp_all [isWhole, wholeOf]
+theorem bool_eta (x : Any) (h : x.isBool = true) : x = .bool x.boolOf := by cases x <;> simp_all [isBool, boolOf]
+grind_pattern text_eta => x.isText
+grind_pattern whole_eta => x.isWhole
+grind_pattern bool_eta => x.isBool
+end Any
+@[grind] def Maybe.toAny (f : α → Any) : Maybe α → Any
+  | .value a => f a | .null => .null | .undefined => .undefined
+
+/-! ## Objects with any keys -/
+
+/-- An object with any keys, each with one value. -/
+structure Table (α : Type) where
+  entries : List (Str × α)
+  deriving Repr, Inhabited
+/-- The names every object has without being given them. -/
+def Inherited (k : Str) : Prop := k ∈ ([#[99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114],
+    #[95, 95, 100, 101, 102, 105, 110, 101, 71, 101, 116, 116, 101, 114, 95, 95],
+    #[95, 95, 100, 101, 102, 105, 110, 101, 83, 101, 116, 116, 101, 114, 95, 95],
+    #[104, 97, 115, 79, 119, 110, 80, 114, 111, 112, 101, 114, 116, 121],
+    #[95, 95, 108, 111, 111, 107, 117, 112, 71, 101, 116, 116, 101, 114, 95, 95],
+    #[95, 95, 108, 111, 111, 107, 117, 112, 83, 101, 116, 116, 101, 114, 95, 95],
+    #[105, 115, 80, 114, 111, 116, 111, 116, 121, 112, 101, 79, 102],
+    #[112, 114, 111, 112, 101, 114, 116, 121, 73, 115, 69, 110, 117, 109, 101, 114, 97, 98, 108, 101],
+    #[116, 111, 83, 116, 114, 105, 110, 103],
+    #[118, 97, 108, 117, 101, 79, 102],
+    #[95, 95, 112, 114, 111, 116, 111, 95, 95],
+    #[116, 111, 76, 111, 99, 97, 108, 101, 83, 116, 114, 105, 110, 103]] : List Str)
+instance (k : Str) : Decidable (Inherited k) := by unfold Inherited; infer_instance
+namespace Table
+def empty : Table α := ⟨[]⟩
+def find (t : Table α) (k : Str) : Option α := (t.entries.find? fun e => e.1 = k).map (·.2)
+def has (t : Table α) (k : Str) : Bool := (t.find k).isSome
+def get (t : Table α) (k : Str) : Maybe α := match t.find k with | .some a => .value a | .none => .undefined
+def getIn (t : Table (Maybe α)) (k : Str) : Maybe α := match t.find k with | .some a => a | .none => .undefined
+def getAny (t : Table Any) (k : Str) : Any := match t.find k with | .some a => a | .none => .undefined
+def put (t : Table α) (k : Str) (a : α) : Table α := ⟨(k, a) :: t.entries.filter fun e => e.1 ≠ k⟩
+def map (f : α → β) (t : Table α) : Table β := ⟨t.entries.map fun e => (e.1, f e.2)⟩
+/-- Every value of `t` satisfies `P`. -/
+def Is (P : α → Prop) (t : Table α) : Prop := ∀ k a, t.find k = .some a → P a
+/-- Two objects that give the same for every key. -/
+@[grind] def Same (a b : Table α) : Prop := ∀ k, a.find k = b.find k
+@[grind =] theorem find_empty (k : Str) : (empty : Table α).find k = .none := rfl
+@[grind =] theorem find_put (t : Table α) (k k' : Str) (a : α) : (t.put k a).find k' = if k' = k then .some a else t.find k' := by
+  unfold find put
+  by_cases h : k = k'
+  · subst h; simp
+  · have h' : ¬k' = k := fun e => h e.symm
+    simp only [List.find?_cons, h, decide_false, h', ite_false, List.find?_filter]
+    congr 2; funext e
+    by_cases x : e.1 = k' <;> simp [x, h']
+@[grind =] theorem has_eq (t : Table α) (k : Str) : t.has k = (t.find k).isSome := rfl
+@[grind =] theorem get_eq (t : Table α) (k : Str) : t.get k = match t.find k with | .some a => .value a | .none => .undefined := rfl
+@[grind =] theorem getIn_eq (t : Table (Maybe α)) (k : Str) : t.getIn k = match t.find k with | .some a => a | .none => .undefined := rfl
+@[grind =] theorem getAny_eq (t : Table Any) (k : Str) : t.getAny k = match t.find k with | .some a => a | .none => .undefined := rfl
+theorem Is.find {t : Table α} (h : Is P t) (e : t.find k = .some a) : P a := h k a e
+grind_pattern Is.find => Is P t, t.find k, Option.some a
+@[grind ←] theorem Is.empty {P : α → Prop} : Is P (Table.empty : Table α) := by intro k a h; simp [find_empty] at h
+@[grind ←] theorem Is.put {t : Table α} {P : α → Prop} (h : Is P t) (ha : P a) : Is P (t.put k a) := by
+  intro k' b e; rw [find_put] at e; split at e
+  · cases e; exact ha
+  · exact h k' b e
+end Table
+
+/-! ## Operations that need something to be true -/
+
+/-- What a goal is for, and its place in the source. -/
+inductive Goal
+  | exact | inside | zero | present | cast | inherited | each | thrown | allowed | start | turn | ends | result | claim
+  deriving Repr
+def At (_ : Goal) (_ : Nat) (p : Prop) : Prop := p
+/-- One fact about a loop, with its number, so that each is proven and reported by itself. -/
+@[grind] def Fact (_ : Nat) (p : Prop) : Prop := p
+
+/-- Where the code goes on only if `p` holds: a value that is there, a key no object inherits. -/
+def need (_goal : Goal) (_at : Nat) (p : Prop) [Decidable p] : Run Unit := if p then pure () else throw .unmet
+/-- Whether a run throws. -/
+def caught : Run α → Run Bool
+  | .ok _ => .ok false | .error .thrown => .ok true | .error e => .error e
+/-- `throw` -/
+def throw_ (_at : Nat) : Run α := .error .thrown
+/-- Where a loop with no end would go on. -/
+def unreachable : Run α := .error .endless
+/-- A call of a function that allows only the inputs in `allowed`. -/
+def call (_at : Nat) (_allowed : Prop) (run : Run α) : Run α := run
 
 /-! ## Operations. The first argument is the place in the source, kept for the report. -/
 
@@ -29,21 +326,25 @@ def add (_at : Nat) (a b : Int) : Run Int := exact (a + b)
 def sub (_at : Nat) (a b : Int) : Run Int := exact (a - b)
 def mul (_at : Nat) (a b : Int) : Run Int := exact (a * b)
 /-- `Math.floor(a / b)` -/
-def idiv (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else exact (a.fdiv b)
+def idiv (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else exact (quot a b)
+/-- `Math.ceil(a / b)` -/
+def ceil (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else exact (-(quot (-a) b))
+/-- `Math.trunc(a / b)` -/
+def trunc (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else exact (a.tdiv b)
 /-- `a % b`, with the sign of `a`. -/
-def rem (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else pure (a.tmod b)
+def rem (_at : Nat) (a b : Int) : Run Int := if b = 0 then throw .zero else pure (left a b)
 /-- `a.length` -/
-def length (_at : Nat) (a : Array α) : Run Int := exact a.size
-/-- `a[i]` -/
-def get (_at : Nat) (a : Array α) (i : Int) : Run α :=
-  if h : 0 ≤ i ∧ i < a.size then pure (a[i.toNat]'(by omega)) else throw .outside
+def length (a : Array α) : Run Int := if (a.size : Int) < 4294967296 then pure a.size else throw .memory
+/-- `a[i]`, where the code needs an item. -/
+def get [Inhabited α] (_at : Nat) (a : Array α) (i : Int) : Run α :=
+  if 0 ≤ i ∧ i < a.size then pure a[i.toNat]! else throw .outside
 /-- `a[i] = x`, for an item the array has. -/
 def set (_at : Nat) (a : Array α) (i : Int) (x : α) : Run (Array α) :=
   if h : 0 ≤ i ∧ i < a.size then pure (a.set i.toNat x (by omega)) else throw .outside
 
 /-- How a turn that may return ends. -/
 inductive Step (ρ σ : Type)
-  | ret (value : ρ) | next (state : σ)
+  | ret (value : ρ) | stop (state : σ) | next (state : σ)
 
 /-- `n` turns. `inv` is what a proof may use about the state before turn `k`; a run ignores it. -/
 def loop (_at : Nat) (n : Nat) (_inv : Nat → σ → Prop) (body : Nat → σ → Run σ) (s : σ) : Run σ :=
@@ -63,98 +364,194 @@ where
   | left + 1, k, s => do
     match ← body k s with
     | .ret r => pure (.ret r)
+    | .stop s => pure (.next s)
     | .next s => go left (k + 1) s
+
+/-- The state after a loop that may stop early but never returns. -/
+@[grind] def Step.state : Step ρ σ → σ → σ
+  | .ret _, s => s | .stop s, _ => s | .next s, _ => s
+
+/-- Turns for as long as `test` answers true. `measure` says how many can be left; a loop that takes more has no value. -/
+def whileLoop (_at _where : Nat) (measure : σ → Int) (_inv : Nat → σ → Prop) (test : σ → Run Bool)
+    (body : Nat → σ → Run (Step ρ σ)) (s : σ) : Run (Step ρ σ) :=
+  go (measure s).toNat 0 s
+where
+  go : Nat → Nat → σ → Run (Step ρ σ)
+  | left, k, s => do
+    if ← test s then
+      match ← body k s with
+      | .ret r => pure (.ret r)
+      | .stop s => pure (.next s)
+      | .next s =>
+        match left with
+        | 0 => throw .endless
+        | left + 1 => go left (k + 1) s
+    else pure (.next s)
 
 /-- The turns of `for (let i = lo; i < hi; i++)`. -/
 @[grind] def turns (lo hi : Int) : Nat := (hi - lo).toNat
 
 /-! ## Rules -/
 
-/-- What every proof states: the run ends, is safe, and its result satisfies the rule. -/
-def Proven (run : Run α) (rule : α → Prop) : Prop := ∃ a, run = .ok a ∧ rule a
+/-- What every proof states: the run ends, is safe, and its result satisfies `rule`; where it throws, `T` holds. -/
+def Proven (T : Prop) (run : Run α) (rule : α → Prop) : Prop :=
+  match run with
+  | .ok a => rule a | .error .thrown => T | .error .memory => True | .error _ => False
 
-/-- What a goal is for, and its place in the source. -/
-inductive Goal
-  | exact | inside | zero | start | turn | result | claim
-  deriving Repr
-def At (_ : Goal) (_ : Nat) (p : Prop) : Prop := p
-
-theorem Proven.pure {Q : α → Prop} (h : Q a) : Proven (pure a) Q := ⟨a, rfl, h⟩
+theorem Proven.pure {Q : α → Prop} (h : Q a) : Proven T (pure a) Q := h
 
 theorem Proven.bind {x : Run α} {f : α → Run β} {Q : β → Prop}
-    (h : Proven x fun a => Proven (f a) Q) : Proven (x >>= f) Q := by
-  obtain ⟨a, rfl, b, e, q⟩ := h; exact ⟨b, e, q⟩
+    (h : Proven T x fun a => Proven T (f a) Q) : Proven T (x >>= f) Q := by
+  cases x with
+  | ok a => exact h
+  | error e => cases e <;> exact h
 
 theorem Proven.ite {c : Prop} [Decidable c] {x y : Run α} {Q : α → Prop}
-    (h : c → Proven x Q) (h' : ¬c → Proven y Q) : Proven (if c then x else y) Q := by
+    (h : c → Proven T x Q) (h' : ¬c → Proven T y Q) : Proven T (if c then x else y) Q := by
   split
   · exact h ‹_›
   · exact h' ‹_›
 
-theorem Proven.exact {Q : Int → Prop} (h : IsInt z) (q : IsInt z → Q z) : Proven (exact z) Q :=
-  ⟨z, by simp [Js.exact, h]; rfl, q h⟩
+theorem Proven.throw_ {Q : α → Prop} (h : At .thrown n T) : Proven T (throw_ n) Q := h
+theorem Proven.unreachable {Q : α → Prop} (h : At .ends 0 False) : Proven T unreachable Q := h
+theorem Proven.call {run : Run α} {Q : α → Prop} (h : At .allowed n p) (q : p → Proven T run Q) :
+    Proven T (call n p run) Q := q h
+theorem Proven.need {Q : Unit → Prop} [Decidable p] (h : At g n p) (q : p → Q ()) : Proven T (need g n p) Q := by
+  have h : p := h
+  unfold Js.need; rw [ite_eq_left h]; exact q h
+theorem Proven.caught {run : Run α} {Q : Bool → Prop} (h : Proven (Q true) run fun _ => Q false) :
+    Proven T (caught run) Q := by
+  cases run with
+  | ok a => exact h
+  | error e => cases e <;> exact h
+theorem Proven.let_ {v : β} {f : β → Run α} {Q : α → Prop} (h : ∀ x, x = v → Proven T (f x) Q) : Proven T (f v) Q := h v rfl
+theorem Proven.exact {Q : Int → Prop} (h : IsInt z) (q : IsInt z → Q z) : Proven T (exact z) Q := by
+  unfold Js.exact; rw [ite_eq_left h]; exact q h
 
 theorem Proven.add {Q : Int → Prop} (h : At .exact n (IsInt (a + b))) (q : IsInt (a + b) → Q (a + b)) :
-    Proven (add n a b) Q := .exact h q
+    Proven T (add n a b) Q := .exact h q
 theorem Proven.sub {Q : Int → Prop} (h : At .exact n (IsInt (a - b))) (q : IsInt (a - b) → Q (a - b)) :
-    Proven (sub n a b) Q := .exact h q
+    Proven T (sub n a b) Q := .exact h q
 theorem Proven.mul {Q : Int → Prop} (h : At .exact n (IsInt (a * b))) (q : IsInt (a * b) → Q (a * b)) :
-    Proven (mul n a b) Q := .exact h q
-theorem Proven.length {a : Array α} {Q : Int → Prop} (h : At .exact n (IsInt a.size))
-    (q : IsInt a.size → Q a.size) : Proven (length n a) Q := .exact h q
+    Proven T (mul n a b) Q := .exact h q
+theorem Proven.length {a : Array α} {Q : Int → Prop}
+    (q : (a.size : Int) < 4294967296 → Q a.size) : Proven T (length a) Q := by
+  unfold Js.length; split
+  · exact q ‹_›
+  · trivial
 
-theorem Proven.idiv {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (h : b ≠ 0 → At .exact n (IsInt (a.fdiv b)))
-    (q : b ≠ 0 → IsInt (a.fdiv b) → Q (a.fdiv b)) : Proven (idiv n a b) Q := by
+theorem Proven.idiv {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (h : b ≠ 0 → At .exact n (IsInt (quot a b)))
+    (q : b ≠ 0 → IsInt (quot a b) → Q (quot a b)) : Proven T (idiv n a b) Q := by
   have z : b ≠ 0 := z
   unfold Js.idiv; rw [ite_eq_right z]; exact .exact (h z) (q z)
 
-theorem Proven.rem {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (q : b ≠ 0 → Q (a.tmod b)) :
-    Proven (rem n a b) Q := by
+theorem Proven.ceil {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (h : b ≠ 0 → At .exact n (IsInt (-(quot (-a) b))))
+    (q : b ≠ 0 → IsInt (-(quot (-a) b)) → Q (-(quot (-a) b))) : Proven T (ceil n a b) Q := by
   have z : b ≠ 0 := z
-  unfold Js.rem; rw [ite_eq_right z]; exact .pure (q z)
+  unfold Js.ceil; rw [ite_eq_right z]; exact .exact (h z) (q z)
 
-theorem Proven.get {a : Array α} {i : Int} {Q : α → Prop} (h : At .inside n (0 ≤ i ∧ i < a.size))
-    (q : (h : 0 ≤ i ∧ i < a.size) → Q (a[i.toNat]'(by omega))) : Proven (get n a i) Q := by
+theorem Proven.trunc {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (h : b ≠ 0 → At .exact n (IsInt (a.tdiv b)))
+    (q : b ≠ 0 → IsInt (a.tdiv b) → Q (a.tdiv b)) : Proven T (trunc n a b) Q := by
+  have z : b ≠ 0 := z
+  unfold Js.trunc; rw [ite_eq_right z]; exact .exact (h z) (q z)
+
+theorem Proven.rem {Q : Int → Prop} (z : At .zero n (b ≠ 0)) (q : b ≠ 0 → Q (left a b)) :
+    Proven T (rem n a b) Q := by
+  have z : b ≠ 0 := z
+  unfold Js.rem; rw [ite_eq_right z]; exact q z
+
+theorem Proven.get [Inhabited α] {a : Array α} {i : Int} {Q : α → Prop} (h : At .inside n (0 ≤ i ∧ i < a.size))
+    (q : 0 ≤ i ∧ i < a.size → Q a[i.toNat]!) : Proven T (get n a i) Q := by
   have h : 0 ≤ i ∧ i < a.size := h
-  unfold Js.get; rw [dite_eq_left h]; exact .pure (q h)
+  unfold Js.get; rw [ite_eq_left h]; exact q h
 
 theorem Proven.set {a : Array α} {i : Int} {Q : Array α → Prop} (h : At .inside n (0 ≤ i ∧ i < a.size))
-    (q : (h : 0 ≤ i ∧ i < a.size) → Q (a.set i.toNat x (by omega))) : Proven (set n a i x) Q := by
+    (q : (h : 0 ≤ i ∧ i < a.size) → Q (a.set i.toNat x (by omega))) : Proven T (set n a i x) Q := by
   have h : 0 ≤ i ∧ i < a.size := h
-  unfold Js.set; rw [dite_eq_left h]; exact .pure (q h)
+  unfold Js.set; rw [dite_eq_left h]; exact q h
+
+theorem Proven.weaken {run : Run α} {P Q : α → Prop} (h : Proven T run P) (w : ∀ a, P a → Q a) : Proven T run Q := by
+  cases run with
+  | ok a => exact w a h
+  | error e => cases e <;> exact h
 
 theorem Proven.loop {inv : Nat → σ → Prop} {body : Nat → σ → Run σ} {Q : σ → Prop}
     (start : At .start at_ (inv 0 s))
-    (turn : ∀ k s, k < n → inv k s → Proven (body k s) fun s => At .turn at_ (inv (k + 1) s))
-    (after : ∀ s, inv n s → Q s) : Proven (loop at_ n inv body s) Q := by
-  suffices ∀ left k s, k + left = n → inv k s → Proven (loop.go body left k s) Q from
+    (turn : ∀ k s, k < n → inv k s → Proven T (body k s) fun s => At .turn at_ (inv (k + 1) s))
+    (after : ∀ s, inv n s → Q s) : Proven T (loop at_ n inv body s) Q := by
+  suffices ∀ left k s, k + left = n → inv k s → Proven T (loop.go body left k s) Q from
     this n 0 s (by omega) start
   intro left
   induction left with
-  | zero => intro k s e h; exact .pure (after s (by simpa [← e] using h))
+  | zero => intro k s e h; exact after s (by simpa [← e] using h)
   | succ left ih =>
     intro k s e h
-    obtain ⟨t, r, q⟩ := turn k s (by omega) h
-    exact .bind ⟨t, r, ih (k + 1) t (by omega) q⟩
+    exact .bind ((turn k s (by omega) h).weaken fun t q => ih (k + 1) t (by omega) q)
 
 theorem Proven.loopRet {inv : Nat → σ → Prop} {body : Nat → σ → Run (Step ρ σ)} {Q : Step ρ σ → Prop}
     (start : At .start at_ (inv 0 s))
-    (turn : ∀ k s, k < n → inv k s → Proven (body k s) fun
+    (turn : ∀ k s, k < n → inv k s → Proven T (body k s) fun
       | .ret r => Q (.ret r)
+      | .stop s => Q (.next s)
       | .next s => At .turn at_ (inv (k + 1) s))
-    (after : ∀ s, inv n s → Q (.next s)) : Proven (loopRet at_ n inv body s) Q := by
-  suffices ∀ left k s, k + left = n → inv k s → Proven (loopRet.go body left k s) Q from
+    (after : ∀ s, inv n s → Q (.next s)) : Proven T (loopRet at_ n inv body s) Q := by
+  suffices ∀ left k s, k + left = n → inv k s → Proven T (loopRet.go body left k s) Q from
     this n 0 s (by omega) start
   intro left
   induction left with
-  | zero => intro k s e h; exact .pure (after s (by simpa [← e] using h))
+  | zero => intro k s e h; exact after s (by simpa [← e] using h)
   | succ left ih =>
     intro k s e h
-    obtain ⟨t, r, q⟩ := turn k s (by omega) h
-    refine .bind ⟨t, r, ?_⟩
+    refine .bind ((turn k s (by omega) h).weaken fun t q => ?_)
     cases t with
-    | ret r => exact .pure q
+    | ret r => exact q
+    | stop t => exact q
     | next t => exact ih (k + 1) t (by omega) q
+
+theorem Proven.whileLoop {inv : Nat → σ → Prop} {test : σ → Run Bool} {body : Nat → σ → Run (Step ρ σ)}
+    {measure : σ → Int} {Q : Step ρ σ → Prop}
+    (start : At .start at_ (inv 0 s))
+    (turn : ∀ k s, inv k s → Proven T (test s) fun b =>
+      (b = true → Proven T (body k s) fun
+        | .ret r => Q (.ret r)
+        | .stop s => Q (.next s)
+        | .next s' => At .turn at_ (inv (k + 1) s') ∧ At .ends where_ (0 < measure s ∧ measure s' < measure s))
+      ∧ (b = false → Q (.next s))) :
+    Proven T (whileLoop at_ where_ measure inv test body s) Q := by
+  suffices ∀ left k s, (measure s).toNat ≤ left → inv k s → Proven T (whileLoop.go test body left k s) Q from
+    this _ 0 s (Nat.le_refl _) start
+  intro left
+  induction left with
+  | zero =>
+    intro k s e h
+    unfold whileLoop.go
+    refine .bind ((turn k s h).weaken fun b q => ?_)
+    cases b with
+    | false => exact q.2 rfl
+    | true =>
+      refine .bind ((q.1 rfl).weaken fun t q => ?_)
+      cases t with
+      | ret r => exact q
+      | stop t => exact q
+      | next t =>
+        have m : 0 < measure s ∧ measure t < measure s := q.2
+        exact absurd m.1 (by omega)
+  | succ left ih =>
+    intro k s e h
+    unfold whileLoop.go
+    refine .bind ((turn k s h).weaken fun b q => ?_)
+    cases b with
+    | false => exact q.2 rfl
+    | true =>
+      refine .bind ((q.1 rfl).weaken fun t q => ?_)
+      cases t with
+      | ret r => exact q
+      | stop t => exact q
+      | next t =>
+        have m : 0 < measure s ∧ measure t < measure s := q.2
+        exact ih (k + 1) t (by omega) q.1
+
+attribute [irreducible] Proven
 
 /-! ## Facts the automation uses -/
 
@@ -192,6 +589,15 @@ theorem rem_facts (a b : Int) (hb : 0 < b) :
   · have := key (-a) (by omega); rw [neg] at this
     exact ⟨by omega, by omega, fun _ => by omega, fun _ => ⟨by omega, by omega⟩⟩
 
+/-- `Math.trunc(a / b)` is never further from zero than `a`, and keeps its sign with a positive divisor. -/
+theorem trunc_range (a b : Int) : -(max a (-a)) ≤ a.tdiv b ∧ a.tdiv b ≤ max a (-a) := by
+  have h : (a.tdiv b).natAbs ≤ a.natAbs := by rw [Int.natAbs_tdiv]; exact Nat.div_le_self _ _
+  omega
+theorem trunc_floor (a b : Int) (ha : 0 ≤ a) (hb : 0 < b) : a.tdiv b = a.fdiv b := by
+  rw [Int.tdiv_eq_ediv_of_nonneg ha, Int.fdiv_eq_ediv_of_nonneg a (by omega)]
+grind_pattern trunc_range => a.tdiv b
+grind_pattern trunc_floor => a.tdiv b
+
 /-- A quotient by a negative number is never further from zero than what was divided. -/
 theorem idiv_range (a b : Int) (hb : b < 0) : (0 ≤ a → -a ≤ a.fdiv b ∧ a.fdiv b ≤ 0) ∧ (a ≤ 0 → 0 ≤ a.fdiv b ∧ a.fdiv b ≤ -a) := by
   have e : a.fdiv b = (-a).fdiv (-b) := by rw [Int.neg_fdiv_neg]
@@ -216,28 +622,117 @@ theorem idiv_rem_sum (a b : Int) (ha : 0 ≤ a) (hb : 0 < b) : a.fdiv b + a.tmod
   rw [Int.one_mul] at this
   omega
 
-grind_pattern idiv_rem_sum => a.fdiv b, a.tmod b
-grind_pattern idiv_facts => a.fdiv b
-grind_pattern rem_facts => a.tmod b
-grind_pattern idiv_range => a.fdiv b
-grind_pattern rem_range => a.tmod b
+/-- What grind learns about each quotient. -/
+theorem quot_facts (a b : Int) : b = 0
+    ∨ (0 < b ∧ quot a b = a / b ∧ b * quot a b ≤ a ∧ a < b * quot a b + b ∧ (0 ≤ a → 0 ≤ quot a b ∧ quot a b ≤ a) ∧ (a < 0 → a ≤ quot a b ∧ quot a b < 0))
+    ∨ (b < 0 ∧ (0 ≤ a → -a ≤ quot a b ∧ quot a b ≤ 0) ∧ (a ≤ 0 → 0 ≤ quot a b ∧ quot a b ≤ -a)) := by
+  rcases Int.lt_trichotomy b 0 with h | h | h
+  · exact .inr (.inr ⟨h, idiv_range a b h⟩)
+  · exact .inl h
+  · exact .inr (.inl ⟨h, Int.fdiv_eq_ediv_of_nonneg a (by omega), idiv_facts a b h⟩)
+
+/-- What grind learns about each remainder. -/
+theorem left_facts (a b : Int) : (b = 0 ∧ left a b = a)
+    ∨ (0 < b ∧ -b < left a b ∧ left a b < b ∧ (0 ≤ a → left a b = a % b ∧ 0 ≤ left a b ∧ left a b ≤ a) ∧ (a ≤ 0 → left a b = -((-a) % b) ∧ left a b ≤ 0 ∧ a ≤ left a b))
+    ∨ (b < 0 ∧ (0 ≤ a → 0 ≤ left a b ∧ left a b ≤ a) ∧ (a ≤ 0 → a ≤ left a b ∧ left a b ≤ 0)) := by
+  rcases Int.lt_trichotomy b 0 with h | h | h
+  · exact .inr (.inr ⟨h, rem_range a b h⟩)
+  · exact .inl ⟨h, by rw [h]; exact Int.tmod_zero a⟩
+  · have f := rem_facts a b h
+    refine .inr (.inl ⟨h, f.1, f.2.1, fun ha => ⟨Int.tmod_eq_emod_of_nonneg ha, (f.2.2.1 ha).1, (f.2.2.1 ha).2.1⟩, fun ha => ⟨?_, f.2.2.2 ha⟩⟩)
+    have n : (-a).tmod b = -(a.tmod b) := Int.neg_tmod a b
+    have e : (-a).tmod b = (-a) % b := Int.tmod_eq_emod_of_nonneg (by omega)
+    show a.tmod b = _
+    omega
+
+/-- Quotient and remainder of one division, together. -/
+theorem quot_left (a b : Int) (ha : 0 ≤ a) (hb : 0 < b) : b * quot a b + left a b = a ∧ quot a b + left a b ≤ a :=
+  ⟨((rem_facts a b hb).2.2.1 ha).2.2, idiv_rem_sum a b ha hb⟩
+
+grind_pattern quot_facts => quot a b
+grind_pattern left_facts => left a b
+grind_pattern quot_left => quot a b, left a b
 
 attribute [grind =] Int.min_eq_left Int.min_eq_right Int.max_eq_left Int.max_eq_right
 
 @[grind =] theorem sum_push (a : Array Int) (x : Int) : (a.push x).sum = a.sum + x := by
   simp [Array.sum_push]
-@[grind ←] theorem Ints.empty : Ints #[] := by simp [Ints]
-@[grind =] theorem Ints.list : Ints (List.toArray (x :: l)) ↔ IsInt x ∧ Ints l.toArray := by simp [Ints]
-@[grind =] theorem Ints.push : Ints (a.push x) ↔ Ints a ∧ IsInt x := by
-  simp [Ints, Array.mem_push, or_imp, forall_and, and_comm]
-theorem Ints.get (h : Ints a) (i : Nat) (hi : i < a.size) : IsInt a[i] := h _ (Array.getElem_mem hi)
-grind_pattern Ints.get => Ints a, a[i]
-@[grind ←] theorem Ints.set (h : Ints a) (x : Int) (hx : IsInt x) (i : Nat) (hi : i < a.size) :
-    Ints (a.set i x hi) := by
+theorem size_zero (a : Array α) : a.size ≠ 0 ∨ a = #[] := by
+  by_cases h : a.size = 0
+  · exact .inr (Array.size_eq_zero_iff.mp h)
+  · exact .inl h
+grind_pattern size_zero => a.size
+@[grind ←] theorem All.empty : All P #[] := by simp [All]
+@[grind =] theorem All.list : All P (List.toArray (x :: l)) ↔ P x ∧ All P l.toArray := by simp [All]
+@[grind =] theorem All.push : All P (a.push x) ↔ All P a ∧ P x := by
+  simp [All, Array.mem_push, or_imp, forall_and, and_comm]
+@[grind =] theorem All.append : All P (a ++ b) ↔ All P a ∧ All P b := by
+  simp [All, or_imp, forall_and]
+theorem All.get (h : All P a) (i : Nat) (hi : i < a.size) : P a[i] := h _ (Array.getElem_mem hi)
+grind_pattern All.get => All P a, a[i]
+theorem All.get? {a : Array α} {P : α → Prop} {i : Nat} (h : All P a) (e : a[i]? = .some x) : P x := by
+  obtain ⟨hi, rfl⟩ := Array.getElem?_eq_some_iff.mp e; exact h.get i hi
+grind_pattern All.get? => All P a, a[i]?, Option.some x
+@[grind ←] theorem All.set {a : Array α} {P : α → Prop} (h : All P a) (x : α) (hx : P x) (i : Nat) (hi : i < a.size) :
+    All P (a.set i x hi) := by
   intro y hy
   rcases Array.mem_or_eq_of_mem_set hy with m | rfl
   · exact h _ m
   · exact hx
+
+theorem All.fails [Inhabited α] (P : α → Prop) (a : Array α) : All P a ∨ ∃ i : Nat, i < a.size ∧ ¬P a[i]! := by
+  by_cases h : All P a
+  · exact .inl h
+  · right; simp only [All, Classical.not_forall] at h
+    obtain ⟨x, m, n⟩ := h
+    obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp m
+    exact ⟨i, hi, by simpa [hi] using n⟩
+grind_pattern All.fails => All P a
+@[grind =] theorem All.grow {a : Array α} {P : α → Prop} {k : Nat} (h : k < a.size) :
+    All P (a.extract 0 (k + 1)) ↔ All P (a.extract 0 k) ∧ P a[k] := by
+  have e : a.extract 0 (k + 1) = (a.extract 0 k).push a[k] := by
+    simp [Array.push_extract_getElem h]
+  rw [e, All.push]
+@[grind =] theorem extract_whole {a : Array α} {n : Nat} (h : a.size ≤ n) : a.extract 0 n = a := by
+  apply Array.extract_eq_self_of_le; exact h
+@[grind =] theorem extract_none {a : Array α} : a.extract 0 0 = #[] := by simp
+
+theorem All.extract {a : Array α} {P : α → Prop} (h : All P a) (i j : Nat) : All P (a.extract i j) := by
+  intro x m; obtain ⟨k, hk, rfl⟩ := Array.mem_iff_getElem.mp m; simp only [Array.getElem_extract]; exact h _ (Array.getElem_mem _)
+grind_pattern All.extract => All P a, a.extract i j
+theorem All.mem {a : Array α} {P : α → Prop} (h : All P a) (m : x ∈ a) : P x := h x m
+grind_pattern All.mem => All P a, x ∈ a
+theorem All.filter {a : Array α} {P : α → Prop} (h : All P a) (p : α → Bool) : All P (a.filter p) := by
+  intro x m; exact h x (Array.mem_filter.mp m).1
+theorem All.filtered (a : Array α) (p : α → Bool) : All (fun x => p x = true) (a.filter p) := by
+  intro x m; exact (Array.mem_filter.mp m).2
+grind_pattern All.filter => All P a, a.filter p
+grind_pattern All.filtered => a.filter p
+@[grind =] theorem All.map {a : Array α} (f : α → β) (P : β → Prop) : All P (a.map f) ↔ All (fun x => P (f x)) a := by
+  simp [All]
+theorem All.weaken {a : Array α} {P Q : α → Prop} (h : All P a) (w : ∀ x, x ∈ a → P x → Q x) : All Q a := fun x m => w x m (h x m)
+theorem showInt_text (z : Int) : IsText (showInt z) := by
+  intro x m; simp only [showInt, List.mem_toArray, List.mem_map] at m
+  obtain ⟨c, _, rfl⟩ := m; unfold IsUnit; omega
+grind_pattern showInt_text => showInt z
+theorem hiddenText_text (n : Nat) (s : Str) : IsText (hiddenText n s).val := (hiddenText n s).property
+grind_pattern hiddenText_text => (hiddenText n s).val
+
+/-- Every turn before turn `k` satisfied `P`, as when the loop goes on only if a test is false. -/
+def Before (k : Nat) (P : Nat → Prop) : Prop := ∀ j, j < k → P j
+theorem Before.none (P : Nat → Prop) : Before 0 P ↔ True := by simp [Before]
+theorem Before.next (k : Nat) (P : Nat → Prop) : Before (k + 1) P ↔ Before k P ∧ P k := by
+  constructor
+  · intro h; exact ⟨fun j hj => h j (by omega), h k (by omega)⟩
+  · intro h j hj; by_cases e : j = k
+    · subst e; exact h.2
+    · exact h.1 j (by omega)
+
+/-- A string written out in the source is one. -/
+theorem IsText.list : IsText (List.toArray l) ↔ ∀ x ∈ l, IsUnit x := by simp [IsText, All]
+theorem IsText.ite [Decidable c] {a b : Str} : IsText (if c then a else b) ↔ (c → IsText a) ∧ (¬c → IsText b) := by split <;> simp_all
+@[grind =] theorem IsText.nil : IsText #[] ↔ True := by simp [IsText, All]
+@[grind =] theorem IsText.cons : IsText (List.toArray (x :: l)) ↔ IsUnit x ∧ IsText l.toArray := by simp [IsText, All]
 
 /-! ## The proof search -/
 open Lean Elab Tactic Meta
@@ -245,9 +740,10 @@ open Lean Elab Tactic Meta
 /-- The rule for each operation. -/
 def ruleFor : Name → Option Name
   | ``add => ``Proven.add | ``sub => ``Proven.sub | ``mul => ``Proven.mul
-  | ``idiv => ``Proven.idiv | ``rem => ``Proven.rem
+  | ``idiv => ``Proven.idiv | ``ceil => ``Proven.ceil | ``trunc => ``Proven.trunc | ``rem => ``Proven.rem
+  | ``need => ``Proven.need | ``caught => ``Proven.caught | ``throw_ => ``Proven.throw_ | ``unreachable => ``Proven.unreachable | ``call => ``Proven.call
   | ``length => ``Proven.length | ``get => ``Proven.get | ``set => ``Proven.set
-  | ``loop => ``Proven.loop | ``loopRet => ``Proven.loopRet
+  | ``loop => ``Proven.loop | ``loopRet => ``Proven.loopRet | ``whileLoop => ``Proven.whileLoop
   | ``Bind.bind => ``Proven.bind | ``Pure.pure => ``Proven.pure | ``ite => ``Proven.ite
   | _ => none
 
@@ -256,18 +752,57 @@ elab "js_step" : tactic => liftMetaTactic fun g => do
   let target := (← instantiateMVars (← g.getType)).consumeMData.headBeta
   if target.isForall || target.isLet then return [(← g.intro1).2]
   let g ← g.replaceTargetDefEq target
-  if target.isAppOfArity ``Proven 3 then
+  if target.isAppOfArity ``Proven 4 then
     let run := target.appFn!.appArg!.consumeMData.headBeta
-    if run.isLet then return [← g.replaceTargetDefEq (mkApp2 (mkApp target.appFn!.appFn!.appFn! (target.getArg! 0)) (run.letBody!.instantiate1 run.letValue!) target.appArg!)]
+    if let .letE name type value body _ := run then
+      if (value.find? (·.isConstOf ``ite)).isSome then
+        let proven := fun run => mkApp2 (mkApp2 target.appFn!.appFn!.appFn!.appFn! (target.getArg! 0) (target.getArg! 1)) run target.appArg!
+        let u ← getLevel type
+        let goal ← withLocalDeclD name type fun x => do
+          withLocalDeclD `h (← mkEq x value) fun h => mkForallFVars #[x, h] (proven (body.instantiate1 x))
+        let next ← mkFreshExprSyntheticOpaqueMVar goal (← g.getTag)
+        let _ := u
+        g.assign (mkApp2 next value (← mkEqRefl value))
+        return [next.mvarId!]
+    if run.isLet then return [← g.replaceTargetDefEq (mkApp2 (mkApp2 target.appFn!.appFn!.appFn!.appFn! (target.getArg! 0) (target.getArg! 1)) (run.letBody!.instantiate1 run.letValue!) target.appArg!)]
     if let some rule := run.getAppFn.constName?.bind ruleFor then
       return ← g.apply (← mkConstWithFreshMVarLevels rule)
     let run' ← whnfCore run
     if run' != run then
-      return [← g.replaceTargetDefEq (mkApp2 (mkApp target.appFn!.appFn!.appFn! (target.getArg! 0)) run' target.appArg!)]
+      return [← g.replaceTargetDefEq (mkApp2 (mkApp2 target.appFn!.appFn!.appFn!.appFn! (target.getArg! 0) (target.getArg! 1)) run' target.appArg!)]
+    if let .const name _ := run.getAppFn then
+      if (`Source).isPrefixOf name then
+        if let .some run' ← delta? run then
+          return [← g.replaceTargetDefEq (mkApp2 (mkApp2 target.appFn!.appFn!.appFn!.appFn! (target.getArg! 0) (target.getArg! 1)) run'.headBeta target.appArg!)]
+  if target.isAppOfArity ``And 2 then return ← g.apply (mkConst ``And.intro)
+  if let mkApp3 (.const ``At _) kind place claim := target then
+    let claim ← instantiateMVars claim.headBeta
+    if let some (left, right) := claim.and? then
+      if left.isAppOf ``Fact then
+        let g ← g.replaceTargetDefEq (mkAnd (mkApp3 (mkConst ``At) kind place left) (mkApp3 (mkConst ``At) kind place right))
+        return ← g.apply (mkConst ``And.intro)
+    if let mkApp2 (.const ``Fact _) own claim := claim then
+      return [← g.replaceTargetDefEq (mkApp3 (mkConst ``At) kind own claim)]
   let target' ← Core.betaReduce target
   let simple ← whnfCore target'
   if simple == target then throwError "no step"
   return [← g.replaceTargetDefEq simple]
+
+theorem mul_exact (A B : Int) (a b : Int) (ha : -A ≤ a ∧ a ≤ A) (hb : -B ≤ b ∧ b ≤ B) (h : A * B ≤ 9007199254740991) : IsInt (a * b) := by
+  have h1 : (a * b).natAbs ≤ A.toNat * B.toNat := by rw [Int.natAbs_mul]; exact Nat.mul_le_mul (by omega) (by omega)
+  have h2 : ((A.toNat * B.toNat : Nat) : Int) = A * B := by rw [Int.natCast_mul]; congr 1 <;> omega
+  unfold IsInt; omega
+
+/-- Proves that a product is exact from how large its two sides can be. -/
+macro "js_mul" : tactic => `(tactic| first
+  | exact mul_exact 94906265 94906265 _ _ (by grind) (by grind) (by decide)
+  | exact mul_exact 4294967296 2097151 _ _ (by grind) (by grind) (by decide)
+  | exact mul_exact 2097151 4294967296 _ _ (by grind) (by grind) (by decide)
+  | exact mul_exact 8796093022207 1024 _ _ (by grind) (by grind) (by decide)
+  | exact mul_exact 1024 8796093022207 _ _ (by grind) (by grind) (by decide))
+
+/-- Splits a goal's facts about loops and strings into plain ones. -/
+macro "js_tidy" : tactic => `(tactic| simp only [Before.none, Before.next, IsText.ite, IsText.cons, IsText.nil, IsUnit])
 
 /-- Close every goal, or report the place it comes from and leave a gap that the axiom check sees. -/
 elab "js_close" : tactic => do
@@ -278,9 +813,19 @@ elab "js_close" : tactic => do
       | _ => "other 0"
     setGoals [g]
     let saved ← saveState
-    let closed ← tryCatchRuntimeEx
-      (do evalTactic (← `(tactic| (try dsimp only [At]) <;> grind)); return true)
-      (fun _ => return false)
+    let attempt (tactic : TSyntax `tactic) : TacticM Bool :=
+      tryCatchRuntimeEx (do withCurrHeartbeats (evalTactic tactic); return true) fun _ => do saved.restore; return false
+    let easy ← attempt (← `(tactic| (try dsimp only [At]) <;> (try js_tidy) <;> grind))
+    let facts ← (← g.getDecl).lctx.foldlM (init := #[]) fun all d => return all.push (← instantiateMVars d.type)
+    let settled ← if easy then pure true else
+      if facts.any fun fact => fact.isAppOfArity ``Eq 3 && fact.appFn!.appArg!.isFVar then
+        attempt (← `(tactic| (subst_vars; try dsimp only [At]) <;> (try js_tidy) <;> grind))
+      else pure false
+    let closed ← if settled then pure true else
+      if facts.any fun fact => (fact.find? (·.isConstOf ``Before)).isSome then
+        attempt (← `(tactic| (try dsimp only [At]) <;> (try js_tidy) <;> grind [Before]))
+      else if (target.find? (·.isConstOf ``HMul.hMul)).isSome then attempt (← `(tactic| (try dsimp only [At]) <;> js_mul))
+      else pure false
     unless closed do
       saved.restore
       logError m!"unproven {(← Term.getDeclName?).getD .anonymous} {place}\n{g}"

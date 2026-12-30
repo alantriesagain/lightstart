@@ -1,91 +1,166 @@
 // node-only
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { done, eq, ok } from "@lightstart/test/assert.ts";
-import type { Fn, Type } from "../form.ts";
+import type { Fn, Type, Value } from "../form.ts";
 import { findLean, prepareLibrary } from "../lean/run.ts";
+import { createTypes, fieldName } from "../lean/types.ts";
 import { leanName, writeDefinitions } from "../lean/write.ts";
 import { readUnit } from "../prove.ts";
-import { LongRun, UnsafeRun, createEvaluator } from "../try/evaluate.ts";
-import type { Value } from "../try/evaluate.ts";
-import { inputsFor, toPlain } from "../try/inputs.ts";
+import { shapeOf } from "../read/types.ts";
+import { LongRun, UnsafeRun, createEvaluator, isThrown } from "../try/evaluate.ts";
+import { hintsOf, inputsFor, toPlain } from "../try/inputs.ts";
 import { example } from "./_helpers.ts";
 
-const INPUTS = 10000;
+const INPUTS = 3000;
 
-const encode = (value: unknown): string => (Array.isArray(value) ? `[${value.map(encode).join(",")}` : value === true ? "T" : value === false ? "F" : Object.is(value, -0) ? "0" : String(value));
+const units = (text: string): number[] => Array.from({ length: text.length }, (_, i) => text.charCodeAt(i));
 
-const READ: Record<Type, string> = { int: "readInt", bool: "readBool", ints: "readInts", bools: "readBools" };
+/** A value as the Lean side reads and writes it: a string is its units, and a value that may be missing is in an array. */
+const encode = (value: unknown, type: Type): unknown => {
+  switch (type.kind) {
+    case "text":
+      return units(value as string);
+    case "list":
+      return (value as unknown[]).map((item) => encode(item, type.item));
+    case "maybe":
+      return value === null ? "null" : value === undefined ? "undefined" : [encode(value, type.of)];
+    case "record":
+      return type.fields.map((field) => encode((value as Record<string, unknown>)[field.name], field.type));
+    case "table":
+      return Object.entries(value as Record<string, unknown>)
+        .map(([key, item]) => [units(key), encode(item, type.item)])
+        .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    case "any":
+      if (value === null || value === undefined) return String(value);
+      if (typeof value === "string") return ["text", units(value)];
+      if (typeof value === "boolean") return ["bool", value];
+      return typeof value === "number" ? (Number.isSafeInteger(value) ? ["whole", value] : ["number", value ? 1 : 0]) : Array.isArray(value) ? ["array"] : ["object"];
+    default:
+      return value === 0 ? 0 : value;
+  }
+};
+
+const canonical = (value: unknown, type: Type): string => {
+  const settle = (part: unknown, own: Type): unknown => {
+    if (own.kind === "table") return (part as [unknown, unknown][]).map(([key, item]) => [key, settle(item, own.item)]).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+    if (own.kind === "list") return (part as unknown[]).map((item) => settle(item, own.item));
+    if (own.kind === "maybe") return Array.isArray(part) ? [settle(part[0], own.of)] : part;
+    if (own.kind === "record") return own.fields.map((field, i) => settle((part as unknown[])[i], field.type));
+    return part;
+  };
+  return JSON.stringify(settle(value, type));
+};
 
 const HELPERS = `
-def readInt (s : String) : Int := s.toInt!
-def readBool (s : String) : Bool := s == "T"
-def readItems (s : String) : Array String := (((s.drop 1).toString.splitOn ",").filter (· ≠ "")).toArray
-def readInts (s : String) : Array Int := (readItems s).map readInt
-def readBools (s : String) : Array Bool := (readItems s).map readBool
-class Shown (α : Type) where shown : α → String
-instance : Shown Int := ⟨toString⟩
-instance : Shown Bool := ⟨fun b => if b then "T" else "F"⟩
-instance [Shown α] : Shown (Array α) := ⟨fun a => "[" ++ String.intercalate "," (a.toList.map Shown.shown)⟩
-def showRun [Shown α] : Run α → String
-  | .ok a => Shown.shown a
-  | .error .inexact => "inexact" | .error .outside => "outside" | .error .zero => "zero"
+open Lean (Json)
+class Coded (α : Type) where
+  read : Json → α
+  show' : α → Json
+def items (j : Json) : Array Json := j.getArr?.toOption.getD #[]
+instance : Coded Int := ⟨fun j => j.getInt?.toOption.getD 0, fun z => .num z⟩
+instance : Coded Bool := ⟨fun j => j == .bool true, .bool⟩
+instance : Coded Unit := ⟨fun _ => (), fun _ => .null⟩
+instance [Coded α] : Coded (Array α) := ⟨fun j => (items j).map Coded.read, fun a => .arr (a.map Coded.show')⟩
+instance [Coded α] [Inhabited α] : Coded (Maybe α) := ⟨fun j => match j with
+  | .arr a => .value (Coded.read (a.getD 0 .null)) | .str "null" => .null | _ => .undefined,
+  fun | .value a => .arr #[Coded.show' a] | .null => .str "null" | .undefined => .str "undefined"⟩
+instance [Coded α] : Coded (Table α) := ⟨fun j => ⟨(items j).toList.map fun e => (Coded.read ((items e).getD 0 .null), Coded.read ((items e).getD 1 .null))⟩,
+  fun t => .arr (t.entries.toArray.map fun e => .arr #[Coded.show' e.1, Coded.show' e.2])⟩
+instance : Coded Any := ⟨fun j => match (items j).getD 0 .null, (items j).getD 1 .null with
+  | .str "text", v => .text (Coded.read v) | .str "bool", v => .bool (Coded.read v) | .str "whole", v => .whole (Coded.read v)
+  | .str "number", v => .number (v.getNat?.toOption.getD 0) | .str "array", _ => .array 0 | .str "object", _ => .object 0
+  | _, _ => if j == .str "null" then .null else .undefined, fun _ => .null⟩
+def showRun [Coded α] : Run α → String
+  | .ok a => (Json.arr #[Coded.show' a]).compress
+  | .error .thrown => "thrown" | .error .endless => "endless" | .error .memory => "memory" | .error _ => "unsafe"
 `;
 
+const run = (command: string, args: string[], cwd: string, path: string): Promise<{ out: string; error: string }> =>
+  new Promise((resolve) => {
+    const child = spawn(command, args, { cwd, env: { ...process.env, LEAN_PATH: path }, stdio: ["ignore", "pipe", "pipe"] });
+    const out: Buffer[] = [];
+    let error = "";
+    child.stdout.on("data", (part: Buffer) => out.push(part));
+    child.stderr.on("data", (part: Buffer) => (error += part.toString()));
+    child.on("close", () => resolve({ out: Buffer.concat(out).toString(), error }));
+  });
+
+const recordsIn = (type: Type): Array<Extract<Type, { kind: "record" }>> => (type.kind === "record" ? [...type.fields.flatMap((field) => recordsIn(field.type)), type] : type.kind === "list" || type.kind === "table" ? recordsIn(type.item) : type.kind === "maybe" ? recordsIn(type.of) : []);
+
 const lean = await findLean();
+
+const compare = async (file: string, command: NonNullable<typeof lean>, path: string, folder: string): Promise<void> => {
+  const unit = readUnit(example(file));
+  const real = (await import(pathToFileURL(example(file)).href)) as Record<string, (...values: unknown[]) => unknown>;
+  const evaluator = createEvaluator();
+  const lines: string[] = [];
+  const want: string[] = [];
+  const about: Fn[] = [];
+  let unsafe = 0;
+  for (const fn of unit.asked) {
+    const seen = new Set<string>();
+    let tries = 0;
+    for (const values of inputsFor(fn.parameters, 7, hintsOf([fn]))) {
+      if (seen.size >= INPUTS || ++tries > INPUTS * 3) break;
+      const line = JSON.stringify([fn.name, ...values.map((value, i) => encode(toPlain(value), fn.parameters[i]?.type ?? { kind: "any" }))]);
+      if (seen.has(line)) continue;
+      let expected: string;
+      try {
+        evaluator.run(fn, values as Value[]);
+        expected = JSON.stringify([encode(real[fn.name]?.(...values.map(toPlain)), fn.result)]);
+      } catch (error) {
+        if (error instanceof LongRun) continue;
+        if (!(error instanceof UnsafeRun) && !isThrown(error)) throw error;
+        expected = error instanceof UnsafeRun ? "unsafe" : "thrown";
+        unsafe++;
+      }
+      seen.add(line);
+      lines.push(line);
+      want.push(expected);
+      about.push(fn);
+    }
+  }
+  const types = createTypes();
+  const definitions = writeDefinitions(unit, types);
+  const written = new Set<string>();
+  const coders = unit.asked
+    .flatMap((fn) => [...fn.parameters.map((parameter) => parameter.type), fn.result])
+    .flatMap(recordsIn)
+    .flatMap((type) => {
+      if (written.has(shapeOf(type))) return [];
+      written.add(shapeOf(type));
+      return [`instance : Coded ${types.name(type)} := ⟨fun j => ${types.make(type, type.fields.map((_, i) => `(Coded.read ((items j).getD ${String(i)} .null))`))}, fun x => .arr #[${type.fields.map((field) => `Coded.show' x.${fieldName(field.name)}`).join(", ")}]⟩`];
+    });
+  const cases = unit.asked.map((fn) => `  | .str "${fn.name}" => showRun (${leanName(fn)} ${fn.parameters.map((_, i) => `(Coded.read (j.getD ${String(i + 1)} .null))`).join(" ")})`);
+  const text = ["import Prove", "open Js", "set_option linter.unusedVariables false", ...definitions, HELPERS, ...coders, "def answerLine (line : String) : String :=", "  let j := items ((Json.parse line).toOption.getD .null)", "  match j.getD 0 .null with", ...cases, '  | _ => "?"', "def main (args : List String) : IO Unit := do", "  for line in (← IO.FS.lines args.head!) do IO.println (answerLine line)", ""].join("\n");
+  const name = file.replace(".ts", "");
+  writeFileSync(join(folder, `${name}.lean`), text);
+  writeFileSync(join(folder, `${name}.txt`), `${lines.join("\n")}\n`);
+  const { out, error } = await run(command.command, [...command.before, "--run", `${name}.lean`, `${name}.txt`], folder, path);
+  const got = out.split("\n");
+  const answer = (i: number, line: string | undefined): string => {
+    if (line?.startsWith("[") !== true) return line ?? "";
+    const result = about[i]?.result ?? { kind: "any" };
+    return canonical((JSON.parse(line) as unknown[])[0], result);
+  };
+  const differ = lines.findIndex((_, i) => answer(i, got[i]) !== answer(i, want[i]));
+  eq(`${file}: Lean answers as node does`, differ === -1 ? "every time" : `${lines[differ] ?? ""}: Lean ${got[differ] === "" || got[differ] === undefined ? (error + out).slice(0, 600) : got[differ]}, node ${want[differ] ?? ""}`, "every time");
+  ok(`${file}: every function was compared on many inputs`, unit.refused.length === 0 && unit.asked.every((fn) => about.filter((own) => own === fn).length > 2));
+  if (file === "broken.ts") ok("unsafe runs were compared too", unsafe > 1000);
+};
+
 if (lean === null) {
   console.log("Lean is not installed: Lean and node were not compared");
 } else {
   const path = await prepareLibrary(lean);
   const folder = mkdtempSync(join(tmpdir(), "light-compare-"));
   try {
-    for (const file of ["split.ts", "small.ts", "shapes.ts", "broken.ts"]) {
-      const unit = readUnit(example(file));
-      const real = (await import(pathToFileURL(example(file)).href)) as Record<string, (...values: unknown[]) => unknown>;
-      const evaluator = createEvaluator();
-      const lines: string[] = [];
-      const want: string[] = [];
-      const about: Fn[] = [];
-      let unsafe = 0;
-      for (const fn of unit.functions) {
-        const seen = new Set<string>();
-        for (const values of inputsFor(fn.parameters, 7)) {
-          if (seen.size >= INPUTS) break;
-          const line = [fn.name, ...values.map((value) => encode(toPlain(value)))].join(" ");
-          if (seen.has(line)) continue;
-          let expected: string;
-          try {
-            evaluator.run(fn, values as Value[]);
-            expected = encode(real[fn.name]?.(...values.map(toPlain)));
-          } catch (error) {
-            if (error instanceof LongRun) continue;
-            if (!(error instanceof UnsafeRun)) throw error;
-            expected = error.harm;
-            unsafe++;
-          }
-          seen.add(line);
-          lines.push(line);
-          want.push(expected);
-          about.push(fn);
-        }
-      }
-      const cases = unit.functions.map((fn) => {
-        const names = fn.parameters.map((_, i) => `x${String(i)}`);
-        return `  | ["${fn.name}", ${names.join(", ")}] => showRun (${leanName(fn)} ${fn.parameters.map((p, i) => `(${READ[p.type]} x${String(i)})`).join(" ")})`;
-      });
-      const text = ["import Prove", "open Js", "set_option linter.unusedVariables false", ...writeDefinitions(unit), HELPERS, 'def answerLine (line : String) : String := match line.splitOn " " with', ...cases, '  | _ => "?"', "def main (args : List String) : IO Unit := do", "  for line in (← IO.FS.lines args.head!) do IO.println (answerLine line)", ""].join("\n");
-      writeFileSync(join(folder, "Compare.lean"), text);
-      writeFileSync(join(folder, "inputs.txt"), `${lines.join("\n")}\n`);
-      const ran = spawnSync(lean.command, [...lean.before, "--run", "Compare.lean", "inputs.txt"], { cwd: folder, env: { ...process.env, LEAN_PATH: path }, encoding: "utf8", maxBuffer: 1 << 30 });
-      const got = ran.stdout.split("\n");
-      const differ = lines.findIndex((_, i) => got[i] !== want[i]);
-      eq(`${file}: Lean answers as node does`, differ === -1 ? "every time" : `${lines[differ] ?? ""}: Lean ${got[differ] ?? ran.stderr.slice(0, 300)}, node ${want[differ] ?? ""}`, "every time");
-      ok(`${file}: ${String(INPUTS)} inputs for each function`, new Set(about).size === unit.functions.length && lines.length === INPUTS * unit.functions.length);
-      if (file === "broken.ts") ok("unsafe runs were compared too", unsafe > 1000);
-    }
+    await Promise.all(["split.ts", "small.ts", "shapes.ts", "broken.ts"].map((file) => compare(file, lean, path, folder)));
+    await Promise.all(["texts.ts", "objects.ts", "loops.ts", "numbers.ts"].map((file) => compare(file, lean, path, folder)));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

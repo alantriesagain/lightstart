@@ -1,0 +1,131 @@
+/** @file The files a proof reads, and what a name in one of them stands for, followed through imports. */
+
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import type { Place } from "../form.ts";
+
+/** A part of the source the tool does not read, and why. */
+export class Refusal extends Error {
+  readonly node: ts.Node;
+  constructor(node: ts.Node, reason: string) {
+    super(reason);
+    this.node = node;
+  }
+}
+
+/** A parsed file and the places its report names. */
+export interface Parsed {
+  file: string;
+  tree: ts.SourceFile;
+  /** The library functions this file imports, by the name it gives them. */
+  imports: Map<string, string>;
+  place: (node: ts.Node) => number;
+}
+
+/** What a top-level name stands for. */
+export type Declaration = ts.FunctionDeclaration | ts.VariableDeclaration | ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.JSDocTypedefTag;
+
+/** A declaration, and the file it is in. */
+export interface Found {
+  parsed: Parsed;
+  name: string;
+  node: Declaration;
+}
+
+/** The files read so far. */
+export interface Project {
+  places: Place[];
+  /** Whether `number` is taken as `Int`, as a survey does. */
+  wholeNumbers: boolean;
+  load: (file: string) => Parsed;
+  find: (parsed: Parsed, name: string) => Found | null;
+  /** The name `name` of the module `specifier`, as `parsed` imports it. */
+  findIn: (parsed: Parsed, specifier: string, name: string) => Found | null;
+}
+
+const LIBRARY = "@lightstart/prove";
+
+const OPTIONS: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowJs: true, allowImportingTsExtensions: true, noEmit: true };
+
+/** Parses `text`, or throws when it is not valid TypeScript or JavaScript. */
+export const parseFile = (file: string, text: string, places: Place[]): Parsed => {
+  const script = /\.[cm]?js$/.test(file);
+  const tree = ts.createSourceFile(file, text, { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseAll }, true, script ? ts.ScriptKind.JS : ts.ScriptKind.TS);
+  const errors = (tree as unknown as { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [];
+  const place = (node: ts.Node): number => {
+    const own = node.getSourceFile() as ts.SourceFile | undefined;
+    const at = own === tree ? node : tree;
+    const { line, character } = tree.getLineAndCharacterOfPosition(at.getStart(tree));
+    return places.push({ file, line: line + 1, column: character + 1, text: at === tree ? "" : node.getText(tree).replace(/\s+/g, " ") }) - 1;
+  };
+  const first = errors[0];
+  if (first !== undefined) {
+    const { line } = tree.getLineAndCharacterOfPosition(first.start ?? 0);
+    throw new SyntaxError(`${file}:${String(line + 1)}: ${ts.flattenDiagnosticMessageText(first.messageText, " ")}`);
+  }
+  const imports = new Map<string, string>();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== LIBRARY) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) imports.set(element.name.text, (element.propertyName ?? element.name).text);
+  }
+  return { file, tree, imports, place };
+};
+
+const typedefs = (tree: ts.SourceFile): ts.JSDocTypedefTag[] =>
+  [...tree.statements, tree.endOfFileToken].flatMap((node) => ts.getJSDocCommentsAndTags(node)).flatMap((doc) => (ts.isJSDoc(doc) ? [...(doc.tags ?? [])] : [])).filter(ts.isJSDocTypedefTag);
+
+/** What this file itself declares as `name`. */
+const declared = (parsed: Parsed, name: string): Declaration | null => {
+  for (const statement of parsed.tree.statements) {
+    if ((ts.isFunctionDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) && statement.name?.text === name) return statement;
+    if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
+  }
+  return typedefs(parsed.tree).find((tag) => tag.name !== undefined && ts.isIdentifier(tag.name) && tag.name.text === name) ?? null;
+};
+
+/** A project with no file read yet. */
+export const createProject = (places: Place[], wholeNumbers = false): Project => {
+  const files = new Map<string, Parsed>();
+  const load = (file: string): Parsed => {
+    const known = files.get(file);
+    if (known !== undefined) return known;
+    const parsed = parseFile(file, readFileSync(file, "utf8"), places);
+    files.set(file, parsed);
+    return parsed;
+  };
+  const findIn = (parsed: Parsed, specifier: string, name: string, depth = 0): Found | null => {
+    if (specifier === LIBRARY || depth > 20) return null;
+    const file = ts.resolveModuleName(specifier, parsed.file, OPTIONS, ts.sys).resolvedModule?.resolvedFileName;
+    if (file === undefined || !/\.[cm]?[jt]s$/.test(file)) return null;
+    let target: Parsed;
+    try {
+      target = load(ts.sys.realpath?.(file) ?? file);
+    } catch {
+      return null;
+    }
+    return findFrom(target, name, depth + 1);
+  };
+  const findFrom = (parsed: Parsed, name: string, depth: number): Found | null => {
+    const own = declared(parsed, name);
+    if (own !== null) return { parsed, name, node: own };
+    for (const statement of parsed.tree.statements) {
+      if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+        const bindings = statement.importClause?.namedBindings;
+        const element = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === name) : undefined;
+        if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
+      }
+      if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)) {
+        if (statement.exportClause === undefined) {
+          const found = findIn(parsed, statement.moduleSpecifier.text, name, depth);
+          if (found !== null) return found;
+        } else if (ts.isNamedExports(statement.exportClause)) {
+          const element = statement.exportClause.elements.find((e) => e.name.text === name);
+          if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
+        }
+      }
+    }
+    return null;
+  };
+  return { places, wholeNumbers, load, find: (parsed, name) => findFrom(parsed, name, 0), findIn: (parsed, specifier, name) => findIn(parsed, specifier, name) };
+};

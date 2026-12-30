@@ -4,10 +4,11 @@
  * form gives the answer the real function gives.
  */
 
-import type { Fn, Theorem } from "../form.ts";
-import { LongRun, UnsafeRun, createEvaluator } from "./evaluate.ts";
-import type { Harm, Value } from "./evaluate.ts";
-import { inputsFor, show, toPlain } from "./inputs.ts";
+import type { Fn, Theorem, Value } from "../form.ts";
+import { same } from "../index.ts";
+import { LongRun, UnsafeRun, createEvaluator, isThrown } from "./evaluate.ts";
+import type { Harm } from "./evaluate.ts";
+import { hintsOf, inputsFor, show, toPlain } from "./inputs.ts";
 
 /** What a quick test found: how many inputs held, and the first that did not. */
 export interface Tried {
@@ -21,11 +22,11 @@ const STEPS = 3000000;
 
 const evaluator = createEvaluator();
 
-const tryInputs = (parameters: Fn["parameters"], check: (values: Value[]) => Tried["broken"] | "held" | "outside"): Tried => {
+const tryInputs = (parameters: Fn["parameters"], fns: Fn[], check: (values: Value[]) => Tried["broken"] | "held" | "outside"): Tried => {
   let held = 0;
   let tries = 0;
   const before = evaluator.spent();
-  for (const values of inputsFor(parameters, 1)) {
+  for (const values of inputsFor(parameters, 1, hintsOf(fns))) {
     if (held >= ALLOWED || ++tries > TRIES || evaluator.spent() - before > STEPS) break;
     try {
       const found = check(values);
@@ -39,22 +40,41 @@ const tryInputs = (parameters: Fn["parameters"], check: (values: Value[]) => Tri
   return { held, broken: null };
 };
 
-const equal = (mine: unknown, real: unknown): boolean => (Array.isArray(mine) && Array.isArray(real) ? mine.length === real.length && mine.every((item, i) => equal(item, real[i])) : mine === real);
+const calls = (real: (...values: unknown[]) => unknown, values: Value[]): { answer: unknown } | { thrown: unknown } => {
+  try {
+    return { answer: real(...values.map(toPlain)) };
+  } catch (thrown) {
+    return { thrown };
+  }
+};
 
 /** Tries `fn`, against the real function when there is one to call. */
 export const tryFunction = (fn: Fn, real: ((...values: unknown[]) => unknown) | null): Tried =>
-  tryInputs(fn.parameters, (values) => {
+  tryInputs(fn.parameters, [fn], (values) => {
     if (!evaluator.allows(fn, values)) return "outside";
-    const mine = evaluator.run(fn, values);
+    const inputs = values.map(show).join(", ");
+    let mine: Value | null = null;
+    let thrown = false;
+    try {
+      mine = evaluator.run(fn, values);
+    } catch (error) {
+      if (!isThrown(error)) throw error;
+      thrown = true;
+    }
     if (real === null) return "held";
-    const answer = real(...values.map(toPlain));
-    return equal(toPlain(mine), answer) ? "held" : { inputs: values.map(show).join(", "), at: fn.at, harm: "differs", detail: `the tool reads it as ${show(mine)}, and it answers ${JSON.stringify(answer)}` };
+    const answer = calls(real, values);
+    if ("thrown" in answer) return thrown ? "held" : { inputs, at: fn.at, harm: "differs", detail: `the tool reads it as ${show(mine)}, and it throws ${String(answer.thrown)}` };
+    return !thrown && same(toPlain(mine), answer.answer) ? "held" : { inputs, at: fn.at, harm: "differs", detail: `the tool reads it as ${thrown ? "a throw" : show(mine)}, and it answers ${JSON.stringify(answer.answer)}` };
   });
 
 /** Tries `theorem`. */
 export const tryTheorem = (theorem: Theorem): Tried =>
-  tryInputs(theorem.parameters, (values) => {
-    const found = evaluator.check(theorem, values);
-    if (found === "holds") return "held";
-    return found === "outside" ? "outside" : { inputs: values.map(show).join(", "), at: theorem.at, harm: "claim", detail: "" };
-  });
+  tryInputs(
+    theorem.parameters,
+    theorem.steps.flatMap((step) => (step.kind === "call" ? [step.fn] : [])),
+    (values) => {
+      const found = evaluator.check(theorem, values);
+      if (found === "holds") return "held";
+      return found === "outside" ? "outside" : { inputs: values.map(show).join(", "), at: theorem.at, harm: "claim", detail: "" };
+    },
+  );

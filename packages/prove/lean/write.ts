@@ -3,238 +3,177 @@
  * must satisfy, and a proof script that is the same for all of them.
  */
 
-import type { Comparison, Expression, Fn, Loop, Operator, Statement, Theorem, Type, Unit, Variable } from "../form.ts";
-import { changedBy } from "../read/source.ts";
-
-const TYPES: Record<Type, string> = { int: "Int", bool: "Bool", ints: "Array Int", bools: "Array Bool" };
-const SIGNS: Record<Comparison, string> = { "<": "<", "<=": "≤", ">": ">", ">=": "≥", "===": "=", "!==": "≠" };
-const OPPOSITE: Record<Comparison, Comparison> = { "<": ">=", "<=": ">", ">": "<=", ">=": "<", "===": "!==", "!==": "===" };
-const PURE: Record<Operator, (left: string, right: string) => string> = {
-  add: (left, right) => `(${left} + ${right})`,
-  sub: (left, right) => `(${left} - ${right})`,
-  mul: (left, right) => `(${left} * ${right})`,
-  idiv: (left, right) => `(${left}.fdiv ${right})`,
-  rem: (left, right) => `(${left}.tmod ${right})`,
-};
-
-const integer = (value: number): string => `(${String(value)} : Int)`;
-
-/** What a variable is called where a rule is written. */
-type Names = (name: string) => string;
-const same: Names = (name) => name;
-
-const both = (parts: string[]): string => (parts.length === 0 ? "True" : parts.length === 1 ? (parts[0] ?? "") : `(${parts.join(" ∧ ")})`);
-
-/** A rule's value, with what must hold for it to have one. */
-interface Value {
-  text: string;
-  needs: string[];
-}
-
-const valueOf = (e: Expression, names: Names): Value => {
-  switch (e.kind) {
-    case "int":
-      return { text: integer(e.value), needs: [] };
-    case "variable":
-      return { text: names(e.name), needs: [] };
-    case "operation": {
-      const left = valueOf(e.left, names);
-      const right = valueOf(e.right, names);
-      const divides = e.operator === "idiv" || e.operator === "rem";
-      return { text: PURE[e.operator](left.text, right.text), needs: [...left.needs, ...right.needs, ...(divides ? [`${right.text} ≠ 0`] : [])] };
-    }
-    case "negate": {
-      const value = valueOf(e.value, names);
-      return { text: `(-${value.text})`, needs: value.needs };
-    }
-    case "absolute": {
-      const value = valueOf(e.value, names);
-      return { text: `(max ${value.text} (-${value.text}))`, needs: value.needs };
-    }
-    case "least":
-    case "greatest": {
-      const left = valueOf(e.left, names);
-      const right = valueOf(e.right, names);
-      return { text: `(${e.kind === "least" ? "min" : "max"} ${left.text} ${right.text})`, needs: [...left.needs, ...right.needs] };
-    }
-    case "length": {
-      const array = valueOf(e.array, names);
-      return { text: `(${array.text}.size : Int)`, needs: array.needs };
-    }
-    case "sum": {
-      const array = valueOf(e.array, names);
-      return { text: `${array.text}.sum`, needs: array.needs };
-    }
-    case "item": {
-      const array = valueOf(e.array, names);
-      const index = valueOf(e.index, names);
-      return { text: `${array.text}[${index.text}.toNat]!`, needs: [...array.needs, ...index.needs, `(0 ≤ ${index.text} ∧ ${index.text} < ${array.text}.size)`] };
-    }
-    case "choose": {
-      const yes = valueOf(e.yes, names);
-      const no = valueOf(e.no, names);
-      const test = holds(e.test, names);
-      const needs = [...yes.needs.map((need) => `(${test} → ${need})`), ...no.needs.map((need) => `(¬${test} → ${need})`)];
-      return { text: `(if ${test} then ${yes.text} else ${no.text})`, needs: canFail(e.test) ? [`(${test} ∨ ${fails(e.test, names)})`, ...needs] : needs };
-    }
-    default:
-      return { text: `(decide ${holds(e, names)})`, needs: canFail(e) ? [`(${holds(e, names)} ∨ ${fails(e, names)})`] : [] };
-  }
-};
-
-/** Whether a rule may have no value for some inputs: it reads an array or divides. */
-const canFail = (e: Expression): boolean => e.kind === "item" || (e.kind === "operation" && (e.operator === "idiv" || e.operator === "rem")) || Object.values(e).some((part: unknown) => typeof part === "object" && part !== null && "kind" in part && canFail(part as Expression));
-
-/** The statement that a rule has a value and is true. */
-export const holds = (e: Expression, names: Names = same): string => {
-  switch (e.kind) {
-    case "bool":
-      return e.value ? "True" : "False";
-    case "not":
-      return fails(e.value, names);
-    case "and":
-      return `(${holds(e.left, names)} ∧ ${holds(e.right, names)})`;
-    case "or":
-      return canFail(e.left) ? `(${holds(e.left, names)} ∨ (${fails(e.left, names)} ∧ ${holds(e.right, names)}))` : `(${holds(e.left, names)} ∨ ${holds(e.right, names)})`;
-    case "compare": {
-      const left = valueOf(e.left, names);
-      const right = valueOf(e.right, names);
-      return both([...left.needs, ...right.needs, `${left.text} ${SIGNS[e.operator]} ${right.text}`]);
-    }
-    case "same": {
-      const equal = `(${holds(e.left, names)} ↔ ${holds(e.right, names)})`;
-      return canFail(e) ? `((${holds(e.left, names)} ∧ ${holds(e.right, names)}) ∨ (${fails(e.left, names)} ∧ ${fails(e.right, names)}))` : equal;
-    }
-    case "every":
-    case "some": {
-      const array = valueOf(e.array, names);
-      const quantifier = e.kind === "every" ? `∀ ${e.item} ∈ ${array.text}, ${holds(e.body, names)}` : `∃ ${e.item} ∈ ${array.text}, ${holds(e.body, names)}`;
-      return both([...array.needs, `(${quantifier})`]);
-    }
-    case "includes": {
-      const array = valueOf(e.array, names);
-      const value = valueOf(e.value, names);
-      return both([...array.needs, ...value.needs, `${value.text} ∈ ${array.text}`]);
-    }
-    case "choose": {
-      const test = holds(e.test, names);
-      const other = fails(e.test, names);
-      return `((${test} ∧ ${holds(e.yes, names)}) ∨ (${other} ∧ ${holds(e.no, names)}))`;
-    }
-    default: {
-      const value = valueOf(e, names);
-      return both([...value.needs, `${value.text} = true`]);
-    }
-  }
-};
-
-/** The statement that a rule has a value and is false. */
-const fails = (e: Expression, names: Names): string => {
-  switch (e.kind) {
-    case "bool":
-      return e.value ? "False" : "True";
-    case "not":
-      return holds(e.value, names);
-    case "and":
-      return canFail(e.left) ? `(${fails(e.left, names)} ∨ (${holds(e.left, names)} ∧ ${fails(e.right, names)}))` : `(${fails(e.left, names)} ∨ ${fails(e.right, names)})`;
-    case "or":
-      return `(${fails(e.left, names)} ∧ ${fails(e.right, names)})`;
-    case "compare":
-      return holds({ ...e, operator: OPPOSITE[e.operator] }, names);
-    case "same":
-      return `((${holds(e.left, names)} ∧ ${fails(e.right, names)}) ∨ (${fails(e.left, names)} ∧ ${holds(e.right, names)}))`;
-    case "every":
-    case "some": {
-      const array = valueOf(e.array, names);
-      const quantifier = e.kind === "every" ? `∃ ${e.item} ∈ ${array.text}, ${fails(e.body, names)}` : `∀ ${e.item} ∈ ${array.text}, ${fails(e.body, names)}`;
-      return both([...array.needs, `(${quantifier})`]);
-    }
-    case "includes": {
-      const array = valueOf(e.array, names);
-      const value = valueOf(e.value, names);
-      return both([...array.needs, ...value.needs, `¬(${value.text} ∈ ${array.text})`]);
-    }
-    case "choose": {
-      const test = holds(e.test, names);
-      return `((${test} ∧ ${fails(e.yes, names)}) ∨ (${fails(e.test, names)} ∧ ${fails(e.no, names)}))`;
-    }
-    default: {
-      const value = valueOf(e, names);
-      return both([...value.needs, `${value.text} = false`]);
-    }
-  }
-};
-
-/**
- * What an assumption tells a proof: that the rule is not false. Where the rule
- * has no value, as in `list[0] > 1` for an empty list, the proof must still
- * cover the input.
- */
-const allows = (e: Expression): string => (canFail(e) ? `¬${fails(e, same)}` : holds(e));
-
-/** What a value's type says about it. */
-const typeFact = (type: Type, text: string): string[] => (type === "int" ? [`IsInt ${text}`] : type === "ints" ? [`Ints ${text}`] : []);
+import { INT } from "../form.ts";
+import type { Constant, Expression, Fn, Loop, Statement, Theorem, Type, Unit, Variable } from "../form.ts";
+import { changedBy, has, mapParts, partsOf, substitute } from "../read/flow.ts";
+import { markName } from "../read/names.ts";
+import { typeOf } from "../read/types.ts";
+import { both, createRules, sameNames } from "./rule.ts";
+import type { Names, Rules } from "./rule.ts";
+import { createTypes, integer } from "./types.ts";
+import type { Types } from "./types.ts";
 
 const indent = (lines: string[], by = 2): string[] => lines.map((line) => " ".repeat(by) + line);
 
+/** The name of a function in the Lean file. */
+export const leanName = (fn: Fn): string => `Source.«${fn.id}»`;
+
+/** Whether `statements` can end other than by reaching their end. */
+const leaves = (statements: Statement[]): boolean => statements.some((s) => s.kind === "return" || s.kind === "throw" || s.kind === "break" || s.kind === "continue" || (s.kind === "if" && (leaves(s.yes) || leaves(s.no))) || (s.kind === "loop" && returns(s.body)));
+
+const returns = (statements: Statement[]): boolean => statements.some((s) => s.kind === "return" || (s.kind === "if" && (returns(s.yes) || returns(s.no))) || (s.kind === "loop" && returns(s.body)));
+
+const CALLS: ReadonlySet<Expression["kind"]> = new Set(["call"]);
+
+/** How large a value may grow when a branch is written as one. */
+const LARGEST = 60;
+
+const sizeOf = (e: Expression): number => partsOf(e).reduce((size, part) => size + sizeOf(part), 1);
+
+/** What `statements` leave in each variable they change, when they only assign and push; or null. */
+const outcomeOf = (statements: Statement[]): Map<string, Expression> | null => {
+  const now = new Map<string, Expression>();
+  for (const s of statements) {
+    if (s.kind !== "assign" && s.kind !== "push") return null;
+    const own = substitute(s.value, now);
+    const { type } = s.variable;
+    const before: Expression = now.get(s.variable.name) ?? { kind: "variable", name: s.variable.name, type };
+    const after: Expression = s.kind === "assign" ? own : { kind: "concat", left: before, right: { kind: "list", items: [own], type }, type };
+    if (has(after, CALLS) || sizeOf(after) > LARGEST) return null;
+    now.set(s.variable.name, after);
+  }
+  return now;
+};
+
+/** How each way of leaving a block is written. */
+interface Ways {
+  returned: (text: string) => string;
+  broken: string[];
+  continued: string[];
+}
+
+/** The first number of a fact the tool found by itself; a smaller one is a place in the source. */
+export const FIRST_FACT = 1000000;
+
+const factId = (loop: Loop, offset: number): number => FIRST_FACT + loop.at * 1000 + offset;
+
 /** Writes one function's body. */
-const writeBody = (fn: Fn): string[] => {
+const writeBody = (fn: Fn, types: Types, rules: Rules, dropped: ReadonlySet<number>): string[] => {
   let count = 0;
   const temporary = (): string => `t'${String(++count)}`;
+  const text = (written: string, type: Type): Expression => ({ kind: "variable", name: written, type });
 
   /** Adds to `lines` what computes `e`, and gives the term that names it. */
   const value = (e: Expression, lines: string[]): string => {
-    const step = (text: string): string => {
+    const step = (run: string): string => {
       const name = temporary();
-      lines.push(`let ${name} ← ${text}`);
+      lines.push(`let ${name} ← ${run}`);
       return name;
     };
+    const need = (goal: string, at: number, statement: string): void => {
+      lines.push(`let _ ← Js.need .${goal} ${String(at)} ${statement}`);
+    };
+    /** `e` with every part computed first. */
+    const settled = (): Expression => mapParts(e, (part) => text(value(part, lines), typeOf(part)), true);
     switch (e.kind) {
-      case "int":
-        return integer(e.value);
-      case "bool":
-        return String(e.value);
-      case "variable":
-        return e.name;
       case "operation": {
         const left = value(e.left, lines);
         return step(`Js.${e.operator} ${String(e.at)} ${left} ${value(e.right, lines)}`);
       }
-      case "negate":
-        return `(-${value(e.value, lines)})`;
-      case "absolute": {
-        const inner = value(e.value, lines);
-        return `(max ${inner} (-${inner}))`;
-      }
-      case "least":
-      case "greatest": {
-        const left = value(e.left, lines);
-        return `(${e.kind === "least" ? "min" : "max"} ${left} ${value(e.right, lines)})`;
-      }
       case "length":
-        return step(`Js.length ${String(e.at)} ${value(e.array, lines)}`);
-      case "item": {
-        const array = value(e.array, lines);
-        return step(`Js.get ${String(e.at)} ${array} ${value(e.index, lines)}`);
+        return step(`Js.length ${value(e.of, lines)}`);
+      case "position": {
+        const own = settled() as typeof e;
+        lines.push(`let _ ← Js.length ${rules.value(own.of)}`);
+        return rules.value(own);
       }
-      case "list":
-        return `(#[${e.items.map((item) => value(item, lines)).join(", ")}] : ${TYPES[e.type]})`;
+      case "item":
+      case "letter": {
+        const array = value(e.of, lines);
+        const item = step(`Js.get ${String(e.at)} ${array} ${value(e.index, lines)}`);
+        return e.kind === "item" ? item : `(#[${item}] : Js.Str)`;
+      }
+      case "unwrap": {
+        const own = settled();
+        need("present", e.at, rules.needs(own)[0] ?? "True");
+        return rules.value(own);
+      }
+      case "cast": {
+        const own = settled();
+        need("cast", e.at, both(rules.needs(own)));
+        return rules.value(own);
+      }
+      case "entry": {
+        const own = settled() as typeof e;
+        const key = rules.plainKey({ ...own, key: e.key.kind === "text" ? e.key : own.key });
+        if (key !== null) need("inherited", e.at, key);
+        return rules.value(own);
+      }
+      case "call": {
+        const values = e.values.map((part) => value(part, lines)).join(" ");
+        return step(`Js.call ${String(e.at)} (${leanName(e.fn)}.Requires ${values}) (${leanName(e.fn)} ${values})`);
+      }
+      case "map":
+      case "filter":
+      case "find":
+      case "findIndex": {
+        const own = settled() as typeof e;
+        const inner = rules.needs(e.body, sameNames, true);
+        if (e.kind === "findIndex") lines.push(`let _ ← Js.length ${rules.value(own.of)}`);
+        if (inner.length > 0) need("each", e.at, `(Js.All (fun ${e.item.name} => ${both(inner)}) ${rules.value(own.of)})`);
+        return rules.value(own);
+      }
       case "choose": {
         const test = condition(e.test, lines);
+        if (!has(e.yes, CALLS) && !has(e.no, CALLS)) {
+          guard(e.yes, test, lines);
+          guard(e.no, `¬${test}`, lines);
+          return `(if ${test} then ${rules.value(e.yes)} else ${rules.value(e.no)})`;
+        }
+        const yes = finished(e.yes);
+        const no = finished(e.no);
+        if (yes.lines.length === 0 && no.lines.length === 0) return `(if ${test} then ${yes.text} else ${no.text})`;
         const name = temporary();
-        lines.push(`let ${name} : ${TYPES[e.type]} ← if ${test} then do`);
-        lines.push(...indent(finished(e.yes), 4), "  else do", ...indent(finished(e.no), 4));
+        lines.push(`let ${name} : ${types.name(e.type)} ← if ${test} then do`, ...indent([...yes.lines, `pure ${yes.text}`], 4), "  else do", ...indent([...no.lines, `pure ${no.text}`], 4));
         return name;
       }
-      default:
+      case "bool":
+        return String(e.value);
+      case "not":
+      case "and":
+      case "or":
+      case "compare":
+      case "same":
+      case "missing":
+      case "typeof":
+      case "starts":
+      case "ends":
+      case "contains":
+      case "includes":
+      case "every":
+      case "some":
         return `(decide ${condition(e, lines)})`;
+      default:
+        return rules.value(settled());
     }
   };
 
-  const finished = (e: Expression): string[] => {
+  /** Adds to `lines` what `e` needs wherever `test` holds, for a value written out in one piece. */
+  const guard = (e: Expression, test: string, lines: string[]): void => {
+    const sized = new Set<string>();
+    const visit = (part: Expression): void => {
+      if (part.kind === "length" || part.kind === "position" || part.kind === "findIndex") sized.add(rules.value(part.of));
+      partsOf(part).forEach(visit);
+    };
+    if (has(e, new Set(["operation"]))) visit(e);
+    for (const text of sized) lines.push(`let _ ← Js.length ${text}`);
+    for (const { goal, at, text } of rules.obligations(e, sameNames, true)) lines.push(`let _ ← Js.need .${goal} ${String(at)} (${test} → ${text})`);
+  };
+
+  const finished = (e: Expression): { lines: string[]; text: string } => {
     const lines: string[] = [];
-    const text = value(e, lines);
-    return [...lines, `pure ${text}`];
+    const written = value(e, lines);
+    return { lines, text: written };
   };
 
   /** Adds to `lines` what computes the test `e`, and gives it as a statement. */
@@ -244,17 +183,13 @@ const writeBody = (fn: Fn): string[] => {
         return e.value ? "True" : "False";
       case "not":
         return `(¬${condition(e.value, lines)})`;
-      case "compare": {
-        const left = value(e.left, lines);
-        return `(${left} ${SIGNS[e.operator]} ${value(e.right, lines)})`;
-      }
-      case "same": {
-        const left = value(e.left, lines);
-        return `(${left} = ${value(e.right, lines)})`;
-      }
       case "and":
       case "or": {
         const left = condition(e.left, lines);
+        if (!has(e.right, CALLS)) {
+          guard(e.right, e.kind === "and" ? left : `¬${left}`, lines);
+          return `(${left} ${e.kind === "and" ? "∧" : "∨"} ${rules.truth(e.right)})`;
+        }
         const inner: string[] = [];
         const right = condition(e.right, inner);
         if (inner.length === 0) return `(${left} ${e.kind === "and" ? "∧" : "∨"} ${right})`;
@@ -264,6 +199,26 @@ const writeBody = (fn: Fn): string[] => {
         lines.push(...indent(e.kind === "and" ? long : ["pure true"], 4), "  else do", ...indent(e.kind === "and" ? ["pure false"] : long, 4));
         return `(${name} = true)`;
       }
+      case "starts":
+      case "ends":
+      case "contains":
+        return rules.truth({ ...e, of: text(value(e.of, lines), typeOf(e.of)), part: e.part.kind === "text" ? e.part : text(value(e.part, lines), typeOf(e.part)) });
+      case "every":
+      case "some": {
+        const of = text(value(e.of, lines), typeOf(e.of));
+        const inner = rules.needs(e.body, sameNames, true);
+        if (inner.length > 0) lines.push(`let _ ← Js.need .each ${String(e.at)} (Js.All (fun ${e.item.name} => ${both(inner)}) ${rules.value(of)})`);
+        return rules.truth({ ...e, of });
+      }
+      case "compare":
+      case "missing":
+      case "typeof":
+      case "includes":
+        return rules.truth(mapParts(e, (part) => text(value(part, lines), typeOf(part))));
+      case "same": {
+        const left = value(e.left, lines);
+        return `(${left} = ${value(e.right, lines)})`;
+      }
       default:
         return `(${value(e, lines)} = true)`;
     }
@@ -271,90 +226,136 @@ const writeBody = (fn: Fn): string[] => {
 
   const tuple = (state: Variable[]): string => (state.length === 0 ? "()" : state.length === 1 ? (state[0]?.name ?? "") : `(${state.map((v) => v.name).join(", ")})`);
   const part = (state: Variable[], i: number, from: string): string => (state.length === 1 ? from : `${from}${".2".repeat(i)}${i === state.length - 1 ? "" : ".1"}`);
-  const unpack = (state: Variable[], from: string): string[] => state.map((variable, i) => `let ${variable.name} : ${TYPES[variable.type]} := ${part(state, i, from)}`);
-  const stateType = (state: Variable[]): string => (state.length === 0 ? "Unit" : state.map((v) => TYPES[v.type]).join(" × "));
+  const unpack = (state: Variable[], from: string): string[] => state.map((variable, i) => `let ${variable.name} : ${types.name(variable.type)} := ${part(state, i, from)}`);
+  const stateType = (state: Variable[]): string => (state.length === 0 ? "Unit" : state.map((v) => types.name(v.type)).join(" × "));
 
-  const writeLoop = (loop: Loop, rest: Statement[], returned: (text: string) => string, end: string[]): string[] => {
+  const writeLoop = (loop: Loop, rest: Statement[], ways: Ways, end: string[]): string[] => {
     const lines: string[] = [];
-    let turns: string;
-    let counter = "";
-    let array = "";
-    if (loop.over.kind === "items") {
-      array = value(loop.over.array, lines);
-      turns = `${array}.size`;
-    } else {
-      const from = value(loop.over.from, lines);
-      const to = value(loop.over.to, lines);
-      const up = loop.over.kind === "up";
+    const { over } = loop;
+    let turns = "";
+    let counter: ((turn: string) => string) | null = null;
+    if (over.kind !== "while") {
+      const from = value(over.from, lines);
+      const to = value(over.to, lines);
+      const up = over.kind === "up";
       turns = up ? `(Js.turns ${from} ${to})` : `(Js.turns ${to} ${from})`;
-      counter = up ? (from === integer(0) ? "(k : Int)" : `(${from} + (k : Int))`) : `(${from} - (k : Int))`;
+      counter = (turn) => (up ? (from === integer(0) ? `(${turn} : Int)` : `(${from} + (${turn} : Int))`) : `(${from} - (${turn} : Int))`);
     }
-    for (const { variable } of loop.growth) lines.push(`let ${variable.name}' := ${variable.name}`);
-    const names: Names = (name) => {
-      if (name === loop.variable.name) return counter;
+    for (const { variable } of loop.growth) lines.push(`let ${markName(variable.name, "")} := ${variable.name}`);
+    const namesAt = (turn: string): Names => (name) => {
+      if (over.kind !== "while" && name === over.variable.name) return counter?.(turn) ?? name;
       const i = loop.state.findIndex((variable) => variable.name === name);
       return i === -1 ? name : part(loop.state, i, "s");
     };
-    const facts = loop.state.flatMap((variable) => typeFact(variable.type, names(variable.name)));
-    for (const { variable, least, most } of loop.growth) {
-      const measure = (name: string): string => (variable.type === "int" ? name : `(${name}.size : Int)`);
+    const names = namesAt("k");
+    const typed = loop.state.flatMap((variable) => types.fact(variable.type, names(variable.name)));
+    const facts = typed.length === 0 ? [] : [`Js.Fact ${String(loop.at)} ${both(typed)}`];
+    const add = (offset: number, text: string): void => {
+      const id = factId(loop, offset);
+      if (!dropped.has(id)) facts.push(`Js.Fact ${String(id)} (${text})`);
+    };
+    for (const [i, { variable, least, most }] of loop.growth.entries()) {
+      const measure = (name: string): string => (variable.type.kind === "int" ? name : `(${name}.size : Int)`);
       const now = measure(names(variable.name));
-      const before = measure(`${variable.name}'`);
+      const before = measure(markName(variable.name, ""));
       const by = (step: number): string => (step === 0 ? before : `${before} + ${integer(step)} * (k : Int)`);
-      facts.push(...(least === most ? [`${now} = ${by(least)}`] : [`${by(least)} ≤ ${now}`, `${now} ≤ ${by(most)}`]));
+      add(i, least === most ? `${now} = ${by(least)}` : `${by(least)} ≤ ${now} ∧ ${now} ≤ ${by(most)}`);
     }
-    facts.push(...loop.invariants.map((invariant) => holds(invariant.claim, names)));
-    const kind = loop.returns ? "loopRet" : "loop";
+    for (const [i, test] of loop.passed.entries()) add(100 + i, `Js.Before k (fun j => ${rules.fails(test, namesAt("j"))})`);
+    for (const [i, guess] of loop.guesses.entries()) add(200 + i, rules.holds(guess, names));
+    facts.push(...loop.invariants.map((invariant) => `Js.Fact ${String(invariant.at)} (${rules.holds(invariant.claim, names)})`));
+    const inner: Ways = loop.exits ? { returned: (own) => `pure (.ret ${own})`, broken: [`pure (.stop ${tuple(loop.state)})`], continued: [`pure (.next ${tuple(loop.state)})`] } : { ...ways, continued: [`pure ${tuple(loop.state)}`] };
     const type = stateType(loop.state);
-    const next = loop.returns ? `pure (.next ${tuple(loop.state)})` : `pure ${tuple(loop.state)}`;
-    const body = [...unpack(loop.state, "s"), loop.over.kind === "items" ? `let ${loop.variable.name} ← Js.get ${String(loop.at)} ${array} (k : Int)` : `let ${loop.variable.name} : Int := ${counter}`, ...block(loop.body, loop.returns ? (text) => `pure (.ret ${text})` : returned, [next])];
-    const call = [`Js.${kind}${loop.returns ? ` (ρ := ${TYPES[fn.result]})` : ""} (σ := ${type}) ${String(loop.at)} ${turns}`, `  (fun k s => ${facts.length === 0 ? "True" : facts.join(" ∧ ")})`, "  (fun k s => do", ...indent(body, 4), `  ) ${tuple(loop.state)}`];
-    const after = [...unpack(loop.state, "s"), ...block(rest, returned, end)];
-    if (!loop.returns) return [...lines, `let s ← ${call[0] ?? ""}`, ...call.slice(1), ...after];
-    return [...lines, `let r ← ${call[0] ?? ""}`, ...call.slice(1), "match r with", `| .ret v => ${returned("v")}`, "| .next s => do", ...indent(after, 4)];
+    const claim = `  (fun k s => ${facts.length === 0 ? "True" : facts.join(" ∧ ")})`;
+    const opening = over.kind === "while" ? [] : [`let ${over.variable.name} : ${types.name(INT)} := ${counter?.("k") ?? ""}`];
+    const body = [...unpack(loop.state, "s"), ...opening, ...block(loop.body, inner, inner.continued)];
+    const head = loop.exits ? ` (ρ := ${types.name(fn.result)})` : "";
+    const call =
+      over.kind === "while"
+        ? [`Js.whileLoop${head} (σ := ${type}) ${String(loop.at)} ${String(over.measure.at)}`, `  (fun s => ${rules.value(over.measure.value, names)})`, claim, "  (fun s => do", ...indent([...unpack(loop.state, "s"), ...tested(over.test)], 4), "  )", "  (fun k s => do", ...indent(body, 4), `  ) ${tuple(loop.state)}`]
+        : [`Js.${loop.exits ? "loopRet" : "loop"}${head} (σ := ${type}) ${String(loop.at)} ${turns}`, claim, "  (fun k s => do", ...indent(body, 4), `  ) ${tuple(loop.state)}`];
+    const after = [...unpack(loop.state, "s"), ...block(rest, ways, end)];
+    if (!loop.exits) return [...lines, `let s ← ${call[0] ?? ""}`, ...call.slice(1), ...after];
+    if (!returns(loop.body)) return [...lines, `let r ← ${call[0] ?? ""}`, ...call.slice(1), `let s : ${type} := Js.Step.state r ${tuple(loop.state)}`, ...after];
+    return [...lines, `let r ← ${call[0] ?? ""}`, ...call.slice(1), "match r with", `| .ret v => ${ways.returned("v")}`, "| .stop s | .next s => do", ...indent(after, 4)];
   };
 
-  /** Writes `statements`, then `end` where they do not return. */
-  const block = (statements: Statement[], returned: (text: string) => string, end: string[]): string[] => {
+  const tested = (e: Expression): string[] => {
+    const lines: string[] = [];
+    const test = condition(e, lines);
+    return [...lines, `pure (decide ${test})`];
+  };
+
+  /** Writes `statements`, then `end` where they do not leave. */
+  const block = (statements: Statement[], ways: Ways, end: string[]): string[] => {
     const lines: string[] = [];
     for (const [i, s] of statements.entries()) {
       const rest = statements.slice(i + 1);
-      if (s.kind === "return") {
-        const text = value(s.value, lines);
-        return [...lines, returned(text)];
+      switch (s.kind) {
+        case "return": {
+          const written = value(s.value, lines);
+          return [...lines, ways.returned(written)];
+        }
+        case "throw":
+          return [...lines, `Js.throw_ ${String(s.at)}`];
+        case "break":
+          return [...lines, ...ways.broken];
+        case "continue":
+          return [...lines, ...ways.continued];
+        case "evaluate":
+          value(s.value, lines);
+          break;
+        case "assign": {
+          const written = value(s.value, lines);
+          lines.push(`let ${s.variable.name} : ${types.name(s.variable.type)} := ${written}`);
+          break;
+        }
+        case "push": {
+          const written = value(s.value, lines);
+          lines.push(`let ${s.variable.name} := ${s.variable.name}.push ${written}`);
+          break;
+        }
+        case "put": {
+          const index = value(s.index, lines);
+          const written = value(s.value, lines);
+          lines.push(`let ${s.variable.name} ← Js.set ${String(s.at)} ${s.variable.name} ${index} ${written}`);
+          break;
+        }
+        case "if": {
+          const test = condition(s.test, lines);
+          if (leaves(s.yes) || leaves(s.no)) return [...lines, `if ${test} then do`, ...indent(block([...s.yes, ...rest], ways, end), 4), "else do", ...indent(block([...s.no, ...rest], ways, end), 4)];
+          const state = changedBy([s]);
+          const yes = outcomeOf(s.yes);
+          const no = outcomeOf(s.no);
+          if (yes !== null && no !== null) {
+            for (const [branch, own] of [[test, s.yes], [`¬${test}`, s.no]] as const) {
+              const now = new Map<string, Expression>();
+              for (const part of own) {
+                if (part.kind !== "assign" && part.kind !== "push") continue;
+                guard(substitute(part.value, now), branch, lines);
+                const after = outcomeOf(own.slice(0, own.indexOf(part) + 1))?.get(part.variable.name);
+                if (after !== undefined) now.set(part.variable.name, after);
+              }
+            }
+            const kept = (variable: Variable, from: Map<string, Expression>): string => rules.value(from.get(variable.name) ?? { kind: "variable", name: variable.name, type: variable.type });
+            const values = state.map((variable) => `(if ${test} then ${kept(variable, yes)} else ${kept(variable, no)})`);
+            if (state.length === 1 && state[0] !== undefined) lines.push(`let ${state[0].name} : ${types.name(state[0].type)} := ${values[0] ?? ""}`);
+            else if (state.length > 1) lines.push(`let s : ${stateType(state)} := (${values.join(", ")})`, ...unpack(state, "s"));
+            break;
+          }
+          const finish = [`pure ${tuple(state)}`];
+          lines.push(`let s : ${stateType(state)} ← if ${test} then do`, ...indent(block(s.yes, ways, finish), 4), "  else do", ...indent(block(s.no, ways, finish), 4), ...unpack(state, "s"));
+          break;
+        }
+        case "loop":
+          return [...lines, ...writeLoop(s, rest, ways, end)];
       }
-      if (s.kind === "assign") {
-        const text = value(s.value, lines);
-        lines.push(`let ${s.variable.name} : ${TYPES[s.variable.type]} := ${text}`);
-      } else if (s.kind === "push") {
-        const text = value(s.value, lines);
-        lines.push(`let ${s.variable.name} := ${s.variable.name}.push ${text}`);
-      } else if (s.kind === "put") {
-        const index = value(s.index, lines);
-        const text = value(s.value, lines);
-        lines.push(`let ${s.variable.name} ← Js.set ${String(s.at)} ${s.variable.name} ${index} ${text}`);
-      } else if (s.kind === "if") {
-        const test = condition(s.test, lines);
-        if (returns(s.yes) || returns(s.no)) return [...lines, `if ${test} then do`, ...indent(block([...s.yes, ...rest], returned, end), 4), "else do", ...indent(block([...s.no, ...rest], returned, end), 4)];
-        const state = changedBy([s]);
-        const finish = [`pure ${tuple(state)}`];
-        lines.push(`let s : ${stateType(state)} ← if ${test} then do`, ...indent(block(s.yes, returned, finish), 4), "  else do", ...indent(block(s.no, returned, finish), 4), ...unpack(state, "s"));
-      } else return [...lines, ...writeLoop(s, rest, returned, end)];
     }
     return [...lines, ...end];
   };
 
-  return block(fn.body, (text) => `pure ${text}`, []);
+  return block(fn.body, { returned: (written) => `pure ${written}`, broken: [], continued: [] }, ["Js.unreachable"]);
 };
-
-const returns = (statements: Statement[]): boolean => statements.some((s) => s.kind === "return" || (s.kind === "if" && (returns(s.yes) || returns(s.no))) || (s.kind === "loop" && s.returns));
-
-const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${TYPES[parameter.type]})`).join("");
-
-const assumed = (parameters: Variable[]): string[] => parameters.flatMap((parameter) => [...typeFact(parameter.type, parameter.name), ...(parameter.type === "ints" || parameter.type === "bools" ? [`Fits ${parameter.name}`] : [])]);
-
-/** The name of a function in the Lean file. */
-export const leanName = (fn: Fn): string => `Source.«${fn.name}»`;
 
 const comment = (text: string): string => `/-- ${text.replace(/-\//g, "- /").replace(/\/-/g, "/ -")} -/`;
 
@@ -364,49 +365,78 @@ export interface Written {
   proofs: Map<string, Fn | Theorem>;
 }
 
-/** The definitions of `unit`: each function and what it requires. */
-export const writeDefinitions = (unit: Unit): string[] =>
-  unit.functions.flatMap((fn) => [
-    comment(`\`${fn.name}\`, from ${unit.source.split("/").pop() ?? ""}`),
-    `def ${leanName(fn)}${binders(fn.parameters)} : Run (${TYPES[fn.result]}) := do`,
-    ...indent(writeBody(fn)),
-    "",
+/** Finds the constants `functions` and `theorems` use. */
+const constantsOf = (roots: unknown[]): Constant[] => {
+  const found = new Map<string, Constant>();
+  const seen = new Set<object>();
+  const visit = (part: unknown): void => {
+    if (typeof part !== "object" || part === null || seen.has(part)) return;
+    seen.add(part);
+    if ("kind" in part && part.kind === "constant" && "constant" in part) {
+      const constant = part.constant as Constant;
+      found.set(constant.id, constant);
+      return;
+    }
+    Object.values(part).forEach(visit);
+  };
+  roots.forEach(visit);
+  return [...found.values()];
+};
+
+/** The definitions of `unit`: its types, its constants, and each function with what it requires. */
+export const writeDefinitions = (unit: Unit, types: Types = createTypes(), rules: Rules = createRules(types)): string[] => {
+  const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${types.name(parameter.type)})`).join("");
+  const constants = constantsOf([unit.functions, unit.theorems]).flatMap((constant) => [`@[grind] def Source.«${constant.id}» : ${types.name(constant.type)} :=`, `  ${types.write(constant.value, constant.type)}`, ""]);
+  const functions = unit.functions.flatMap((fn) => [
     comment(`The inputs \`${fn.name}\` allows`),
-    `def ${leanName(fn)}.Requires${binders(fn.parameters)} : Prop :=`,
-    `  ${both([...assumed(fn.parameters), ...fn.requires.map(allows)])}`,
+    `@[grind] def ${leanName(fn)}.Requires${binders(fn.parameters)} : Prop :=`,
+    `  ${both([...fn.parameters.flatMap((parameter) => types.fact(parameter.type, parameter.name)), ...fn.requires.map((rule) => rules.allows(rule))])}`,
+    "",
+    comment(`\`${fn.name}\`, from ${fn.file.split("/").pop() ?? ""}`),
+    `def ${leanName(fn)}${binders(fn.parameters)} : Run ${types.name(fn.result)} := do`,
+    ...indent(writeBody(fn, types, rules, unit.dropped)),
     "",
   ]);
+  return [...types.lines, ...constants, ...functions];
+};
 
 /** Writes `unit` as a Lean file that imports the library. */
 export const writeUnit = (unit: Unit): Written => {
   const proofs = new Map<string, Fn | Theorem>();
-  const lines = ["import Prove", "open Js", "set_option linter.unusedVariables false", "set_option maxRecDepth 4000", "", ...writeDefinitions(unit)];
+  const types = createTypes();
+  const rules = createRules(types);
+  const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${types.name(parameter.type)})`).join("");
+  const statements: string[] = [];
   const prove = (name: string, about: Fn | Theorem, title: string, statement: string[], unfold: Fn[]): void => {
     proofs.set(name, about);
     const names = [...new Set(unfold.map(leanName))];
-    lines.push(comment(title), `theorem ${name}${statement.join("\n    ")} := by`, `  unfold ${names.flatMap((n) => [n, `${n}.Requires`]).join(" ")}`, "  js_prove", `#print axioms ${name}`, "");
+    statements.push(comment(title), `theorem ${name}${statement.join("\n    ")} := by`, `  unfold ${names.map((n) => `${n}.Requires`).join(" ")}`, "  js_prove", `#print axioms ${name}`, "");
   };
-  unit.functions.forEach((fn, i) => {
+  unit.asked.forEach((fn, i) => {
     const values = fn.parameters.map((parameter) => parameter.name).join(" ");
-    const fact = both(typeFact(fn.result, "r"));
-    prove(`safe_${String(i + 1)}`, fn, `\`${fn.name}\` is safe`, [`${binders(fn.parameters)} :`, `${leanName(fn)}.Requires ${values} →`, `Proven (${leanName(fn)} ${values}) fun r => At .result ${String(fn.at)} (${fact})`], [fn]);
+    prove(`safe_${String(i + 1)}`, fn, `\`${fn.name}\` is safe`, [`${binders(fn.parameters)} :`, `${leanName(fn)}.Requires ${values} →`, `Proven ${fn.throws ? "True" : "False"} (${leanName(fn)} ${values}) fun r => At .result ${String(fn.at)} (${both(types.fact(fn.result, "r"))})`], [fn]);
   });
   unit.theorems.forEach((theorem, i) => {
     const used: Fn[] = [];
-    const statement = [`${binders(theorem.parameters)} :`, `${both(assumed(theorem.parameters))} →`];
+    const statement = [`${binders(theorem.parameters)} :`, `${both(theorem.parameters.flatMap((parameter) => types.fact(parameter.type, parameter.name)))} →`];
     let closing = "";
     for (const step of theorem.steps) {
       if (step.kind === "given") {
-        statement.push(`${allows(step.condition)} →`);
+        statement.push(`${rules.allows(step.condition)} →`);
         continue;
       }
       used.push(step.fn);
-      const values = step.values.map((e) => valueOf(e, same).text).join(" ");
-      statement.push(`${leanName(step.fn)}.Requires ${values} →`, `Proven (${leanName(step.fn)} ${values}) (fun ${step.result.name} =>`);
+      const values = step.values.map((e) => rules.value(e)).join(" ");
+      const required = step.values.flatMap((e) => rules.needs(e));
+      if (required.length > 0) statement.push(`${both(required)} →`);
+      const run = `(${leanName(step.fn)} ${values})`;
+      statement.push(`${leanName(step.fn)}.Requires ${values} →`, `Proven False ${step.caught ? `(Js.caught ${run})` : run} (fun ${step.result.name} =>`);
       closing += ")";
     }
-    statement.push(`At .claim ${String(theorem.at)} (${holds(theorem.claim)})${closing}`);
+    statement.push(`At .claim ${String(theorem.at)} (${rules.holds(theorem.claim)})${closing}`);
     prove(`theorem_${String(i + 1)}`, theorem, theorem.title, statement, used);
   });
+  const definitions = writeDefinitions(unit, types, rules);
+  const lines = ["import Prove", "open Js", "set_option linter.unusedVariables false", "set_option maxRecDepth 8000", "set_option maxHeartbeats 400000", "noncomputable section", "", ...definitions, ...statements];
   return { text: `${lines.join("\n")}\n`, proofs };
 };
