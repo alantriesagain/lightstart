@@ -111,6 +111,18 @@ An `invariant` is there because a proof cannot run the loop: it needs a fact tha
 
 A proof file is never imported by the application, so it is never shipped. Numbers in a rule have no size limit.
 
+## Keep rules in a folder of their own
+
+What stops a function from being proven is often not its logic but what is mixed with it: a request, the page, the time. In a project on light, a `rules/` folder at the top of a package, or in its `src/`, holds logic that only takes values and answers values, and `light check` keeps everything else out of it:
+
+```
+rules/
+  permissions.ts         what the application imports
+  permissions.proof.ts   what it promises
+```
+
+The rest of the application reads the clock or the database and passes in the values. A folder that passes the check is not proven, and may hold functions `light prove` cannot read: `light prove` tells which ones are.
+
 ## The command
 
 | Command | Does |
