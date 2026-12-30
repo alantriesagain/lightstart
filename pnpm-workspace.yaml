@@ -37,6 +37,7 @@ packages:
   - 'packages/qr'
   - 'packages/webmcp'
   - 'packages/prose'
+  - 'packages/prove'
   - 'packages/highlight'
   - 'packages/form'
   - 'packages/i18n'

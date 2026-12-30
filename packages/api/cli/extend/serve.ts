@@ -19,7 +19,7 @@ import { Database } from "@lightstart/sqlite/node";
 import { serverModels } from "../../node/models.ts";
 import { migrateLocal } from "../../node/migrate.ts";
 import { writeServerEntry } from "../../node/server-entry.ts";
-import type { Caller } from "../../server/permissions.ts";
+import type { Caller } from "../../rules/permissions.ts";
 
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies"];
 

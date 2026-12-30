@@ -4,6 +4,7 @@
  * make, one page of them, and the range a footer names.
  */
 
+/** @import { Int, Range } from "@lightstart/prove" */
 /** @import { TableColumn, TableRow } from "../types.ts" */
 
 /** @param {string | TableColumn} column */
@@ -63,22 +64,38 @@ export const sortRows = (rows, columns, sortBy, sortDir) => {
     .map(({ row }) => row);
 };
 
-/** How many pages `total` rows make at `size` a page, at least one. @param {number} total @param {number} size */
-export const pageCount = (total, size) => Math.max(1, Math.ceil(total / Math.max(1, size)));
+/** How many rows a page of `size` holds: a page has at least one. @param {Int} size @returns {Int} */
+const rowsOf = (size) => Math.max(1, size);
 
-/** A page number kept inside the pages there are. @param {number} page @param {number} total @param {number} size */
+/**
+ * How many pages `total` rows make at `size` a page, at least one.
+ * @proven
+ * @param {Range<0, 1000000000>} total @param {Int} size
+ * @returns {Int}
+ */
+export const pageCount = (total, size) => Math.max(1, Math.ceil(total / rowsOf(size)));
+
+/**
+ * A page number kept inside the pages there are.
+ * @proven
+ * @param {Int} page @param {Range<0, 1000000000>} total @param {Int} size
+ * @returns {Int}
+ */
 export const clampPage = (page, total, size) => Math.min(Math.max(1, Math.floor(page) || 1), pageCount(total, size));
 
 /**
  * One page of rows.
+ * @proven
  * @template T
- * @param {T[]} rows @param {number} page @param {number} size
+ * @param {T[]} rows @param {Range<1, 1000000000>} page @param {Range<0, 1000000>} size
  * @returns {T[]}
  */
-export const pageRows = (rows, page, size) => rows.slice((page - 1) * size, page * size);
+export const pageRows = (rows, page, size) => rows.slice((page - 1) * rowsOf(size), page * rowsOf(size));
 
 /**
  * The rows a page shows, counted from one, and how many there are in all.
- * @param {number} page @param {number} size @param {number} total
+ * @proven
+ * @param {Range<1, 1000000000>} page @param {Range<0, 1000000>} size @param {Range<0, 1000000000>} total
+ * @returns {{ from: Int, to: Int, total: Int }}
  */
-export const rangeOf = (page, size, total) => (total > 0 ? { from: (page - 1) * size + 1, to: Math.min(total, page * size), total } : { from: 0, to: 0, total: 0 });
+export const rangeOf = (page, size, total) => (total > 0 ? { from: (page - 1) * rowsOf(size) + 1, to: Math.min(total, page * rowsOf(size)), total } : { from: 0, to: 0, total: 0 });

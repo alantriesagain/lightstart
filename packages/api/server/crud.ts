@@ -19,7 +19,7 @@ import { App, Context, HttpError, fail, json, type Reply } from "@lightstart/ser
 import { buildCountSQL, buildDeleteSQL, buildInsertSQL, buildSelectSQL, buildUpdateSQL, getArrayFields, getJsonFields, numericId } from "@lightstart/light/model/sql-builder";
 import { decodeRow } from "@lightstart/light/model/sql";
 
-import { check, readPermissions, type Caller } from "./permissions.ts";
+import { check, readPermissions, type Caller } from "../rules/permissions.ts";
 
 import type { ModelSchema, OrderSpec } from "@lightstart/light/model/types.ts";
 import type { D1Like } from "./d1.ts";

@@ -1,0 +1,15 @@
+{
+  "utils/table-rows.js": {
+    "hash": "745855345619e1510ce2283f0a1e9680",
+    "proven": [
+      "pageCount",
+      "clampPage",
+      "pageRows",
+      "rangeOf",
+      "\"a page asked for is always one of the pages\"",
+      "\"no page is empty\"",
+      "\"the footer counts the rows the page shows\"",
+      "\"the last page ends with the last row\""
+    ]
+  }
+}

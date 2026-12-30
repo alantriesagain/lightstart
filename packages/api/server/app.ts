@@ -10,7 +10,7 @@ import { App, fail, json, respond, text, type Context, type Reply } from "@light
 import { crudApp } from "./crud.ts";
 import { bodyOfRequest, parameterNames, type Endpoint } from "./endpoint.ts";
 
-import type { Caller } from "./permissions.ts";
+import type { Caller } from "../rules/permissions.ts";
 import type { D1Like } from "./d1.ts";
 import type { ModelSchema } from "@lightstart/light/model/types.ts";
 

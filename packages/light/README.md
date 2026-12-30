@@ -392,7 +392,10 @@ conventions: definitions go through `defineComponent`, props are declared under
 use the engine's names, methods do not shadow DOM methods, stylesheets scope
 through the component's tag, and a view's render reads no browser global (use
 `env`, `navigation`, a storage adapter or `translation.language()`, or move the
-read to `connected()` or an event handler). It reads templates as trees,
+read to `connected()` or an event handler). A `rules/` folder at the top of a
+package or in its `src/` holds logic that only takes values and answers values:
+the page, the network, files, the clock, chance and state kept between calls are
+refused there. It reads templates as trees,
 including `<script type="module">` blocks in pages. Findings are reported at
 their file, line and column; `--rule <id>` runs one rule and `--json` prints the result.
 

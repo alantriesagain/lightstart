@@ -54,6 +54,9 @@ importers:
       '@lightstart/prose':
         specifier: workspace:*
         version: link:packages/prose
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:packages/prove
       '@lightstart/pwa':
         specifier: workspace:*
         version: link:packages/pwa
@@ -210,6 +213,9 @@ importers:
       '@lightstart/dev':
         specifier: workspace:*
         version: link:../dev
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
@@ -247,6 +253,9 @@ importers:
       '@lightstart/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/test':
         specifier: workspace:*
         version: link:../test
@@ -275,6 +284,9 @@ importers:
       '@lightstart/app':
         specifier: workspace:*
         version: link:../app
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@lightstart/sqlite':
         specifier: workspace:*
         version: link:../sqlite
@@ -418,6 +430,9 @@ importers:
       '@lightstart/light':
         specifier: workspace:*
         version: link:../light
+      '@lightstart/prove':
+        specifier: workspace:*
+        version: link:../prove
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
@@ -782,6 +797,22 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  packages/prove:
+    dependencies:
+      '@lightstart/cli':
+        specifier: workspace:*
+        version: link:../cli
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+    devDependencies:
+      '@lightstart/test':
+        specifier: workspace:*
+        version: link:../test
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
 
   packages/pty:
     devDependencies:

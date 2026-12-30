@@ -46,6 +46,7 @@
     "@lightstart/build": "workspace:*",
     "@lightstart/i18n": "workspace:*",
     "@lightstart/dev": "workspace:*",
+    "@lightstart/prove": "workspace:*",
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"

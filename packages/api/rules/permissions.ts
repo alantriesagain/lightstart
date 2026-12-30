@@ -45,7 +45,11 @@ export const readPermissions = (schema: ModelSchema | undefined): Permissions | 
   return value as Permissions;
 };
 
-/** The level `permissions` gives `operation`, `auth` when it says nothing. */
+/**
+ * The level `permissions` gives `operation`, `auth` when it says nothing.
+ *
+ * @proven
+ */
 export const permissionFor = (permissions: Permissions | undefined, operation: Operation): PermissionLevel => permissions?.[operation] ?? "auth";
 
 /** The fields an anonymous reader of a `public` model may see: its `public` list, or every field (null) when it names none. */
@@ -54,7 +58,10 @@ export const publicFields = (permissions: Permissions | undefined): string[] | n
 /**
  * Whether `caller` may do `operation` under `permissions`, plus the owner
  * `scope` to fold into a read or write, the `stamp` a create writes, and the
- * `fields` a public read is projected to.
+ * `fields` a public read is projected to. `permissions.proof.ts` states what
+ * this promises.
+ *
+ * @proven
  */
 export const check = (permissions: Permissions | undefined, operation: Operation, caller: Caller): PermissionCheck => {
   const level = permissionFor(permissions, operation);

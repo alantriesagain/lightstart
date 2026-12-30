@@ -11,7 +11,7 @@
 import type { ModelSchema } from "@lightstart/light/model/types.ts";
 import type { DatabaseSource } from "./app.ts";
 import type { Endpoint } from "./endpoint.ts";
-import type { Caller } from "./permissions.ts";
+import type { Caller } from "../rules/permissions.ts";
 
 /** A package's part of an app's server. */
 export interface ServerContribution {

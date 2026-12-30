@@ -33,4 +33,5 @@ test("pages, clamps a page into range, and names the range", () => {
   assert.deepEqual(ids(pageRows(rows, 2, 2)), ["c", "d"]);
   assert.deepEqual(rangeOf(3, 25, 68), { from: 51, to: 68, total: 68 });
   assert.deepEqual(rangeOf(1, 25, 0), { from: 0, to: 0, total: 0 });
+  assert.deepEqual([ids(pageRows(rows, 2, 0)), rangeOf(2, 0, 5)], [["b"], { from: 2, to: 2, total: 5 }], "a page of no rows holds one, as the count of pages has it");
 });

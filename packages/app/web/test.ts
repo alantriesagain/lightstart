@@ -16,6 +16,7 @@ import { parseArgs } from "@lightstart/cli/argv.ts";
 import { loadPreset } from "@lightstart/light/theme/presets.js";
 import type { ThemeData } from "@lightstart/light/theme/tokens";
 import type { RouterAdapter } from "@lightstart/router/contracts.ts";
+import { contentTypeOf } from "../content-type.ts";
 import type { App } from "../index.ts";
 import type { AppManifest } from "../manifest.ts";
 import { AppRun, currentView } from "../run.ts";
@@ -241,29 +242,6 @@ interface ChromiumLike {
   launch(options?: { headless?: boolean }): Promise<BuiltBrowserLike>;
 }
 
-const BUILT_TYPES: Record<string, string> = {
-  css: "text/css; charset=utf-8",
-  gif: "image/gif",
-  html: "text/html; charset=utf-8",
-  ico: "image/x-icon",
-  jpeg: "image/jpeg",
-  jpg: "image/jpeg",
-  js: "text/javascript; charset=utf-8",
-  json: "application/json; charset=utf-8",
-  map: "application/json; charset=utf-8",
-  mjs: "text/javascript; charset=utf-8",
-  png: "image/png",
-  svg: "image/svg+xml",
-  txt: "text/plain; charset=utf-8",
-  wasm: "application/wasm",
-  webp: "image/webp",
-  woff: "font/woff",
-  woff2: "font/woff2",
-  xml: "application/xml; charset=utf-8",
-};
-
-const builtTypeOf = (path: string): string => BUILT_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
-
 const builtMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** A built app opened in headless Chromium. */
@@ -426,7 +404,7 @@ export const openBuilt = async (dir: string, path = "/", options: OpenBuiltOptio
         response.end("Not found");
         return;
       }
-      response.setHeader("content-type", builtTypeOf(extname(file)));
+      response.setHeader("content-type", contentTypeOf(extname(file)));
       createReadStream(file).pipe(response);
     });
   });

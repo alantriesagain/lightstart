@@ -30,6 +30,7 @@
     "index.ts",
     "server/",
     "page/",
+    "!**/*.proof.ts",
     "README.md",
     "LICENSE"
   ],
@@ -47,6 +48,7 @@
   },
   "devDependencies": {
     "@lightstart/app": "workspace:*",
+    "@lightstart/prove": "workspace:*",
     "@lightstart/sqlite": "workspace:*",
     "@lightstart/test": "workspace:*",
     "@types/node": "^26.6.5",

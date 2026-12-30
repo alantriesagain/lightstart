@@ -1,0 +1,10 @@
+{
+  "page/next.ts": {
+    "hash": "d8c0a4fdc43d24c8bb0f532beb63d98d",
+    "proven": [
+      "safeNext",
+      "\"never leaves the site\"",
+      "\"keeps every target on this site\""
+    ]
+  }
+}
