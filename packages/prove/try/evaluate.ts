@@ -42,13 +42,13 @@ export const INHERITED = Object.getOwnPropertyNames(Object.prototype);
 
 const floorDivide = (a: bigint, b: bigint): bigint => (a % b !== 0n && a < 0n !== b < 0n ? a / b - 1n : a / b);
 
-const isWhole = (value: Value): boolean => typeof value === "bigint" && value <= LARGEST && value >= -LARGEST;
+const isWhole = (value: Value): value is bigint => typeof value === "bigint" && value <= LARGEST && value >= -LARGEST;
 
 /** Whether `value` is one that `type` allows. */
 export const fits = (value: Value, type: Type): boolean => {
   switch (type.kind) {
     case "int":
-      return isWhole(value) && (type.values === null || type.values.includes(Number(value)));
+      return isWhole(value) && (type.range === undefined || (value >= type.range[0] && value <= type.range[1])) && (type.values === null || type.values.includes(Number(value)));
     case "bool":
       return typeof value === "boolean";
     case "text":
@@ -273,6 +273,10 @@ export const createEvaluator = (watch?: (loop: Loop, values: Map<string, Value>)
         const part = of(e.part) as string;
         return BigInt(e.last ? from.lastIndexOf(part) : from.indexOf(part));
       }
+      case "split":
+        return (of(e.of) as string).split(of(e.by) as string);
+      case "joined":
+        return (list(e.of) as string[]).join(of(e.by) as string);
       case "show":
         return String(of(e.value));
       case "hidden":

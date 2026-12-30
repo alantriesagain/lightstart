@@ -4,6 +4,7 @@
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { defineCommand } from "@lightstart/cli";
 import { walkFiles } from "@lightstart/cli/node";
@@ -15,32 +16,40 @@ import { reportLines, summaryLine } from "../../report.ts";
 const SOURCE = /\.[cm]?[jt]s$/;
 const SKIPPED = new Set(["node_modules", "dist", "build", "out"]);
 
-const sourcesIn = (path: string): string[] => {
+/** Lean needs about a gigabyte for each file it checks. */
+const AT_ONCE = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+
+const sourcesIn = (path: string, survey: boolean): string[] => {
   const files = statSync(path).isDirectory() ? walkFiles(path, { extensions: [".ts", ".js", ".mts", ".mjs"], prune: (name) => SKIPPED.has(name) || name.startsWith(".") }) : [path.replace(/\.proof\.[jt]s$/, (end) => (existsSync(path.replace(/\.proof\.[jt]s$/, ".ts")) ? ".ts" : end.replace(".proof", "")))];
-  return files.filter((file) => SOURCE.test(file) && !/\.(?:proof|test|d)\.[cm]?[jt]s$/.test(file) && (proofFileOf(file) !== null || mentionsProofs(readFileSync(file, "utf8"))));
+  return files.filter((file) => SOURCE.test(file) && !/\.(?:proof|test|d)\.[cm]?[jt]s$/.test(file) && (survey || proofFileOf(file) !== null || mentionsProofs(readFileSync(file, "utf8"))));
 };
 
 export default defineCommand({
   description: "Prove the functions marked @proven or @requires and the theorems of their .proof.ts files, with Lean checking each proof; --test only tries inputs",
-  usage: "light prove [paths...] [--test]",
+  usage: "light prove [paths...] [--test] [--survey]",
   args: {
     paths: { positional: true, rest: true, description: "Files or folders (default: the project)" },
     test: { flag: true, description: "Try many inputs without Lean; nothing is proven" },
+    survey: { flag: true, description: "Try every function as it stands, marked or not, and list the ones an input breaks" },
   },
   async run(ctx, args) {
     const { paths } = args;
     const base = ctx.projectDir ?? process.cwd();
-    const sources = [...new Set((paths.length === 0 ? [base] : paths.map((path) => resolve(path))).flatMap(sourcesIn))].sort();
+    const sources = [...new Set((paths.length === 0 ? [base] : paths.map((path) => resolve(path))).flatMap((path) => sourcesIn(path, args.survey)))].sort();
     if (sources.length === 0) {
       ctx.log.log("No function is marked @proven or @requires, and there is no proof file.");
       return 0;
     }
     const lean = args.test ? null : await findLean();
     const all: Result[] = [];
-    for (const source of sources) {
-      const results = await proveFile(source, lean);
-      all.push(...results);
-      ctx.log.log(reportLines(source, results, base).join("\n"));
+    for (let i = 0; i < sources.length; i += AT_ONCE) {
+      const group = sources.slice(i, i + AT_ONCE);
+      const found = await Promise.all(group.map((source) => proveFile(source, lean, { survey: args.survey })));
+      for (const [j, results] of found.entries()) {
+        const told = args.survey ? results.filter((result) => result.outcome === "broken") : results;
+        all.push(...results);
+        if (told.length > 0) ctx.log.log(reportLines(group[j] ?? "", told, base).join("\n"));
+      }
     }
     ctx.log.log(`\n${summaryLine(all)}`);
     if (!args.test && lean === null) {

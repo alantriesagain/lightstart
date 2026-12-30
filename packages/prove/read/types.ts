@@ -23,7 +23,7 @@ export const shapeOf = (type: Type): string => {
 export const describe = (type: Type): string => {
   switch (type.kind) {
     case "int":
-      return type.values === null ? "a whole number" : type.values.join(" | ");
+      return type.range !== undefined ? `a whole number from ${String(type.range[0])} to ${String(type.range[1])}` : type.values === null ? "a whole number" : type.values.join(" | ");
     case "bool":
       return "true or false";
     case "text":
@@ -66,11 +66,11 @@ export const join = (a: Type, b: Type): Type | null => {
     return maybe(of, { null: has(a, "null") || has(b, "null"), undefined: has(a, "undefined") || has(b, "undefined") });
   }
   if (a.kind === "any" || b.kind === "any") return { kind: "any" };
-  if (a.kind === "int" && b.kind === "int") return { kind: "int", values: unionOf(a.values, b.values) };
+  if (a.kind === "int" && b.kind === "int") return JSON.stringify(a) === JSON.stringify(b) ? a : { kind: "int", values: a.range === undefined && b.range === undefined ? unionOf(a.values, b.values) : null };
   if (a.kind === "text" && b.kind === "text") return { kind: "text", values: unionOf(a.values, b.values) };
   if (a.kind === "list" && b.kind === "list") {
-    const item = join(a.item, b.item);
-    return item === null ? null : { kind: "list", item };
+    const item = a.typed === b.typed ? join(a.item, b.item) : null;
+    return item === null ? null : { ...a, item };
   }
   if (a.kind === "table" && b.kind === "table") {
     const item = join(a.item, b.item);
@@ -111,6 +111,23 @@ export const widen = (type: Type): Type => {
   }
 };
 
+/** `type` with every whole number in it between `-size` and `size`. */
+export const limited = (type: Type, size: number): Type => {
+  switch (type.kind) {
+    case "int":
+      return type.values === null && type.range === undefined ? { ...type, range: [-size, size] } : type;
+    case "list":
+    case "table":
+      return { ...type, item: limited(type.item, size) };
+    case "maybe":
+      return { ...type, of: limited(type.of, size) };
+    case "record":
+      return { ...type, fields: type.fields.map((field) => ({ ...field, type: limited(field.type, size) })) };
+    default:
+      return type;
+  }
+};
+
 /** The type of an expression. */
 export const typeOf = (e: Expression): Type => {
   switch (e.kind) {
@@ -129,6 +146,7 @@ export const typeOf = (e: Expression): Type => {
       return { kind: "text", values: [e.value] };
     case "letter":
     case "show":
+    case "joined":
       return TEXT;
     case "codes":
       return { kind: "list", item: INT };

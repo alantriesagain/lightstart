@@ -71,3 +71,37 @@ export function largestLast(list: Int[]): Int[] {
   }
   return out;
 }
+
+interface Person {
+  name: string;
+  age?: Int;
+}
+
+/** @proven */
+export const initial = (name: string): string => `${name[0]!}.`;
+
+/** @proven */
+export const nextAge = (person: Person): Int => person.age! + 1;
+
+/** @proven */
+export const portOf = (value: unknown): Int => (typeof value === "string" ? 80 : (value as Int));
+
+/** @proven */
+export const seats = (rooms: Record<string, Int>, room: string): Int => rooms[room] ?? 0;
+
+/** @proven */
+export const ageOf = (person: Person | null): Int => {
+  if (person === null) throw new Error("no person");
+  return person.age ?? 0;
+};
+
+/** @proven */
+export const lastDigits = (n: Int): Int[] => {
+  const out: Int[] = [];
+  let left = n;
+  while (left > 0) {
+    out.push(left % 10);
+    left = Math.floor(left / 10);
+  }
+  return [out[0]!];
+};

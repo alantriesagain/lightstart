@@ -734,8 +734,114 @@ theorem IsText.ite [Decidable c] {a b : Str} : IsText (if c then a else b) ↔ (
 @[grind =] theorem IsText.nil : IsText #[] ↔ True := by simp [IsText, All]
 @[grind =] theorem IsText.cons : IsText (List.toArray (x :: l)) ↔ IsUnit x ∧ IsText l.toArray := by simp [IsText, All]
 
+theorem Maybe.Is.value [Inhabited α] {P : α → Prop} : Maybe.Is n u P (.value x) ↔ P x := by simp [Maybe.Is, Maybe.here, Maybe.val]
+theorem Maybe.Is.ite [Decidable c] [Inhabited α] {P : α → Prop} {a b : Maybe α} : Maybe.Is n u P (if c then a else b) ↔ (c → Maybe.Is n u P a) ∧ (¬c → Maybe.Is n u P b) := by split <;> simp_all
+theorem All.ite [Decidable c] {a b : Array α} : All P (if c then a else b) ↔ (c → All P a) ∧ (¬c → All P b) := by split <;> simp_all
+theorem All.nil {P : α → Prop} : All P #[] ↔ True := by simp [All]
+theorem All.cons {P : α → Prop} {x : α} {l : List α} : All P (List.toArray (x :: l)) ↔ P x ∧ All P l.toArray := by simp [All]
+theorem OneOf.ite [Decidable c] {a b : α} : OneOf l (if c then a else b) ↔ (c → OneOf l a) ∧ (¬c → OneOf l b) := by split <;> simp_all
+theorem IsText.append {a b : Str} : IsText (a ++ b) ↔ IsText a ∧ IsText b := All.append
+
+/-- The parts of `s` between each `by_`, for a separator that is not empty. -/
+def splitGo (by_ : Str) : Nat → Str → List Str
+  | 0, s => [s]
+  | n + 1, s => if position s by_ < 0 then [s] else s.extract 0 (position s by_).toNat :: splitGo by_ n (s.extract ((position s by_).toNat + by_.size) s.size)
+def split (s by_ : Str) : Array Str := if by_.size = 0 then s.map fun c => #[c] else (splitGo by_ s.size s).toArray
+def joined (l : Array Str) (by_ : Str) : Str := match l.toList with
+  | [] => #[]
+  | first :: rest => rest.foldl (fun all part => all ++ by_ ++ part) first
+
+theorem IsText.extract (h : IsText s) (i j : Nat) : IsText (s.extract i j) := by
+  intro x hx
+  obtain ⟨k, hk, rfl⟩ := Array.mem_iff_getElem.mp hx
+  rw [Array.getElem_extract]; exact h _ (Array.getElem_mem _)
+theorem splitGo_text (h : IsText s) : ∀ x ∈ splitGo by_ n s, IsText x := by
+  induction n generalizing s with
+  | zero => simp [splitGo, h]
+  | succ n ih =>
+    unfold splitGo; split
+    · simp [h]
+    · intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact h.extract _ _
+      · exact ih (h.extract _ _) x hx
+theorem split_text (s by_ : Str) (h : IsText s) : All IsText (split s by_) := by
+  unfold split; split
+  · intro x hx
+    obtain ⟨c, hc, rfl⟩ := Array.mem_map.mp hx
+    intro y hy
+    rw [Array.mem_singleton.mp hy]; exact h c hc
+  · intro x hx; exact splitGo_text h x (by simpa using hx)
+theorem split_some (s by_ : Str) (h : by_.size ≠ 0) : 0 < (split s by_).size := by
+  unfold split; simp only [h, ite_false]
+  cases s.size with
+  | zero => simp [splitGo]
+  | succ n => unfold splitGo; split <;> simp
+theorem split_units (s : Str) (by_ : Str) (h : by_.size = 0) : (split s by_).size = s.size := by simp [split, h]
+theorem joined_text (l : Array Str) (by_ : Str) (h : All IsText l) (hb : IsText by_) : IsText (joined l by_) := by
+  unfold joined
+  have g : ∀ (rest : List Str) (first : Str), IsText first → (∀ x ∈ rest, IsText x) → IsText (rest.foldl (fun all part => all ++ by_ ++ part) first) := by
+    intro rest
+    induction rest with
+    | nil => intro first hf _; exact hf
+    | cons y ys ih =>
+      intro first hf hr
+      exact ih _ (All.append.mpr ⟨All.append.mpr ⟨hf, hb⟩, hr y (by simp)⟩) fun x hx => hr x (by simp [hx])
+  split
+  · intro x hx; simp at hx
+  · rename_i first rest e
+    have m : ∀ x ∈ first :: rest, IsText x := fun x hx => h x (by rw [← Array.mem_toList_iff, e]; exact hx)
+    exact g rest first (m first (by simp)) fun x hx => m x (by simp [hx])
+grind_pattern split_text => split s by_, IsText s
+grind_pattern split_some => split s by_
+grind_pattern split_units => split s by_
+grind_pattern joined_text => joined l by_
+
+/-- The whole numbers from `least` to `most`. -/
+@[grind] def IsWithin (least most z : Int) : Prop := least ≤ z ∧ z ≤ most
+
 /-! ## The proof search -/
 open Lean Elab Tactic Meta
+
+/-- What each record of the source says about its fields. -/
+register_simp_attr js_is
+/-- The long strings of the source, for a proof that needs their letters. -/
+register_simp_attr js_text
+
+/-! ## Long strings, each held as one number so that Lean reads it at once -/
+
+def letters : Nat → Nat → List Int
+  | 0, _ => []
+  | n + 1, code => ((code % 65536 : Nat) : Int) :: letters n (code / 65536)
+def codeOf : List Int → Nat
+  | [] => 0
+  | c :: rest => c.toNat + 65536 * codeOf rest
+/-- The string of `size` units whose first unit is the lowest part of `code`. -/
+def text (size code : Nat) : Str := (letters size code).toArray
+/-- A number that tells most strings apart. -/
+def key (s : Str) : Nat := codeOf s.toList % 2305843009213693951
+
+theorem letters_size (n code : Nat) : (letters n code).length = n := by
+  induction n generalizing code with
+  | zero => rfl
+  | succ n ih => simp [letters, ih]
+theorem codeOf_letters (n code : Nat) : codeOf (letters n code) = code % 65536 ^ n := by
+  induction n generalizing code with
+  | zero => simp [letters, codeOf, Nat.mod_one]
+  | succ n ih => rw [letters, codeOf, ih, Int.toNat_natCast, Nat.pow_succ', Nat.mod_mul]
+theorem text_text (n code : Nat) : IsText (text n code) := by
+  intro x hx
+  have hx : x ∈ letters n code := by simpa [text] using hx
+  induction n generalizing code with
+  | zero => simp [letters] at hx
+  | succ n ih =>
+    rcases List.mem_cons.mp hx with rfl | hx
+    · unfold IsUnit; omega
+    · exact ih _ (by simpa [text] using hx) hx
+/-- All a proof usually needs to know of a long string. -/
+theorem text_facts (n code k : Nat) (h : code % 65536 ^ n % 2305843009213693951 = k) :
+    IsText (text n code) ∧ (text n code).size = n ∧ key (text n code) = k :=
+  ⟨text_text n code, by simp [text, letters_size], by rw [key, text, codeOf_letters]; exact h⟩
 
 /-- The rule for each operation. -/
 def ruleFor : Name → Option Name
@@ -793,6 +899,23 @@ theorem mul_exact (A B : Int) (a b : Int) (ha : -A ≤ a ∧ a ≤ A) (hb : -B �
   have h2 : ((A.toNat * B.toNat : Nat) : Int) = A * B := by rw [Int.natCast_mul]; congr 1 <;> omega
   unfold IsInt; omega
 
+/-- How large and how small a product can be, from the ranges its sides are declared with. -/
+theorem within_mul (a b l h m n : Int) (ha : IsWithin l h a) (hb : IsWithin m n b) :
+    (0 ≤ l → 0 ≤ m → l * m ≤ a * b ∧ a * b ≤ h * n) ∧ (l ≤ 0 → 0 ≤ h → 0 ≤ m → l * n ≤ a * b ∧ a * b ≤ h * n)
+      ∧ (0 ≤ l → m ≤ 0 → 0 ≤ n → h * m ≤ a * b ∧ a * b ≤ h * n) := by
+  unfold IsWithin at ha hb
+  refine ⟨fun hl hm => ⟨Int.mul_le_mul ha.1 hb.1 hm (by omega), Int.mul_le_mul ha.2 hb.2 (by omega) (by omega)⟩, fun hl hh hm => ⟨?_, Int.mul_le_mul ha.2 hb.2 (by omega) (by omega)⟩, fun hl hm hn => ⟨?_, ?_⟩⟩
+  · have h1 : l * n ≤ l * b := Int.mul_le_mul_of_nonpos_left hl hb.2
+    have h2 : l * b ≤ a * b := Int.mul_le_mul_of_nonneg_right ha.1 (by omega)
+    omega
+  · have h1 : h * m ≤ a * m := Int.mul_le_mul_of_nonpos_right ha.2 hm
+    have h2 : a * m ≤ a * b := Int.mul_le_mul_of_nonneg_left hb.1 (by omega)
+    omega
+  · have h1 : a * b ≤ a * n := Int.mul_le_mul_of_nonneg_left hb.2 (by omega)
+    have h2 : a * n ≤ h * n := Int.mul_le_mul_of_nonneg_right ha.2 hn
+    omega
+grind_pattern within_mul => a * b, IsWithin l h a, IsWithin m n b
+
 /-- Proves that a product is exact from how large its two sides can be. -/
 macro "js_mul" : tactic => `(tactic| first
   | exact mul_exact 94906265 94906265 _ _ (by grind) (by grind) (by decide)
@@ -802,7 +925,8 @@ macro "js_mul" : tactic => `(tactic| first
   | exact mul_exact 1024 8796093022207 _ _ (by grind) (by grind) (by decide))
 
 /-- Splits a goal's facts about loops and strings into plain ones. -/
-macro "js_tidy" : tactic => `(tactic| simp only [Before.none, Before.next, IsText.ite, IsText.cons, IsText.nil, IsUnit])
+macro "js_letters" : tactic => `(tactic| simp only [js_text, text, letters, Nat.reduceMod, Nat.reduceDiv, Nat.cast_ofNat] at *)
+macro "js_tidy" : tactic => `(tactic| simp only [js_is, Before.none, Before.next, Maybe.Is.value, Maybe.Is.ite, All.ite, All.append, All.cons, All.nil, OneOf.ite, IsText.ite, IsText.append, IsText.cons, IsText.nil, IsUnit, Int.reduceLE, Int.reduceLT, and_true, true_and])
 
 /-- Close every goal, or report the place it comes from and leave a gap that the axiom check sees. -/
 elab "js_close" : tactic => do
@@ -814,7 +938,7 @@ elab "js_close" : tactic => do
     setGoals [g]
     let saved ← saveState
     let attempt (tactic : TSyntax `tactic) : TacticM Bool :=
-      tryCatchRuntimeEx (do withCurrHeartbeats (evalTactic tactic); return true) fun _ => do saved.restore; return false
+      tryCatchRuntimeEx (do withCurrHeartbeats (withoutRecover (Term.withoutErrToSorry (evalTactic tactic))); return true) fun _ => do saved.restore; return false
     let easy ← attempt (← `(tactic| (try dsimp only [At]) <;> (try js_tidy) <;> grind))
     let facts ← (← g.getDecl).lctx.foldlM (init := #[]) fun all d => return all.push (← instantiateMVars d.type)
     let settled ← if easy then pure true else
@@ -822,6 +946,7 @@ elab "js_close" : tactic => do
         attempt (← `(tactic| (subst_vars; try dsimp only [At]) <;> (try js_tidy) <;> grind))
       else pure false
     let closed ← if settled then pure true else
+      if ← attempt (← `(tactic| js_letters <;> (try dsimp only [At]) <;> (try js_tidy) <;> grind)) then pure true else
       if facts.any fun fact => (fact.find? (·.isConstOf ``Before)).isSome then
         attempt (← `(tactic| (try dsimp only [At]) <;> (try js_tidy) <;> grind [Before]))
       else if (target.find? (·.isConstOf ``HMul.hMul)).isSome then attempt (← `(tactic| (try dsimp only [At]) <;> js_mul))

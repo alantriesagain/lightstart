@@ -23,7 +23,7 @@ export interface Parsed {
 }
 
 /** What a top-level name stands for. */
-export type Declaration = ts.FunctionDeclaration | ts.VariableDeclaration | ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.JSDocTypedefTag;
+export type Declaration = ts.FunctionDeclaration | ts.VariableDeclaration | ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.ClassDeclaration | ts.JSDocTypedefTag;
 
 /** A declaration, and the file it is in. */
 export interface Found {
@@ -72,16 +72,23 @@ export const parseFile = (file: string, text: string, places: Place[]): Parsed =
   return { file, tree, imports, place };
 };
 
-const typedefs = (tree: ts.SourceFile): ts.JSDocTypedefTag[] =>
-  [...tree.statements, tree.endOfFileToken].flatMap((node) => ts.getJSDocCommentsAndTags(node)).flatMap((doc) => (ts.isJSDoc(doc) ? [...(doc.tags ?? [])] : [])).filter(ts.isJSDocTypedefTag);
+/** The tags of every comment before a statement. TypeScript's own helper gives only the last comment, and several may stand there. */
+const tagsOf = (tree: ts.SourceFile): ts.JSDocTag[] =>
+  [...tree.statements, tree.endOfFileToken]
+    .flatMap((node) => (node as ts.Node & { jsDoc?: ts.JSDoc[] }).jsDoc ?? [])
+    .flatMap((doc) => [...(doc.tags ?? [])]);
 
 /** What this file itself declares as `name`. */
 const declared = (parsed: Parsed, name: string): Declaration | null => {
   for (const statement of parsed.tree.statements) {
-    if ((ts.isFunctionDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) && statement.name?.text === name) return statement;
+    if ((ts.isFunctionDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return statement;
     if (ts.isVariableStatement(statement)) for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
   }
-  return typedefs(parsed.tree).find((tag) => tag.name !== undefined && ts.isIdentifier(tag.name) && tag.name.text === name) ?? null;
+  return (
+    tagsOf(parsed.tree)
+      .filter(ts.isJSDocTypedefTag)
+      .find((tag) => tag.name !== undefined && ts.isIdentifier(tag.name) && tag.name.text === name) ?? null
+  );
 };
 
 /** A project with no file read yet. */
@@ -124,6 +131,12 @@ export const createProject = (places: Place[], wholeNumbers = false): Project =>
           if (element !== undefined) return findIn(parsed, statement.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
         }
       }
+    }
+    for (const tag of tagsOf(parsed.tree)) {
+      if (!ts.isJSDocImportTag(tag) || !ts.isStringLiteral(tag.moduleSpecifier)) continue;
+      const bindings = tag.importClause?.namedBindings;
+      const element = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === name) : undefined;
+      if (element !== undefined) return findIn(parsed, tag.moduleSpecifier.text, (element.propertyName ?? element.name).text, depth);
     }
     return null;
   };

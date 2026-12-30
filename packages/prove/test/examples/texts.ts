@@ -57,3 +57,19 @@ export const charOf = (text: string, i: Int): string => text.charAt(i === 900719
 
 /** @proven */
 export const sameStart = (a: string, b: string): boolean => a.startsWith(b) || b.endsWith(a);
+
+/** @proven */
+export const parts = (text: string, by: string): string[] => text.split(by);
+
+/** @proven */
+export const glued = (words: string[], by: string): string => words.join(by);
+
+/** @proven */
+export const folder = (path: string): string => path.split("/")[0]!;
+
+/** @proven */
+export const slug = (title: string): string =>
+  title
+    .split(" ")
+    .filter((word) => word !== "")
+    .join("-");

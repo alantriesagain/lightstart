@@ -8,12 +8,11 @@ import { example } from "./_helpers.ts";
 const lean = await findLean();
 const leanOf = (name: string): string => writeUnit(readUnit(example(name))).text.replace(/, from \S+/g, "");
 
-eq("small.js writes the Lean small.ts does", leanOf("js/small.js"), leanOf("small.ts"));
 eq("split.js writes the Lean split.ts does", leanOf("js/split.js"), leanOf("split.ts"));
 
 const broken = await proveFile(example("broken.ts"), null);
-eq("every broken copy has an input that breaks it", broken.map((r) => r.outcome).join(" "), Array.from({ length: 10 }, () => "broken").join(" "));
-eq("the input is a small one", broken[4]?.notes[0]?.text ?? "", "`list[0]` reads or writes outside the array for largest([])");
+eq("every broken copy has an input that breaks it", broken.map((r) => r.outcome).join(" "), Array.from({ length: 16 }, () => "broken").join(" "));
+eq("the input is a small one", broken[4]?.notes[0]?.text ?? "", "`list[0]` reads or writes outside the array or string for largest([])");
 
 const tested = await proveFile(example("split.ts"), null);
 ok("without Lean nothing is called proven", tested.length === 4 && tested.every((r) => r.outcome === "tested"));
@@ -35,6 +34,22 @@ if (lean === null) {
   eq("Lean by itself proves no broken copy", [...refused.proven].join(" "), "");
   ok("and says where each one fails", [...refused.gaps.values()].every((gaps) => gaps.length > 0) && refused.trouble.length === 0);
   eq("less usual code is proven too", shapes.map((r) => `${r.name}: ${r.outcome}`).join("; "), "names: proven; pairs: proven; spread: proven; divide: proven; flags: proven; guarded: proven; between: proven; careless: broken");
+
+  const all = async (name: string): Promise<string> => {
+    const results = await proveFile(example(name), lean);
+    const left = results.filter((r) => r.outcome !== "proven").map((r) => `${r.name}: ${r.outcome}`);
+    return `${String(results.length)} ${left.join("; ")}`;
+  };
+  const [texts, objects, loops, numbers] = await Promise.all([all("texts.ts"), all("objects.ts"), all("loops.ts"), all("numbers.ts")]);
+  eq("code on strings is proven", texts, "17 ");
+  eq("code on objects, missing values and unknown ones is proven", objects, "22 ");
+  eq("loops of every kind are proven with no rule", loops, "9 ");
+  eq("arithmetic of 32 bits and rounding is proven", numbers, "7 ");
+  const [ranges, js, people, hidden] = await Promise.all([all("ranges.ts"), all("js/small.js"), all("js/people.js"), proveFile(example("hidden.ts"), lean)]);
+  eq("limits stated in types carry sums and products", ranges, "5 ");
+  eq("plain JavaScript is proven, though it has no way to say a value is there", js, "10 ");
+  eq("types written in JSDoc are read", people, "4 ");
+  eq("a fact that held in every run is not believed for that", hidden.map((r) => `${r.name}: ${r.outcome}`).join("; "), "rare: unproven; away: unproven; halves: unproven");
 
   const unit = readUnit(example("unsound.ts"));
   const written = writeUnit(unit);

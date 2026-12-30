@@ -85,7 +85,7 @@ const converts = (from: Type, to: Type): boolean => {
   if (shapeOf(from) === shapeOf(to) || from.kind === "never") return true;
   if (to.kind === "any") return isPlain(from);
   if (to.kind === "maybe") return converts(present(from), to.of);
-  if (from.kind === "list" && to.kind === "list") return converts(from.item, to.item);
+  if (from.kind === "list" && to.kind === "list") return from.typed === to.typed && converts(from.item, to.item);
   if (from.kind === "table" && to.kind === "table") return converts(from.item, to.item);
   if (from.kind !== "record" || to.kind !== "record" || from.tuple !== to.tuple || (from.tuple && from.fields.length !== to.fields.length) || to.closed.size > 0) return false;
   return to.fields.every((field) => {
@@ -248,10 +248,10 @@ const readCallback = (method: string, node: ts.CallExpression, item: Type, readi
 };
 
 /** The names a pattern such as `{ id, name }` gives, and what each stands for. */
-export const unpack = (pattern: ts.BindingPattern, value: Expression, reading: Pick<Reading, "place">): Array<{ name: string; node: ts.Identifier; value: Expression }> =>
+export const unpack = (pattern: ts.BindingPattern, value: Expression, reading: Reading): Array<{ name: string; node: ts.Identifier; value: Expression }> =>
   pattern.elements.flatMap((element, i): Array<{ name: string; node: ts.Identifier; value: Expression }> => {
     if (ts.isOmittedExpression(element)) return [];
-    if (element.dotDotDotToken !== undefined || element.initializer !== undefined) throw new Refusal(element, "a default or `...` in a pattern is not supported yet");
+    if (element.dotDotDotToken !== undefined) throw new Refusal(element, "`...` in a pattern is not supported yet");
     const source = unwrap(value, pattern, reading);
     let part: Expression;
     if (ts.isObjectBindingPattern(pattern)) {
@@ -261,6 +261,12 @@ export const unpack = (pattern: ts.BindingPattern, value: Expression, reading: P
     } else {
       const type = typeOf(source);
       part = type.kind === "record" && type.tuple ? fieldOf(source, String(i), element, reading) : peek(source, { kind: "int", value: i }, element, false);
+    }
+    const type = typeOf(part);
+    if (element.initializer !== undefined && type.kind === "maybe" && type.undefined) {
+      const own = type.null ? { ...type, undefined: false } : type.of;
+      const filled = readExpression(element.initializer, reading, own);
+      part = { kind: "choose", test: missing(part, "undefined"), yes: filled, no: coerce(part, own, element, reading), type: own };
     }
     return ts.isIdentifier(element.name) ? [{ name: element.name.text, node: element.name, value: part }] : unpack(element.name, part, reading);
   });
@@ -403,6 +409,10 @@ const readTextMethod = (method: string, node: ts.CallExpression, of: Expression,
     case "lastIndexOf":
       argumentsOf(node, 1);
       return { kind: "position", of, part: text(0), last: method === "lastIndexOf" };
+    case "split": {
+      const [by] = argumentsOf(node, 1) as [ts.Expression];
+      return { kind: "split", of, by: readExpression(by, reading, TEXT), type: { kind: "list", item: TEXT } };
+    }
     case "concat":
       return pieces([of, ...argumentsOf(node, 1, 10).map((_, i) => text(i))], TEXT);
     case "toString":
@@ -427,6 +437,7 @@ const readTextMethod = (method: string, node: ts.CallExpression, of: Expression,
 };
 
 const readListMethod = (method: string, node: ts.CallExpression, of: Expression, type: TypeOf<"list">, reading: Reading, want: Type | null): Expression | null => {
+  if (type.typed === true && (method === "map" || method === "concat")) throw new Refusal(node, `\`.${method}()\` is not supported here`);
   switch (method) {
     case "every":
     case "some":
@@ -435,6 +446,11 @@ const readListMethod = (method: string, node: ts.CallExpression, of: Expression,
       const item = want?.kind === "list" ? want.item : null;
       const callback = readCallback(method, node, type.item, reading, item, false);
       return { kind: "map", at: reading.place(node), of, ...callback, type: { kind: "list", item: item ?? typeOf(callback.body) } };
+    }
+    case "join": {
+      const [by] = argumentsOf(node, 0, 1);
+      if (type.item.kind !== "text") throw new Refusal(node, "`join` is supported only on an array of strings");
+      return { kind: "joined", of: coerce(of, { kind: "list", item: TEXT }, node, reading), by: by === undefined ? { kind: "text", value: "," } : readExpression(by, reading, TEXT) };
     }
     case "filter":
       return { kind: "filter", at: reading.place(node), of, ...readCallback(method, node, type.item, reading, null, true), type };
@@ -523,7 +539,7 @@ const readCall = (node: ts.CallExpression, reading: Reading, want: Type | null):
     const value = readExpression(argumentsOf(node, 1)[0] ?? node, reading);
     const type = typeOf(value);
     if (type.kind === "any") return { kind: "typeof", value, word: "array" };
-    return type.kind === "maybe" ? (type.of.kind === "list" ? not(missing(value, "either")) : FALSE) : { kind: "bool", value: type.kind === "list" };
+    return type.kind === "maybe" ? (type.of.kind === "list" && type.of.typed !== true ? not(missing(value, "either")) : FALSE) : { kind: "bool", value: type.kind === "list" && type.typed !== true };
   }
   if (isGlobal(callee, "Object", "hasOwn", reading)) {
     const [of, key] = argumentsOf(node, 2) as [ts.Expression, ts.Expression];

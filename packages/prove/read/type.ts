@@ -19,12 +19,45 @@ export interface TypeReading {
 
 const record = (name: string, fields: Field[], closed: Map<string, string> = new Map()): Type => ({ kind: "record", name, tuple: false, fields, closed });
 
+/** The arrays whose items have a fixed number of bits, and the least and the most of each. Those of decimals are left out. */
+const TYPED: ReadonlyMap<string, [number, number]> = new Map([
+  ["Int8Array", [-128, 127]],
+  ["Uint8Array", [0, 255]],
+  ["Uint8ClampedArray", [0, 255]],
+  ["Int16Array", [-32768, 32767]],
+  ["Uint16Array", [0, 65535]],
+  ["Int32Array", [-2147483648, 2147483647]],
+  ["Uint32Array", [0, 4294967295]],
+]);
+
 const nameOf = (node: ts.PropertyName): string | null => (ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNumericLiteral(node) ? node.text : null);
 
 /** The strings a type allows, when it names them all. */
 const wordsOf = (type: Type, node: ts.Node): string[] => {
   if (type.kind !== "text" || type.values === null) throw new Refusal(node, `\`${node.getText()}\` does not name its keys`);
   return type.values;
+};
+
+const OTHER_KEYS = "keys the type does not name are not supported beside keys it names";
+
+/** What `A & B` holds: the fields of both. */
+const readIntersection = (node: ts.IntersectionTypeNode, at: ts.Node, reading: TypeReading): Type => {
+  const fields = new Map<string, Field>();
+  const closed = new Map<string, string>();
+  for (const part of node.types) {
+    const type = readType(part, at, reading);
+    if (type.kind === "table") closed.set("[other keys]", OTHER_KEYS);
+    else {
+      const own = recordOf(type, node);
+      for (const field of own.fields) {
+        const known = fields.get(field.name);
+        if (known !== undefined && JSON.stringify(known.type) !== JSON.stringify(field.type)) closed.set(field.name, "two types say what it is");
+        fields.set(field.name, field);
+      }
+      for (const [key, reason] of own.closed) closed.set(key, reason);
+    }
+  }
+  return record("", [...fields.values()].filter((field) => !closed.has(field.name)), closed);
 };
 
 const membersOf = (members: ts.NodeArray<ts.TypeElement>, name: string, node: ts.Node, reading: TypeReading, base: Type | null): Type => {
@@ -36,7 +69,11 @@ const membersOf = (members: ts.NodeArray<ts.TypeElement>, name: string, node: ts
   }
   for (const member of members) {
     if (ts.isIndexSignatureDeclaration(member)) {
-      if (members.length > 1 || member.parameters[0]?.type?.kind !== ts.SyntaxKind.StringKeyword) throw new Refusal(node, "an object with both named and other keys is not supported yet");
+      if (members.length > 1) {
+        closed.set("[other keys]", OTHER_KEYS);
+        continue;
+      }
+      if (member.parameters[0]?.type?.kind !== ts.SyntaxKind.StringKeyword) throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);
       return { kind: "table", item: readType(member.type, node, reading) };
     }
     const key = member.name === undefined ? null : nameOf(member.name);
@@ -52,6 +89,32 @@ const membersOf = (members: ts.NodeArray<ts.TypeElement>, name: string, node: ts
       if (!(error instanceof Refusal)) throw error;
       closed.set(key, error.message);
     }
+  }
+  return record(name, [...fields.values()], closed);
+};
+
+/** The fields an object of a class holds. What it can do is left out, and so are the fields only the class can read. */
+const readClass = (node: ts.ClassDeclaration, name: string, reading: TypeReading, base: TypeOf<"record"> | null): Type => {
+  const fields = new Map<string, Field>(base?.fields.map((field) => [field.name, field]));
+  const closed = new Map<string, string>(base?.closed);
+  const add = (key: string, own: ts.PropertyDeclaration | ts.ParameterDeclaration): void => {
+    const word = own.initializer?.kind;
+    const plain = word === ts.SyntaxKind.NumericLiteral && (reading.whole || reading.project.wholeNumbers) ? INT : word === ts.SyntaxKind.StringLiteral ? TEXT : word === ts.SyntaxKind.TrueKeyword || word === ts.SyntaxKind.FalseKeyword ? BOOL : null;
+    try {
+      const type = own.type === undefined && plain !== null ? plain : readType(own.type ?? ts.getJSDocType(own), own, reading);
+      fields.set(key, { name: key, type: own.questionToken === undefined ? type : maybe(type, { undefined: true }) });
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      closed.set(key, error.message);
+    }
+  };
+  for (const member of node.members) {
+    if (ts.isConstructorDeclaration(member)) for (const own of member.parameters) if (ts.isParameterPropertyDeclaration(own, member) && ts.isIdentifier(own.name)) add(own.name.text, own);
+    if (member.name === undefined || (ts.canHaveModifiers(member) && ts.getModifiers(member)?.some((modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword) === true)) continue;
+    const key = nameOf(member.name);
+    if (key === null) continue;
+    if (ts.isPropertyDeclaration(member)) add(key, member);
+    else closed.set(key, "it is a function");
   }
   return record(name, [...fields.values()], closed);
 };
@@ -155,6 +218,12 @@ const readNamed = (name: string, node: Reference, found: ReturnType<Project["fin
       }
       return membersOf(declaration.members, name, node, inner, base);
     }
+    if (ts.isClassDeclaration(declaration) && declaration.typeParameters === undefined) {
+      const parent = declaration.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+      if (parent === undefined) return readClass(declaration, name, inner, null);
+      if (!ts.isIdentifier(parent.expression)) throw new Refusal(node, `the type \`${name}\` is not supported yet`);
+      return readClass(declaration, name, inner, recordOf(readNamed(parent.expression.text, parent, reading.project.find(parsed, parent.expression.text), at, inner), node));
+    }
     if (ts.isJSDocTypedefTag(declaration) && declaration.typeExpression !== undefined) {
       if (ts.isJSDocTypeExpression(declaration.typeExpression)) return named(readType(declaration.typeExpression.type, at, inner));
       return readJSDocLiteral(declaration.typeExpression, name, inner);
@@ -195,6 +264,13 @@ const readConstantItems = (node: ts.TypeQueryNode, reading: TypeReading): Type |
   return words.includes(null) ? null : { kind: "text", values: words.filter((word) => word !== null) };
 };
 
+/** `Range<0, 100>` */
+const readRange = (node: ts.TypeReferenceNode | ts.ImportTypeNode): Type => {
+  const [least, most] = (node.typeArguments ?? []).map((part) => Number(part.getText()));
+  if (least === undefined || most === undefined || !Number.isSafeInteger(least) || !Number.isSafeInteger(most) || least > most) throw new Refusal(node, "`Range` takes the least and the most as whole numbers, such as Range<0, 100>");
+  return { kind: "int", values: null, range: [least, most] };
+};
+
 /** The internal type a type annotation names. */
 export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: TypeReading): Type => {
   if (node === undefined) throw new Refusal(at, "this needs a type");
@@ -227,6 +303,7 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
     const value = ts.isPrefixUnaryExpression(literal) && ts.isNumericLiteral(literal.operand) ? -Number(literal.operand.text) : ts.isNumericLiteral(literal) ? Number(literal.text) : Number.NaN;
     if (Number.isSafeInteger(value)) return { kind: "int", values: [value] };
   }
+  if (ts.isIntersectionTypeNode(node)) return readIntersection(node, at, reading);
   if (ts.isUnionTypeNode(node)) return readUnion(node, at, reading);
   if (ts.isArrayTypeNode(node)) return { kind: "list", item: readType(node.elementType, at, reading) };
   if (ts.isTupleTypeNode(node)) {
@@ -256,12 +333,16 @@ export const readType = (node: ts.TypeNode | undefined, at: ts.Node, reading: Ty
     const parameter = reading.parameters?.get(name);
     if (parameter !== undefined) return parameter;
     if (isInt(name, reading)) return INT;
+    if (name === "Range" && reading.project.find(reading.parsed, name) === null) return readRange(node);
     const found = reading.project.find(reading.parsed, name);
+    const range = found === null ? TYPED.get(name) : undefined;
+    if (range !== undefined) return { kind: "list", item: { kind: "int", values: null, range }, typed: true };
     const utility = found === null ? readUtility(name, node, at, reading) : null;
     return utility ?? readNamed(name, node, found, at, reading);
   }
   if (ts.isImportTypeNode(node) && node.qualifier !== undefined && ts.isIdentifier(node.qualifier) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
     if (node.argument.literal.text === "@lightstart/prove" && node.qualifier.text === "Int") return INT;
+    if (node.argument.literal.text === "@lightstart/prove" && node.qualifier.text === "Range") return readRange(node);
     return readNamed(node.qualifier.text, node, reading.project.findIn(reading.parsed, node.argument.literal.text, node.qualifier.text), at, reading);
   }
   throw new Refusal(node, `the type \`${node.getText()}\` is not supported yet`);

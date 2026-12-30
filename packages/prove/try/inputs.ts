@@ -70,6 +70,7 @@ const objectOf = (type: Extract<Type, { kind: "record" }>, values: Value[]): Val
 const small = (type: Type, hints: Hints, depth: number): Value[] => {
   switch (type.kind) {
     case "int":
+      if (type.range !== undefined) return distinct([0n, 1n, 2n, BigInt(type.range[1]), BigInt(type.range[0])]);
       return type.values?.map((value) => BigInt(value)) ?? distinct([0n, 1n, -1n, 2n, 3n, -2n, 7n, 10n, ...(depth < 2 ? hints.numbers : [])]);
     case "bool":
       return [false, true];
@@ -119,6 +120,7 @@ export function* inputsFor(parameters: Variable[], seed: number, hints: Hints): 
   const make = (type: Type, depth: number): Value => {
     switch (type.kind) {
       case "int":
+        if (type.range !== undefined) return BigInt(below(2) === 0 ? below(4) : type.range[0] + below(type.range[1] - type.range[0] + 1));
         return type.values === null ? int() : BigInt(pick(type.values));
       case "bool":
         return below(2) === 0;
@@ -131,7 +133,7 @@ export function* inputsFor(parameters: Variable[], seed: number, hints: Hints): 
         return pick<() => Value>([int, text, () => below(2) === 0, () => null, () => undefined, () => random() * 100, () => []])();
       case "list": {
         const length = below(3) === 0 ? below(depth === 0 ? 40 : 8) : below(6);
-        const near = type.item.kind === "int" && type.item.values === null && below(2) === 0;
+        const near = type.item.kind === "int" && type.item.values === null && type.item.range === undefined && below(2) === 0;
         return Array.from({ length }, () => (near ? BigInt(below(9) - 2) : make(type.item, depth + 1)));
       }
       case "table":

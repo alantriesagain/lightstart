@@ -337,7 +337,7 @@ export const createSource = (project: Project): Source => {
         opening.push({ kind: "assign", variable: filled, declares: true, value: { kind: "choose", test: { kind: "missing", value: source, which: "undefined" }, yes: readExpression(parameter.initializer, readingOf(top), type.of), no: unwrap(source, parameter, base), type: type.of } });
         source = valueOf(filled);
       }
-      for (const part of unpack(parameter.name, source, base)) opening.push({ kind: "assign", variable: declare(inner, part.node, typeOf(part.value)), value: part.value, declares: true });
+      for (const part of unpack(parameter.name, source, readingOf(top))) opening.push({ kind: "assign", variable: declare(inner, part.node, typeOf(part.value)), value: part.value, declares: true });
     }
 
     const changed = node.body === undefined ? new Set<string>() : changedNames(node.body, false);
@@ -350,7 +350,7 @@ export const createSource = (project: Project): Source => {
       const object = bare(target);
       const variable = ts.isIdentifier(object) ? find(scope, object.text) : undefined;
       if (variable === undefined) throw new Refusal(target, "only an array or object this function created can be changed");
-      if (parameters.includes(variable)) throw new Refusal(target, `\`${variable.source}\` belongs to the caller; copy it with [...${variable.source}] before changing it`);
+      if (parameters.includes(variable)) throw new Refusal(target, `\`${variable.source}\` belongs to the caller; copy it with ${variable.type.kind === "list" ? `[...${variable.source}]` : `{ ...${variable.source} }`} before changing it`);
       return variable;
     };
 
@@ -666,7 +666,7 @@ export const createSource = (project: Project): Source => {
       body.push({ kind: "return", value: { ...NOTHING, type: declaredResult } as Expression });
     }
     const result = declaredResult ?? settleReturns(body, host, base);
-    return { id: idOf(name), name, file: parsed.file, at, parameters, result, requires, throws: tags.some((tag) => tag.tagName.text === "throws"), body, loops };
+    return { id: idOf(name), name, file: parsed.file, at, parameters, result, requires, throws: tags.some((tag) => tag.tagName.text === "throws"), assumed: null, body, loops };
   };
 
   return { functions, read, reading };

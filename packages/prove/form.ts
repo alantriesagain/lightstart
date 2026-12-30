@@ -11,10 +11,12 @@ export interface Field {
 
 /** The types a proven function can use. */
 export type Type =
-  | { kind: "int"; values: number[] | null }
+  /** `range` holds the least and the most, for the items of a typed array. */
+  | { kind: "int"; values: number[] | null; range?: [number, number] }
   | { kind: "bool" }
   | { kind: "text"; values: string[] | null }
-  | { kind: "list"; item: Type }
+  /** `typed` marks an array such as Uint8Array, which has other methods and drops what does not fit. */
+  | { kind: "list"; item: Type; typed?: true }
   | { kind: "maybe"; of: Type; null: boolean; undefined: boolean }
   /** `closed` names the fields the source has and the tool cannot read, with the reason. */
   | { kind: "record"; name: string; tuple: boolean; fields: Field[]; closed: Map<string, string> }
@@ -95,6 +97,8 @@ export type Expression =
   | { kind: "starts" | "ends" | "contains"; of: Expression; part: Expression }
   | { kind: "position"; of: Expression; part: Expression; last: boolean }
   | { kind: "show"; value: Expression }
+  | { kind: "split"; of: Expression; by: Expression; type: Type }
+  | { kind: "joined"; of: Expression; by: Expression }
   | { kind: "hidden"; hidden: Hidden; value: Expression; type: Type }
   | { kind: "includes"; of: Expression; value: Expression }
   | { kind: "every" | "some"; at: number; of: Expression; item: Variable; body: Expression }
@@ -170,6 +174,8 @@ export interface Fn {
   result: Type;
   requires: Expression[];
   throws: boolean;
+  /** Narrower types a survey takes the parameters to have, since the source states no limits. */
+  assumed: Type[] | null;
   body: Statement[];
   loops: Loop[];
 }

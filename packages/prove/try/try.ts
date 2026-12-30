@@ -10,9 +10,10 @@ import { LongRun, UnsafeRun, createEvaluator, isThrown } from "./evaluate.ts";
 import type { Harm } from "./evaluate.ts";
 import { hintsOf, inputsFor, show, toPlain } from "./inputs.ts";
 
-/** What a quick test found: how many inputs held, and the first that did not. */
+/** What a quick test found: how many inputs held, how many ran too long to follow, and the first that broke it. */
 export interface Tried {
   held: number;
+  long: number;
   broken: { inputs: string; at: number; harm: Harm | "claim" | "differs"; detail: string } | null;
 }
 
@@ -24,6 +25,7 @@ const evaluator = createEvaluator();
 
 const tryInputs = (parameters: Fn["parameters"], fns: Fn[], check: (values: Value[]) => Tried["broken"] | "held" | "outside"): Tried => {
   let held = 0;
+  let long = 0;
   let tries = 0;
   const before = evaluator.spent();
   for (const values of inputsFor(parameters, 1, hintsOf(fns))) {
@@ -31,13 +33,14 @@ const tryInputs = (parameters: Fn["parameters"], fns: Fn[], check: (values: Valu
     try {
       const found = check(values);
       if (found === "held") held++;
-      else if (found !== "outside" && found !== null) return { held, broken: found };
+      else if (found !== "outside" && found !== null) return { held, long, broken: found };
     } catch (error) {
-      if (error instanceof UnsafeRun) return { held, broken: { inputs: values.map(show).join(", "), at: error.at, harm: error.harm, detail: "" } };
+      if (error instanceof UnsafeRun) return { held, long, broken: { inputs: values.map(show).join(", "), at: error.at, harm: error.harm, detail: "" } };
       if (!(error instanceof LongRun)) throw error;
+      long++;
     }
   }
-  return { held, broken: null };
+  return { held, long, broken: null };
 };
 
 const calls = (real: (...values: unknown[]) => unknown, values: Value[]): { answer: unknown } | { thrown: unknown } => {
@@ -50,7 +53,7 @@ const calls = (real: (...values: unknown[]) => unknown, values: Value[]): { answ
 
 /** Tries `fn`, against the real function when there is one to call. */
 export const tryFunction = (fn: Fn, real: ((...values: unknown[]) => unknown) | null): Tried =>
-  tryInputs(fn.parameters, [fn], (values) => {
+  tryInputs(fn.parameters.map((parameter, i) => ({ ...parameter, type: fn.assumed?.[i] ?? parameter.type })), [fn], (values) => {
     if (!evaluator.allows(fn, values)) return "outside";
     const inputs = values.map(show).join(", ");
     let mine: Value | null = null;

@@ -60,6 +60,8 @@ const watchedOf = (loop: Loop): Watched[] => {
   return counter === null || names.has(counter.name) ? found : [...found, { expression: variable(counter), moves: false, read: (values) => values.get(counter.name) as bigint | null }];
 };
 
+const maybesOf = (loop: Loop): Variable[] => loop.state.filter((own) => own.type.kind === "maybe");
+
 const listsOf = (loop: Loop): Variable[] => loop.state.filter((own) => own.type.kind === "list" && own.type.item.kind === "int");
 
 /** Guesses facts for the loops of `fn` and of every function it calls, by loop. */
@@ -67,6 +69,7 @@ export const guessFacts = (fn: Fn, loops: Loop[]): Map<Loop, Expression[]> => {
   const watched = new Map(loops.map((loop) => [loop, watchedOf(loop)]));
   const gaps = new Map(loops.map((loop) => [loop, new Map<string, Gap>()]));
   const items = new Map(loops.map((loop) => [loop, new Map<string, bigint>()]));
+  const absent = new Map(loops.map((loop) => [loop, new Set<string>()]));
   const seen = new Map(loops.map((loop) => [loop, 0]));
   const evaluator = createEvaluator((loop, values) => {
     const own = watched.get(loop);
@@ -90,6 +93,7 @@ export const guessFacts = (fn: Fn, loops: Loop[]): Map<Loop, Expression[]> => {
         }
       });
     });
+    for (const { name } of maybesOf(loop)) if ((values.get(name) ?? null) === null) absent.get(loop)?.add(name);
     for (const list of listsOf(loop)) {
       const least = items.get(loop);
       const value = values.get(list.name);
@@ -97,7 +101,7 @@ export const guessFacts = (fn: Fn, loops: Loop[]): Map<Loop, Expression[]> => {
     }
   });
   let tries = 0;
-  for (const inputs of inputsFor(fn.parameters, 3, hintsOf([fn]))) {
+  for (const inputs of inputsFor(fn.parameters.map((parameter, i) => ({ ...parameter, type: fn.assumed?.[i] ?? parameter.type })), 3, hintsOf([fn]))) {
     if (++tries > TRIES || evaluator.spent() > STEPS) break;
     try {
       if (evaluator.allows(fn, inputs)) evaluator.run(fn, inputs);
@@ -125,6 +129,7 @@ export const guessFacts = (fn: Fn, loops: Loop[]): Map<Loop, Expression[]> => {
         const item: Variable = { name: "«item»", source: "item", type: INT };
         facts.push({ kind: "every", at: loop.at, of: variable(list), item, body: { kind: "compare", operator: ">=", left: variable(item), right: number(0) } });
       }
+      for (const own of maybesOf(loop)) if (absent.get(loop)?.has(own.name) !== true) facts.push({ kind: "not", value: { kind: "missing", value: variable(own), which: "either" } });
       return [loop, facts];
     }),
   );

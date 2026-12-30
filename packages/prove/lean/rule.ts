@@ -7,7 +7,7 @@
 import type { BitOperator, Comparison, Expression, Operator, Type } from "../form.ts";
 import { shapeOf, typeOf } from "../read/types.ts";
 import { INHERITED } from "../try/evaluate.ts";
-import { fieldName, integer, units } from "./types.ts";
+import { fieldName, integer } from "./types.ts";
 import type { Types } from "./types.ts";
 
 const SIGNS: Record<Comparison, string> = { "<": "<", "<=": "≤", ">": ">", ">=": "≥", "===": "=", "!==": "≠" };
@@ -129,13 +129,13 @@ export const createRules = (types: Types): Rules => {
       case "bool":
         return String(e.value);
       case "text":
-        return units(e.value);
+        return types.text(e.value);
       case "nothing":
         return e.type.kind === "any" ? `Js.Any.${e.value}` : `(Js.Maybe.${e.value} : ${types.name(e.type)})`;
       case "variable":
         return names(e.name);
       case "constant":
-        return `Source.«${e.constant.id}»`;
+        return `Source.«${e.constant.id} =»`;
       case "operation":
         return PURE[e.operator](of(e.left), of(e.right));
       case "bits":
@@ -186,6 +186,9 @@ export const createRules = (types: Types): Rules => {
         return `(Js.${e.swaps ? "substring" : "slice"} ${of(e.of)} ${of(e.from)} ${e.to === null ? `(${of(e.of)}.size : Int)` : of(e.to)})`;
       case "position":
         return `(Js.${e.last ? "lastPosition" : "position"} ${of(e.of)} ${of(e.part)})`;
+      case "split":
+      case "joined":
+        return `(Js.${e.kind} ${of(e.of)} ${of(e.by)})`;
       case "show":
         return `(Js.showInt ${of(e.value)})`;
       case "hidden":
@@ -273,7 +276,7 @@ export const createRules = (types: Types): Rules => {
       case "unwrap":
         return [...own(e.value), need("present", e.at, typeOf(e.value).kind === "any" ? (TESTS[e.type.kind === "text" ? "string" : e.type.kind === "int" ? "whole" : "boolean"]?.(of(e.value)) ?? "False") : `(${of(e.value)}.here = true)`)];
       case "cast":
-        return [...own(e.value), ...(e.type.kind === "text" && e.type.values === null ? [`(${of(e.value)} ≠ ${units("__proto__")})`] : types.fact(e.type, of(e.value))).map((text) => need("cast", e.at, text))];
+        return [...own(e.value), ...(e.type.kind === "text" && e.type.values === null ? [`(${of(e.value)} ≠ ${types.text("__proto__")})`] : types.fact(e.type, of(e.value))).map((text) => need("cast", e.at, text))];
       case "entry": {
         const key = plainKey(e, names);
         return [...own(e.of), ...own(e.key), ...(key === null ? [] : [need("inherited", e.at, key)])];
@@ -308,6 +311,9 @@ export const createRules = (types: Types): Rules => {
       case "contains":
       case "position":
         return [...own(e.of), ...own(e.part)];
+      case "split":
+      case "joined":
+        return [...own(e.of), ...own(e.by)];
       case "includes":
         return [...own(e.of), ...own(e.value)];
       case "length":

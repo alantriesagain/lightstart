@@ -16,7 +16,7 @@ import type { Types } from "./types.ts";
 const indent = (lines: string[], by = 2): string[] => lines.map((line) => " ".repeat(by) + line);
 
 /** The name of a function in the Lean file. */
-export const leanName = (fn: Fn): string => `Source.«${fn.id}»`;
+export const leanName = (fn: Fn): string => `Source.«${fn.id}()»`;
 
 /** Whether `statements` can end other than by reaching their end. */
 const leaves = (statements: Statement[]): boolean => statements.some((s) => s.kind === "return" || s.kind === "throw" || s.kind === "break" || s.kind === "continue" || (s.kind === "if" && (leaves(s.yes) || leaves(s.no))) || (s.kind === "loop" && returns(s.body)));
@@ -386,7 +386,7 @@ const constantsOf = (roots: unknown[]): Constant[] => {
 /** The definitions of `unit`: its types, its constants, and each function with what it requires. */
 export const writeDefinitions = (unit: Unit, types: Types = createTypes(), rules: Rules = createRules(types)): string[] => {
   const binders = (parameters: Variable[]): string => parameters.map((parameter) => ` (${parameter.name} : ${types.name(parameter.type)})`).join("");
-  const constants = constantsOf([unit.functions, unit.theorems]).flatMap((constant) => [`@[grind] def Source.«${constant.id}» : ${types.name(constant.type)} :=`, `  ${types.write(constant.value, constant.type)}`, ""]);
+  const constants = constantsOf([unit.functions, unit.theorems]).flatMap((constant) => [`@[grind] def Source.«${constant.id} =» : ${types.name(constant.type)} :=`, `  ${types.write(constant.value, constant.type)}`, ""]);
   const functions = unit.functions.flatMap((fn) => [
     comment(`The inputs \`${fn.name}\` allows`),
     `@[grind] def ${leanName(fn)}.Requires${binders(fn.parameters)} : Prop :=`,
@@ -414,7 +414,7 @@ export const writeUnit = (unit: Unit): Written => {
   };
   unit.asked.forEach((fn, i) => {
     const values = fn.parameters.map((parameter) => parameter.name).join(" ");
-    prove(`safe_${String(i + 1)}`, fn, `\`${fn.name}\` is safe`, [`${binders(fn.parameters)} :`, `${leanName(fn)}.Requires ${values} →`, `Proven ${fn.throws ? "True" : "False"} (${leanName(fn)} ${values}) fun r => At .result ${String(fn.at)} (${both(types.fact(fn.result, "r"))})`], [fn]);
+    prove(`safe_${String(i + 1)}`, fn, `\`${fn.name}\` is safe`, [`${binders(fn.parameters)} :`, `${leanName(fn)}.Requires ${values} →`, ...(fn.assumed ?? []).flatMap((type, at) => types.fact(type, fn.parameters[at]?.name ?? "")).map((fact) => `${fact} →`), `Proven ${fn.throws ? "True" : "False"} (${leanName(fn)} ${values}) fun r => At .result ${String(fn.at)} (${both(types.fact(fn.result, "r"))})`], [fn]);
   });
   unit.theorems.forEach((theorem, i) => {
     const used: Fn[] = [];

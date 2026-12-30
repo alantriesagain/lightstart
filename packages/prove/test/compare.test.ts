@@ -160,7 +160,7 @@ if (lean === null) {
   const folder = mkdtempSync(join(tmpdir(), "light-compare-"));
   try {
     await Promise.all(["split.ts", "small.ts", "shapes.ts", "broken.ts"].map((file) => compare(file, lean, path, folder)));
-    await Promise.all(["texts.ts", "objects.ts", "loops.ts", "numbers.ts"].map((file) => compare(file, lean, path, folder)));
+    await Promise.all(["texts.ts", "objects.ts", "loops.ts", "numbers.ts", "ranges.ts"].map((file) => compare(file, lean, path, folder)));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

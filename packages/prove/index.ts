@@ -10,6 +10,13 @@
  */
 export type Int = number;
 
+/**
+ * A whole number from `Least` to `Most`, such as `Range<0, 4096>` for a width.
+ * To TypeScript it is `number`; `light prove` proves that no other value is
+ * given to it.
+ */
+export type Range<Least extends number, Most extends number> = Least | Most | number;
+
 /** `a / b` rounded down, the whole-number division a proven function uses. */
 export const idiv = (a: Int, b: Int): Int => Math.floor(a / b);
 

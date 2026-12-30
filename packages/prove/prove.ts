@@ -11,6 +11,7 @@ import { checkLean } from "./lean/run.ts";
 import type { Gap, Lean } from "./lean/run.ts";
 import { FIRST_FACT, writeUnit } from "./lean/write.ts";
 import { createProject } from "./read/project.ts";
+import { limited } from "./read/types.ts";
 import { readProof, readSubjects } from "./read/proof.ts";
 import { createSource, functionNames, readFunctions, readStrayMarks } from "./read/source.ts";
 import { guessFacts } from "./try/guess.ts";
@@ -43,10 +44,13 @@ export const proofFileOf = (source: string): string | null => {
   return names.find((file) => existsSync(file)) ?? null;
 };
 
-/** How a file is read. A survey takes every function of it, and every `number` as a whole one. */
+/** How a file is read. A survey takes every function of it and every `number` as a whole one, and never runs the file itself. */
 export interface ReadOptions {
   survey?: boolean;
 }
+
+/** The largest number a survey tries: a function that states no limit is not blamed for sums beyond 2^53. */
+const SURVEYED = 1000000;
 
 /** Reads `source` and its proof file into the internal form. */
 export const readUnit = (source: string, options: ReadOptions = {}): Unit => {
@@ -59,7 +63,12 @@ export const readUnit = (source: string, options: ReadOptions = {}): Unit => {
   const proofParsed = proof === null ? null : project.load(proof);
   const subjects = proofParsed === null ? new Map<string, string>() : readSubjects(proofParsed, basename(source));
   const asked = readFunctions(reader, parsed, new Set(options.survey === true ? functionNames(parsed) : subjects.values()), refused);
-  if (options.survey !== true) readStrayMarks(parsed, refused);
+  if (options.survey === true) {
+    for (const fn of asked) {
+      fn.assumed = fn.parameters.map((parameter) => limited(parameter.type, SURVEYED));
+      fn.throws = true;
+    }
+  } else readStrayMarks(parsed, refused);
   const theorems = proofParsed === null ? [] : readProof(project, reader, proofParsed, subjects, asked, refused);
   return { source, proof, places, functions: reader.functions, asked, theorems, refused, dropped: new Set() };
 };
@@ -182,7 +191,7 @@ export const proveFile = async (source: string, lean: Lean | null, options: Read
   const placeAt = (at: number): Place => unit.places[at] ?? { file: source, line: 1, column: 1, text: "" };
   const refused: Result[] = unit.refused.map(({ name, at, reason }) => ({ kind: "function", name, place: placeAt(at), outcome: "refused", held: 0, notes: [{ place: placeAt(at), text: reason }] }));
   if (unit.asked.length === 0) return refused;
-  const real = await loadModule(source);
+  const real = options.survey === true ? {} : await loadModule(source);
   const results = new Map<Fn | Theorem, Result>();
   const record = (about: Fn | Theorem, kind: Result["kind"], name: string, tried: Tried): void => {
     const result: Result = { kind, name, place: placeAt(about.at), outcome: tried.broken === null ? "tested" : "broken", held: tried.held, notes: [] };
@@ -193,7 +202,7 @@ export const proveFile = async (source: string, lean: Lean | null, options: Read
       result.notes.push({ place, text: harm === "claim" ? `false for ${call}` : harm === "differs" ? `${call}: ${detail}` : `${HARMS[harm]?.(short(place.text)) ?? harm} for ${call}` });
     } else if (tried.held === 0) {
       result.outcome = "unproven";
-      result.notes.push({ place: result.place, text: "no input tried meets its conditions, so it may say nothing; check @requires and given" });
+      result.notes.push({ place: result.place, text: tried.long > 0 ? "every input tried ran too long to follow, so it may never end" : "no input tried meets its conditions, so it may say nothing; check @requires and given" });
     }
     results.set(about, result);
   };

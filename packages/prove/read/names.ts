@@ -3,11 +3,14 @@
  * Lean reserves can clash with it, and two variables never share one.
  */
 
+/** Names the generated Lean binds itself. A variable of the source called one of these is numbered from 2, so it is never taken for it. */
+const OWN = new Set(["turn", "item", "inputs"]);
+
 /** A maker of names, for one function or theorem. */
 export const createNames = (): ((source: string) => string) => {
   const used = new Map<string, number>();
   return (source) => {
-    const count = (used.get(source) ?? 0) + 1;
+    const count = (used.get(source) ?? (source.length === 1 || OWN.has(source) ? 1 : 0)) + 1;
     used.set(source, count);
     return `«${source}${count === 1 ? "" : `'${String(count)}`}»`;
   };
