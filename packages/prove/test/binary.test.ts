@@ -17,6 +17,8 @@ if (scriptc !== null) {
     const results = await proveFile(example(name), null, { scriptc });
     eq(`every function of ${name} answers the same as a binary`, results.filter((r) => (r.binary ?? 0) < 50).map((r) => `${r.name}: ${r.notes[0]?.text ?? ""}`).join("; "), "");
   }
+  const words = await proveFile(example("js/words.js"), null, { scriptc });
+  ok("code scriptc cannot compile is named when it stops the binary", words.length === 1 && words[0]?.outcome === "broken" && /^the binary stops where Node answers .*Intl\.Collator.*words\.js:3\]/.test(words[0].notes[0]?.text ?? ""));
   const boxes = (await proveFile(example("ranges.ts"), null, { scriptc })).find((r) => r.name === "boxArea");
   eq("a class cannot be written out, so it is not compared", `${boxes?.outcome ?? ""}: ${boxes?.notes[0]?.text ?? ""}`, "tested: the binary was not compared: a Box has more than plain fields");
 }

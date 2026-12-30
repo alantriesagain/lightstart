@@ -102,9 +102,17 @@ interface Trial {
   inputs: string[];
 }
 
+/** Why a binary stopped, from what it wrote to its error output: the code scriptc could not compile, or the error itself. */
+const reasonIn = (errors: string): string => {
+  const lines = errors.trim().split("\n");
+  const line = lines.find((one) => one.startsWith("scriptc: not compiled: ")) ?? lines.at(-1) ?? "";
+  return line === "" ? "" : `: ${line.replace(/^scriptc: not compiled: /, "").slice(0, 300)}`;
+};
+
 /** A program that prints one line for each answer. */
 const programOf = (source: string, trials: Trial[]): string =>
   [
+    '/// <reference lib="dom" />',
     `import { ${trials.map(({ fn }) => fn.name).join(", ")} } from ${JSON.stringify(source)};`,
     ...trials.flatMap(({ fn, inputs }, i) => [
       `const inputs${String(i)}: Parameters<typeof ${fn.name}>[] = [`,
@@ -142,6 +150,11 @@ export const compareBinary = async (source: string, fns: Fn[], scriptc: string):
         return;
       }
       const [node, binary] = await Promise.all([run(process.execPath, ["--no-warnings", "main.ts"], folder), run(join(folder, "main"), [], folder)]);
+      if (binary.code !== 0 && trials.length > 1) {
+        for (const trial of trials) await compare([trial]);
+        return;
+      }
+      const reason = reasonIn(binary.errors);
       const ours = node.out.split("\n");
       const theirs = binary.out.split("\n");
       let line = 0;
@@ -149,6 +162,7 @@ export const compareBinary = async (source: string, fns: Fn[], scriptc: string):
         const wrong = inputs.findIndex((_, i) => ours[line + i] !== theirs[line + i]);
         const answer = (lines: string[]): string => lines[line + wrong] ?? "nothing";
         if (node.code !== 0) result.skipped.set(fn, `Node could not run it: ${node.errors.trim().slice(0, 200)}`);
+        else if (wrong !== -1 && (binary.code !== 0 || answer(theirs) === "throws")) result.differs.set(fn, `the binary ${binary.code === 0 ? "throws" : "stops"} where Node answers ${answer(ours)} for ${fn.name}(${(inputs[wrong] ?? "").slice(1, -1)})${reason}`);
         else if (wrong !== -1) result.differs.set(fn, `the binary answers ${answer(theirs)} where Node answers ${answer(ours)} for ${fn.name}(${(inputs[wrong] ?? "").slice(1, -1)})`);
         else result.same.set(fn, inputs.length);
         line += inputs.length;
