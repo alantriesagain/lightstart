@@ -9,7 +9,9 @@
  */
 import { TBox, asNumberOrNull, asString, tabRowOf } from "./node.ts";
 import type { PropValue } from "./node.ts";
-import { ATTR_DIM, COLOR_DEFAULT, Style } from "./style.ts";
+import { ATTR_DIM, COLOR_DEFAULT, Style, TRUECOLOR_FLAG } from "./style.ts";
+import { placeholder, terminalGraphics } from "./graphics.ts";
+import type { ImageGraphic, TerminalGraphics } from "./graphics.ts";
 import { graphemeWidth, graphemes, stringWidth } from "./width.ts";
 
 import type { Clip } from "./paint.ts";
@@ -31,8 +33,9 @@ export class ImageState {
   originalWidth: number;
   originalHeight: number;
   pixels: Int32Array | null;
+  graphic: ImageGraphic | null;
 
-  constructor(status: string, message: string, width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array | null) {
+  constructor(status: string, message: string, width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array | null, graphic: ImageGraphic | null = null) {
     this.status = status;
     this.message = message;
     this.width = width;
@@ -40,6 +43,7 @@ export class ImageState {
     this.originalWidth = originalWidth;
     this.originalHeight = originalHeight;
     this.pixels = pixels;
+    this.graphic = graphic;
   }
 
   static loading(): ImageState {
@@ -50,8 +54,8 @@ export class ImageState {
     return new ImageState(IMAGE_FAILED, message, 0, 0, 0, 0, null);
   }
 
-  static ready(width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array): ImageState {
-    return new ImageState(IMAGE_READY, "", width, height, originalWidth, originalHeight, pixels);
+  static ready(width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array, graphic: ImageGraphic | null = null): ImageState {
+    return new ImageState(IMAGE_READY, "", width, height, originalWidth, originalHeight, pixels, graphic);
   }
 }
 
@@ -149,6 +153,46 @@ export const paintImageHalfBlocks = (
   }
 };
 
+/**
+ * Paint cells `cols` by `rows` of an image at (left, top), starting at pixel row `firstRow * 2`:
+ * a graphic's ready image draws its placeholder cells in the image id color when graphics are
+ * on, and the same box or line image falls back to half blocks otherwise. The graphic's `usedAt`
+ * is set when it is painted.
+ */
+export const paintImage = (
+  screen: Screen,
+  clip: Clip,
+  left: number,
+  top: number,
+  cols: number,
+  rows: number,
+  pixels: Int32Array,
+  pixelWidth: number,
+  pixelHeight: number,
+  firstRow: number,
+  graphic: ImageGraphic | null,
+): void => {
+  const g = terminalGraphics();
+  if (graphic !== null && graphic.ready && g !== null && g.on.value) {
+    g.touch(graphic);
+    // The cells keep the background under them: it shows where the image is clear or falls short of its box.
+    let style = new Style(TRUECOLOR_FLAG | graphic.id, COLOR_DEFAULT, 0);
+    for (let row = 0; row < rows; row++) {
+      const cy = top + row;
+      const imageRow = firstRow + row;
+      for (let col = 0; col < cols; col++) {
+        const cx = left + col;
+        if (!clip.contains(cx, cy)) continue;
+        const under = screen.bg[cy * screen.w + cx];
+        if (style.bg !== under) style = new Style(TRUECOLOR_FLAG | graphic.id, under, 0);
+        screen.put(cx, cy, placeholder(imageRow, col), 1, style);
+      }
+    }
+    return;
+  }
+  paintImageHalfBlocks(screen, clip, left, top, cols, rows, pixels, pixelWidth, pixelHeight, firstRow);
+};
+
 /** The `<img>` box element: `src`, `alt`, `width` and `height` in cells. */
 export class TImage extends TBox {
   src: string;
@@ -161,6 +205,9 @@ export class TImage extends TBox {
   reqCols: number;
   reqRows: number;
   lastAvail: number;
+  unwatchGraphics: (() => void) | null;
+  watchedGraphics: TerminalGraphics | null;
+  graphicsWasOn: boolean;
 
   constructor() {
     super("img");
@@ -173,6 +220,9 @@ export class TImage extends TBox {
     this.reqCols = 0;
     this.reqRows = 0;
     this.lastAvail = 0;
+    this.unwatchGraphics = null;
+    this.watchedGraphics = null;
+    this.graphicsWasOn = false;
     this.listener = new ImageListener(() => {
       this.invalidate();
     });
@@ -225,12 +275,40 @@ export class TImage extends TBox {
     this.invalidate();
   }
 
+  private watchGraphics(): void {
+    const g = terminalGraphics();
+    if (g === this.watchedGraphics) return;
+    const stop = this.unwatchGraphics;
+    this.unwatchGraphics = null;
+    if (stop !== null) stop();
+    this.watchedGraphics = g;
+    this.graphicsWasOn = false;
+    if (g === null) return;
+    this.unwatchGraphics = g.on.subscribe((on: boolean) => {
+      const now = on && g.on.value;
+      if (now && !this.graphicsWasOn) {
+        this.graphicsWasOn = true;
+        this.configChanged();
+      } else this.graphicsWasOn = now;
+    });
+  }
+
+  private unwatch(): void {
+    const stop = this.unwatchGraphics;
+    this.unwatchGraphics = null;
+    this.watchedGraphics = null;
+    this.graphicsWasOn = false;
+    if (stop !== null) stop();
+  }
+
   override attachedToTree(): void {
+    this.watchGraphics();
     if (this.src !== "" && this.lastAvail > 0) this.ensureRequest(this.lastAvail);
   }
 
   override detachedFromTree(): void {
     this.cancelRequest();
+    this.unwatch();
   }
 
   cancelRequest(): void {
@@ -247,6 +325,7 @@ export class TImage extends TBox {
   }
 
   ensureRequest(availW: number): void {
+    this.watchGraphics();
     const avail = availW > 0 ? Math.floor(availW) : 1;
     this.lastAvail = avail;
     const loader = activeLoader;
@@ -333,7 +412,7 @@ export class TImage extends TBox {
       const cols = state.width < innerW ? state.width : innerW;
       const rowsFull = cellRows(state.height);
       const rows = rowsFull < innerH ? rowsFull : innerH;
-      paintImageHalfBlocks(screen, clip, left, top, cols, rows, state.pixels, state.width, state.height, 0);
+      paintImage(screen, clip, left, top, cols, rows, state.pixels, state.width, state.height, 0, state.graphic);
       return;
     }
     const text = "[image: " + this.alt + "]";

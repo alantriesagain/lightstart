@@ -208,6 +208,10 @@ export class InputDecoder {
   onFocusReport: ((focused: boolean) => void) | null;
   /** The terminal's answer to the background query (OSC 11), as `#rrggbb`; a terminal that does not answer sends none. */
   onBackground: ((hex: string) => void) | null;
+  /** The terminal's answer to the graphics query: true only for `G i=31;OK`, false for any other answer of i=31. */
+  onGraphicsReply: ((ok: boolean) => void) | null;
+  /** The terminal's cell size in pixels from `CSI 6 ; height ; width t` as (width, height). */
+  onCellSize: ((width: number, height: number) => void) | null;
   dec: Utf8Decoder;
   buf: string;
   pasting: boolean;
@@ -222,6 +226,8 @@ export class InputDecoder {
     this.onWheel = null;
     this.onFocusReport = null;
     this.onBackground = null;
+    this.onGraphicsReply = null;
+    this.onCellSize = null;
     this.dec = new Utf8Decoder();
     this.buf = "";
     this.pasting = false;
@@ -382,6 +388,12 @@ export class InputDecoder {
       return;
     }
     const parts = params.length > 0 ? params.split(";") : [];
+    if (final === "t" && parts.length >= 3 && parts[0] === "6") {
+      const height = Number(parts[1]);
+      const width = Number(parts[2]);
+      if (Number.isFinite(height) && Number.isFinite(width) && height > 0 && width > 0 && this.onCellSize !== null) this.onCellSize(width, height);
+      return;
+    }
     const first = parts.length > 0 ? parts[0] : "";
     const modPart = parts.length > 1 ? parts[1] : "";
     const mod = modifierOf(modPart);
@@ -449,11 +461,31 @@ export class InputDecoder {
     return 0;
   }
 
-  /** A DCS, APC, PM or SOS string, ended by ST; swallowed whole. */
+  /** A DCS, APC, PM or SOS string, ended by ST; an APC graphics reply is kept, the rest swallowed whole. */
   decodeString(b: string): number {
     for (let i = 2; i + 1 < b.length; i++)
-      if (b.charCodeAt(i) === 0x1b && b[i + 1] === "\\") return i + 2;
+      if (b.charCodeAt(i) === 0x1b && b[i + 1] === "\\") {
+        if (b[1] === "_") this.handleApc(b.slice(2, i));
+        return i + 2;
+      }
     return 0;
+  }
+
+  /** An APC graphics reply: `G i=31;OK` turns graphics on, any other answer for i=31 turns them off; others are swallowed. */
+  handleApc(payload: string): void {
+    if (!payload.startsWith("G")) return;
+    const semi = payload.indexOf(";");
+    const control = semi >= 0 ? payload.slice(1, semi) : payload.slice(1);
+    let id = -1;
+    for (const part of control.split(",")) {
+      if (part.startsWith("i=")) {
+        const n = Number(part.slice(2));
+        if (Number.isFinite(n)) id = n;
+      }
+    }
+    if (id !== 31) return;
+    const body = semi >= 0 ? payload.slice(semi + 1) : "";
+    if (this.onGraphicsReply !== null) this.onGraphicsReply(control === "i=31" && body === "OK");
   }
 
   handleOsc(payload: string) {

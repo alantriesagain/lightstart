@@ -148,6 +148,12 @@ const main = async (): Promise<void> => {
     [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255].join(","),
   );
 
+  const scaleRun = await decodeRun("scale.png", 2, 2);
+  eq("runDecoder scales to the box it is given", headerOf(scaleRun.out), "2 2 4 4");
+  eq("runDecoder scales to the same pixels", bytesOf(scaleRun.out), bytesOf(scale2.out));
+  const scaleRow = await decodeRun("scale.png", 4, 1);
+  eq("runDecoder keeps to the height too", headerOf(scaleRow.out), "1 1 4 4");
+
   const scale8 = await decodeHost("scale.png", 8, 8);
   eq("a small image is never enlarged", headerOf(scale8.out), "4 4 4 4");
 

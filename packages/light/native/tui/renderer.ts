@@ -54,6 +54,13 @@ export class Renderer {
     this.decoder.onWheel = (e) => this.dispatchWheel(e);
     this.decoder.onFocusReport = (focused) => this.term.reportFocus(focused);
     this.decoder.onBackground = (hex) => this.term.setBackground(hex);
+    this.decoder.onGraphicsReply = (ok) => this.term.reportGraphics(ok);
+    this.decoder.onCellSize = (width, height) => this.term.reportCellSize(width, height);
+    this.term.graphics.on.subscribe((on: boolean) => {
+      if (!on) return;
+      this.front.clear();
+      frames.request();
+    });
     this.cursorShown = false;
     this.stopped = false;
     this.frameCount = 0;

@@ -325,10 +325,21 @@ static int decode_image(const char *path, int max_w, int max_h, decoded_image *r
   return 1;
 }
 
-int image_decode_stdout(const char *path, int max_w, int max_h) {
+/* The path comes as the compiler passes a string: its bytes and their count. */
+int image_decode_stdout(const char *path_text, size_t path_len, int max_w, int max_h) {
   decoded_image image;
   const char *error = "not an image we read";
-  if (!decode_image(path, max_w, max_h, &image, &error)) {
+  char *path = malloc(path_len + 1);
+  if (path == NULL) {
+    fprintf(stderr, "%s\n", error);
+    fflush(stderr);
+    return 1;
+  }
+  memcpy(path, path_text, path_len);
+  path[path_len] = '\0';
+  int decoded = decode_image(path, max_w, max_h, &image, &error);
+  free(path);
+  if (!decoded) {
     fprintf(stderr, "%s\n", error);
     fflush(stderr);
     return 1;

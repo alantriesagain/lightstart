@@ -3,7 +3,9 @@
  * is idempotent so every exit path restores the terminal exactly once.
  */
 import { ALT_SCREEN_OFF, ALT_SCREEN_ON, BACKGROUND_QUERY, CLEAR, CURSOR_HIDE, CURSOR_SHOW, FOCUS_OFF, FOCUS_ON, HOME, KITTY_KEYS_OFF, KITTY_KEYS_ON, MOUSE_OFF, MOUSE_ON, PASTE_OFF, PASTE_ON, RESET, TITLE_POP, TITLE_PUSH, windowTitle } from "./ansi.ts";
-import { colorDepthOf, setColorDepth, setNoColor } from "./color.ts";
+import { colorDepth, colorDepthOf, colorsOff, setColorDepth, setNoColor } from "./color.ts";
+import type { ColorDepth } from "./color.ts";
+import { CELL_SIZE_QUERY, GRAPHICS_QUERY, TerminalGraphics, placeholderTerminal, setTerminalGraphics } from "./graphics.ts";
 import { signal } from "../../signals/index.ts";
 import type { Signal } from "../../signals/index.ts";
 
@@ -14,6 +16,14 @@ export const enterSequence = (kitty: boolean): string =>
 /** What `Terminal.leave` writes: the modes off, the kitty keyboard popped when it was pushed. */
 export const leaveSequence = (kitty: boolean): string =>
   RESET + FOCUS_OFF + MOUSE_OFF + PASTE_OFF + CURSOR_SHOW + (kitty ? KITTY_KEYS_OFF : "") + ALT_SCREEN_OFF + TITLE_POP;
+
+/** Whether graphics turn on at enter: a placeholder terminal, not LIGHT_GRAPHICS=0, truecolor and not NO_COLOR. */
+export const graphicsEnabled = (term: string, termProgram: string, lightGraphics: string, depth: ColorDepth, noColor: boolean): boolean =>
+  placeholderTerminal(term, termProgram) && lightGraphics !== "0" && depth === "truecolor" && !noColor;
+
+/** What `Terminal.enter` writes: the base enter sequence and, when graphics run, the two queries after it. */
+export const enterBytes = (kitty: boolean, graphics: boolean): string =>
+  enterSequence(kitty) + (graphics ? GRAPHICS_QUERY + CELL_SIZE_QUERY : "");
 
 export class Terminal {
   cols: number;
@@ -30,6 +40,10 @@ export class Terminal {
   kittyKeys: boolean;
   /** Whether the protocol was pushed on enter, so leave pops it. */
   kittyOn: boolean;
+  /** The terminal's graphics protocol state; installed as the one images send through. */
+  graphics: TerminalGraphics;
+  /** Whether enter wrote the graphics and cell size queries (so a resize asks the cell size again). */
+  graphicsQueries: boolean;
 
   constructor(kittyKeys: boolean = true) {
     this.cols = 80;
@@ -42,11 +56,24 @@ export class Terminal {
     this.background = signal("");
     this.kittyKeys = kittyKeys;
     this.kittyOn = false;
+    this.graphics = new TerminalGraphics((s: string) => this.write(s));
+    this.graphicsQueries = false;
+    setTerminalGraphics(this.graphics);
   }
 
   /** Keep the terminal's OSC 11 answer, `#rrggbb`. */
   setBackground(hex: string) {
     this.background.value = hex;
+  }
+
+  /** Keep the terminal's answer to the graphics query: OK turns graphics on once the cell size is known. */
+  reportGraphics(ok: boolean) {
+    this.graphics.reportQuery(ok);
+  }
+
+  /** Keep the terminal's cell size in pixels from `CSI 6 ; height ; width t`. */
+  reportCellSize(width: number, height: number) {
+    this.graphics.reportCellSize(width, height);
   }
 
   get isTTY() {
@@ -101,7 +128,15 @@ export class Terminal {
     setColorDepth(colorDepthOf(process.env["COLORTERM"] ?? "", process.env["TERM"] ?? "", process.env["TERM_PROGRAM"] ?? "", process.env["LIGHT_COLORS"] ?? ""));
     setNoColor((process.env["NO_COLOR"] ?? "").length > 0);
     this.kittyOn = this.kittyKeys && (process.env["LIGHT_KITTY_KEYS"] ?? "") !== "0";
-    this.write(enterSequence(this.kittyOn));
+    const graphics = graphicsEnabled(
+      process.env["TERM"] ?? "",
+      process.env["TERM_PROGRAM"] ?? "",
+      process.env["LIGHT_GRAPHICS"] ?? "",
+      colorDepth(),
+      colorsOff(),
+    );
+    this.graphicsQueries = graphics;
+    this.write(enterBytes(this.kittyOn, graphics));
     if (process.stdin.isTTY === true) process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("data", (chunk: Uint8Array) => {
@@ -109,6 +144,7 @@ export class Terminal {
     });
     process.on("SIGWINCH", () => {
       this.readSize();
+      if (this.graphicsQueries) this.write(CELL_SIZE_QUERY);
       for (const fn of this.resizeListeners.slice()) fn();
     });
     process.on("exit", () => {
@@ -127,6 +163,8 @@ export class Terminal {
   leave() {
     if (!this.entered) return;
     this.entered = false;
+    this.graphics.reset();
+    this.graphicsQueries = false;
     this.write(leaveSequence(this.kittyOn));
     this.kittyOn = false;
     if (process.stdin.isTTY === true) process.stdin.setRawMode(false);

@@ -1,5 +1,5 @@
-import { InputDecoder, KeyEvent, Terminal } from "./index.ts";
-import { done, eq } from "../assert.ts";
+import { InputDecoder, KeyEvent, Terminal, TerminalGraphics } from "./index.ts";
+import { done, eq, ok } from "../assert.ts";
 
 /** @type {string[]} */
 const got = [];
@@ -125,5 +125,41 @@ got.length = 0;
 dec.pushText("\x1b[O\x1b[Ix\x1b[O");
 eq("focus reports reach the terminal's listeners", heard.join(" ") + " " + got.join(" "), "out in out x");
 eq("the terminal keeps the latest report", String(term.focused), "0");
+
+{
+  const g = new TerminalGraphics();
+  const replies = [];
+  const sizes = [];
+  dec.onGraphicsReply = (ok) => {
+    replies.push(ok);
+    g.reportQuery(ok);
+  };
+  dec.onCellSize = (width, height) => {
+    sizes.push(String(width) + "x" + String(height));
+    g.reportCellSize(width, height);
+  };
+  got.length = 0;
+  dec.pushText("\x1b_Gi=31;OK\x1b\\");
+  eq("the graphics OK reply is kept", replies.join(","), "true");
+  ok("graphics stay off until the cell size is known", !g.on.value);
+  dec.pushText("\x1b[6;18;");
+  dec.pushText("9t");
+  eq("a split cell size reply is kept as width by height", sizes.join(","), "9x18");
+  ok("the reply and cell size turn graphics on", g.on.value);
+  dec.pushText("\x1b_Gi=31;O");
+  dec.pushText("K\x1b\\");
+  eq("an APC reply split across reads is kept", replies.join(","), "true,true");
+  dec.pushText("\x1b_Gi=31;ENOTSUPPORTED\x1b\\");
+  eq("an error answer for i=31 is a no", replies.join(","), "true,true,false");
+  ok("and keeps graphics off", !g.on.value);
+  dec.pushText("\x1b_Gi=99;OK\x1b\\");
+  eq("another image id is swallowed", replies.join(","), "true,true,false");
+  eq("the graphics replies deliver no keys", got.join(" "), "");
+  dec.onGraphicsReply = null;
+  dec.onCellSize = null;
+  got.length = 0;
+  dec.pushText("x\x1b_foo\x1b\\y");
+  eq("other APC strings still swallow", got.join(" "), "x y");
+}
 
 done();

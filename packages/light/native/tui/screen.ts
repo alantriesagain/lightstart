@@ -6,6 +6,7 @@ import { CSI, SYNC_END, SYNC_START, cup, sgrTransition } from "./ansi.ts";
 import { COLOR_DEFAULT, Style } from "./style.ts";
 
 const SPACE = 0x20;
+const PLACEHOLDER = 0x10eeee;
 const CONT = 0xffffffff;
 const INTERNED = 0x80000000;
 
@@ -129,7 +130,10 @@ export class Screen {
   rowText(y: number, from = 0, to = this.w) {
     let s = "";
     const row = y * this.w;
-    for (let x = Math.max(0, from); x < Math.min(to, this.w); x++) s += glyphString(this.glyph[row + x]);
+    for (let x = Math.max(0, from); x < Math.min(to, this.w); x++) {
+      const g = glyphString(this.glyph[row + x]);
+      s += g.length > 0 && g.codePointAt(0) === PLACEHOLDER ? " " : g;
+    }
     return s;
   }
 

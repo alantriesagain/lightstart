@@ -9,7 +9,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
-int image_decode_stdout(const char *path, int max_w, int max_h);
+int image_decode_stdout(const char *path_text, size_t path_len, int max_w, int max_h);
 
 int main(int argc, char **argv) {
   if (argc == 5 && strcmp(argv[4], "reserve") == 0) {
@@ -27,5 +27,5 @@ int main(int argc, char **argv) {
   if (end == argv[2] || *end != '\0') return 1;
   long height = strtol(argv[3], &end, 10);
   if (end == argv[3] || *end != '\0') return 1;
-  return image_decode_stdout(argv[1], (int)width, (int)height);
+  return image_decode_stdout(argv[1], strlen(argv[1]), (int)width, (int)height);
 }

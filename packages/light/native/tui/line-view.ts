@@ -25,7 +25,7 @@ import { html } from "../../html/core.ts";
 import { MouseEvent, WheelEvent } from "./events.ts";
 import { Line, LineImage, LineSource } from "./lines.ts";
 import { TBox } from "./node.ts";
-import { paintImageHalfBlocks } from "./image.ts";
+import { paintImage } from "./image.ts";
 import { FLUSH_AFTER, frames } from "./scheduler.ts";
 import { barCell, thumbOf, topAt } from "./scrollbar.ts";
 import { copyRows, selectRuns } from "./selection.ts";
@@ -78,7 +78,7 @@ const imageRow = (img: LineImage): TBox => {
   box.height = 1;
   box.paintSelf = (screen: Screen, clip: Clip, x: number, y: number, w: number, _h: number, _style: Style): void => {
     const cols = img.cols < w ? img.cols : w;
-    if (cols > 0) paintImageHalfBlocks(screen, clip, x, y, cols, 1, img.pixels, img.width, img.height, img.row);
+    if (cols > 0) paintImage(screen, clip, x, y, cols, 1, img.pixels, img.width, img.height, img.row, img.graphic);
   };
   return box;
 };

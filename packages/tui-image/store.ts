@@ -11,6 +11,8 @@ import { statSync } from "node:fs";
 import { ImageLoader } from "@lightstart/light/native/tui/image.ts";
 import type { ImageListener, ImageState } from "@lightstart/light/native/tui/image.ts";
 import { ImageState as ImageStateClass } from "@lightstart/light/native/tui/image.ts";
+import { terminalGraphics } from "@lightstart/light/native/tui/graphics.ts";
+import type { ImageGraphic } from "@lightstart/light/native/tui/graphics.ts";
 import { COLOR_DEFAULT, TRUECOLOR_FLAG } from "@lightstart/light/native/tui/style.ts";
 
 const DEFAULT_MAX_CACHE_BYTES = 32 * 1024 * 1024;
@@ -79,15 +81,17 @@ class CacheEntry {
   originalWidth: number;
   originalHeight: number;
   pixels: Int32Array;
+  graphic: ImageGraphic | null;
   bytes: number;
 
-  constructor(key: string, width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array) {
+  constructor(key: string, width: number, height: number, originalWidth: number, originalHeight: number, pixels: Int32Array, graphic: ImageGraphic | null) {
     this.key = key;
     this.width = width;
     this.height = height;
     this.originalWidth = originalWidth;
     this.originalHeight = originalHeight;
     this.pixels = pixels;
+    this.graphic = graphic;
     this.bytes = pixels.byteLength;
   }
 }
@@ -97,6 +101,10 @@ class DecodeJob {
   path: string;
   cols: number;
   rows: number;
+  maxWidth: number;
+  maxHeight: number;
+  cellWidth: number;
+  cellHeight: number;
   state: ImageState;
   listeners: ImageListener[];
   child: ChildProcess | null;
@@ -109,11 +117,15 @@ class DecodeJob {
   stderrChunks: Uint8Array[];
   stderrBytes: number;
 
-  constructor(key: string, path: string, cols: number, rows: number) {
+  constructor(key: string, path: string, cols: number, rows: number, maxWidth: number, maxHeight: number, cellWidth: number, cellHeight: number) {
     this.key = key;
     this.path = path;
     this.cols = cols;
     this.rows = rows;
+    this.maxWidth = maxWidth;
+    this.maxHeight = maxHeight;
+    this.cellWidth = cellWidth;
+    this.cellHeight = cellHeight;
     this.state = ImageStateClass.loading();
     this.listeners = [];
     this.child = null;
@@ -163,7 +175,33 @@ const stampOf = (path: string): string | null => {
 const boxOf = (n: number): number => (n > 0 ? Math.floor(n) : 1);
 
 const stateOfEntry = (entry: CacheEntry): ImageState =>
-  ImageStateClass.ready(entry.width, entry.height, entry.originalWidth, entry.originalHeight, entry.pixels);
+  ImageStateClass.ready(entry.width, entry.height, entry.originalWidth, entry.originalHeight, entry.pixels, entry.graphic);
+
+class DecodeBox {
+  cellWidth: number;
+  cellHeight: number;
+  maxWidth: number;
+  maxHeight: number;
+  cellKey: string;
+
+  constructor(cellWidth: number, cellHeight: number, maxWidth: number, maxHeight: number, cellKey: string) {
+    this.cellWidth = cellWidth;
+    this.cellHeight = cellHeight;
+    this.maxWidth = maxWidth;
+    this.maxHeight = maxHeight;
+    this.cellKey = cellKey;
+  }
+}
+
+const decodeBox = (cols: number, rows: number): DecodeBox => {
+  const g = terminalGraphics();
+  if (g !== null && g.on.value && g.cellWidth > 0 && g.cellHeight > 0) {
+    const cw = g.cellWidth;
+    const ch = g.cellHeight;
+    return new DecodeBox(cw, ch, cols * cw, rows * ch, String(cw) + "x" + String(ch));
+  }
+  return new DecodeBox(0, 0, cols, rows * 2, "");
+};
 
 const joinChunks = (chunks: Uint8Array[]): Uint8Array => {
   let total = 0;
@@ -242,7 +280,7 @@ const parseOutput = (job: DecodeJob): ParsedOutput => {
     parsed.error = "invalid decoder header";
     return parsed;
   }
-  if (width > job.cols || height > job.rows * 2) {
+  if (width > job.maxWidth || height > job.maxHeight) {
     parsed.error = "decoder header does not fit the box";
     return parsed;
   }
@@ -301,6 +339,66 @@ const blendRgba = (rgba: Uint8Array, width: number, height: number, background: 
   return pixels;
 };
 
+/** The averaged RGBA of one output cell area over the background, blended as `blendRgba` does. */
+const averageRgba = (rgba: Uint8Array, width: number, height: number, outWidth: number, outHeight: number, background: number): Int32Array => {
+  const pixels = new Int32Array(outWidth * outHeight);
+  const defaultBackground = background === COLOR_DEFAULT;
+  let bgR = 0;
+  let bgG = 0;
+  let bgB = 0;
+  if (!defaultBackground) {
+    bgR = (background >> 16) & 255;
+    bgG = (background >> 8) & 255;
+    bgB = background & 255;
+  }
+  for (let oy = 0; oy < outHeight; oy++) {
+    let y0 = Math.floor((oy * height) / outHeight);
+    let y1 = Math.floor(((oy + 1) * height) / outHeight);
+    if (y1 <= y0) y1 = y0 + 1;
+    if (y0 >= height) y0 = height - 1;
+    if (y1 > height) y1 = height;
+    for (let ox = 0; ox < outWidth; ox++) {
+      let x0 = Math.floor((ox * width) / outWidth);
+      let x1 = Math.floor(((ox + 1) * width) / outWidth);
+      if (x1 <= x0) x1 = x0 + 1;
+      if (x0 >= width) x0 = width - 1;
+      if (x1 > width) x1 = width;
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let sa = 0;
+      let n = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const at = (y * width + x) * 4;
+          sr += rgba[at];
+          sg += rgba[at + 1];
+          sb += rgba[at + 2];
+          sa += rgba[at + 3];
+          n++;
+        }
+      }
+      const r = Math.round(sr / n);
+      const g = Math.round(sg / n);
+      const b = Math.round(sb / n);
+      const a = Math.round(sa / n);
+      const i = oy * outWidth + ox;
+      if (a === 0) {
+        pixels[i] = defaultBackground ? COLOR_DEFAULT : TRUECOLOR_FLAG | (bgR << 16) | (bgG << 8) | bgB;
+      } else if (a === 255) {
+        pixels[i] = TRUECOLOR_FLAG | (r << 16) | (g << 8) | b;
+      } else {
+        const keep = 255 - a;
+        const rr = Math.floor((r * a + bgR * keep + 127) / 255);
+        const gg = Math.floor((g * a + bgG * keep + 127) / 255);
+        const bb = Math.floor((b * a + bgB * keep + 127) / 255);
+        pixels[i] = TRUECOLOR_FLAG | (rr << 16) | (gg << 8) | bb;
+      }
+    }
+  }
+  return pixels;
+};
+
 /** The async decoder and LRU pixel cache behind light's `<img>`. */
 export class ImageStore {
   decoder: string[];
@@ -328,8 +426,14 @@ export class ImageStore {
     this.running = 0;
   }
 
-  keyOf(path: string, stamp: string, cols: number, rows: number): string {
-    return path + "\u001f" + stamp + "\u001f" + String(cols) + "\u001f" + String(rows);
+  keyOf(path: string, stamp: string, cols: number, rows: number, cellKey: string): string {
+    return path + "\u001f" + stamp + "\u001f" + String(cols) + "\u001f" + String(rows) + "\u001f" + cellKey;
+  }
+
+  private dropCache(key: string, entry: CacheEntry): void {
+    this.cache.delete(key);
+    this.cacheBytes -= entry.bytes;
+    if (this.cacheBytes < 0) this.cacheBytes = 0;
   }
 
   cached(key: string): CacheEntry | null {
@@ -370,14 +474,18 @@ export class ImageStore {
     const rows = boxOf(maxRows);
     const stamp = stampOf(path);
     if (stamp === null) return ImageStateClass.failed("not found");
-    const key = this.keyOf(path, stamp, cols, rows);
+    const box = decodeBox(cols, rows);
+    const key = this.keyOf(path, stamp, cols, rows, box.cellKey);
     const entry = this.cached(key);
-    if (entry !== null) return stateOfEntry(entry);
+    if (entry !== null) {
+      if (entry.graphic === null || entry.graphic.ready) return stateOfEntry(entry);
+      this.dropCache(key, entry);
+    }
     const failed = this.failures.get(key);
     if (failed !== undefined) return failed;
     const job = this.jobs.get(key);
     if (job !== undefined) return job.state;
-    this.startJob(key, path, cols, rows);
+    this.startJob(key, path, cols, rows, box);
     return ImageStateClass.loading();
   }
 
@@ -394,11 +502,15 @@ export class ImageStore {
       listener.update(ImageStateClass.failed("not found"));
       return;
     }
-    const key = this.keyOf(path, stamp, cols, rows);
+    const box = decodeBox(cols, rows);
+    const key = this.keyOf(path, stamp, cols, rows, box.cellKey);
     const entry = this.cached(key);
     if (entry !== null) {
-      listener.update(stateOfEntry(entry));
-      return;
+      if (entry.graphic === null || entry.graphic.ready) {
+        listener.update(stateOfEntry(entry));
+        return;
+      }
+      this.dropCache(key, entry);
     }
     const failed = this.failures.get(key);
     if (failed !== undefined) {
@@ -411,7 +523,7 @@ export class ImageStore {
       listener.update(existing.state);
       return;
     }
-    const job = new DecodeJob(key, path, cols, rows);
+    const job = new DecodeJob(key, path, cols, rows, box.maxWidth, box.maxHeight, box.cellWidth, box.cellHeight);
     job.listeners.push(listener);
     this.jobs.set(key, job);
     listener.update(job.state);
@@ -425,8 +537,20 @@ export class ImageStore {
     const rows = boxOf(maxRows);
     const stamp = stampOf(path);
     if (stamp === null) return;
-    const key = this.keyOf(path, stamp, cols, rows);
-    const job = this.jobs.get(key);
+    const box = decodeBox(cols, rows);
+    const key = this.keyOf(path, stamp, cols, rows, box.cellKey);
+    let job: DecodeJob | undefined = this.jobs.get(key);
+    let jobKey = key;
+    if (job === undefined || job.listeners.indexOf(listener) < 0) {
+      job = undefined;
+      for (const [k, candidate] of this.jobs) {
+        if (candidate.path === path && candidate.cols === cols && candidate.rows === rows && candidate.listeners.indexOf(listener) >= 0) {
+          job = candidate;
+          jobKey = k;
+          break;
+        }
+      }
+    }
     if (job === undefined) return;
     const at = job.listeners.indexOf(listener);
     if (at < 0) return;
@@ -434,7 +558,7 @@ export class ImageStore {
     if (job.listeners.length > 0) return;
     job.cancelled = true;
     // Out of the map at once: the same image asked for again before the child is gone is a new job.
-    this.jobs.delete(key);
+    this.jobs.delete(jobKey);
     if (job.started) {
       if (job.child !== null) job.child.kill("SIGKILL");
     } else {
@@ -444,8 +568,8 @@ export class ImageStore {
     }
   }
 
-  startJob(key: string, path: string, cols: number, rows: number): void {
-    const job = new DecodeJob(key, path, cols, rows);
+  startJob(key: string, path: string, cols: number, rows: number, box: DecodeBox): void {
+    const job = new DecodeJob(key, path, cols, rows, box.maxWidth, box.maxHeight, box.cellWidth, box.cellHeight);
     this.jobs.set(key, job);
     this.enqueue(job);
   }
@@ -467,7 +591,7 @@ export class ImageStore {
   runJob(job: DecodeJob): void {
     job.started = true;
     this.running++;
-    const args = this.decoder.slice(1).concat([job.path, String(job.cols), String(job.rows * 2)]);
+    const args = this.decoder.slice(1).concat([job.path, String(job.maxWidth), String(job.maxHeight)]);
     let child: ChildProcess;
     try {
       child = spawn(this.decoder[0], args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -489,7 +613,7 @@ export class ImageStore {
     child.stdout!.on("data", (chunk: Buffer) => {
       if (job.finished || job.cancelled) return;
       job.stdoutBytes += chunk.length;
-      if (job.stdoutBytes > MAX_HEADER_BYTES + job.cols * job.rows * 2 * 4) {
+      if (job.stdoutBytes > MAX_HEADER_BYTES + job.maxWidth * job.maxHeight * 4) {
         this.fail(job, "decoder returned too many bytes");
         child.kill("SIGKILL");
         return;
@@ -529,9 +653,27 @@ export class ImageStore {
         this.fail(job, parsed.error.length > 0 ? parsed.error : "invalid decoder output");
         return;
       }
-      const pixels = blendRgba(parsed.rgba, parsed.width, parsed.height, this.background);
-      const state = ImageStateClass.ready(parsed.width, parsed.height, parsed.originalWidth, parsed.originalHeight, pixels);
-      const entry = new CacheEntry(job.key, parsed.width, parsed.height, parsed.originalWidth, parsed.originalHeight, pixels);
+      let width = parsed.width;
+      let height = parsed.height;
+      let pixels: Int32Array;
+      let graphic: ImageGraphic | null = null;
+      if (job.cellWidth > 0 && job.cellHeight > 0) {
+        let cellCols = Math.ceil(parsed.width / job.cellWidth);
+        let cellRows = Math.ceil(parsed.height / job.cellHeight);
+        if (cellCols < 1) cellCols = 1;
+        if (cellRows < 1) cellRows = 1;
+        if (cellCols > job.cols) cellCols = job.cols;
+        if (cellRows > job.rows) cellRows = job.rows;
+        width = cellCols;
+        height = cellRows * 2;
+        pixels = averageRgba(parsed.rgba, parsed.width, parsed.height, cellCols, cellRows * 2, this.background);
+        const g = terminalGraphics();
+        if (g !== null) graphic = g.send(parsed.width, parsed.height, parsed.rgba, cellCols, cellRows);
+      } else {
+        pixels = blendRgba(parsed.rgba, parsed.width, parsed.height, this.background);
+      }
+      const state = ImageStateClass.ready(width, height, parsed.originalWidth, parsed.originalHeight, pixels, graphic);
+      const entry = new CacheEntry(job.key, width, height, parsed.originalWidth, parsed.originalHeight, pixels, graphic);
       this.finishJob(job, state, entry);
     });
   }

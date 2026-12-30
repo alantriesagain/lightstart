@@ -10,6 +10,7 @@
  */
 import { palette } from "@lightstart/tui/palette.ts";
 import { Line, LineImage, Run } from "@lightstart/light/native/tui/lines.ts";
+import type { ImageGraphic } from "@lightstart/light/native/tui/graphics.ts";
 import { expandTabs, wrap } from "@lightstart/tui/text.ts";
 import { graphemes, graphemeWidth, stringWidth } from "@lightstart/light/native/tui/width.ts";
 import { HlState, languageForFence, TOKEN_COLORS, tokenizeLine } from "@lightstart/highlight";
@@ -54,6 +55,7 @@ export class ImageDraw {
   pixels: Int32Array | null = null;
   width = 0;
   height = 0;
+  graphic: ImageGraphic | null = null;
 
   static textOf(text: string, link = ""): ImageDraw {
     const d = new ImageDraw();
@@ -62,11 +64,12 @@ export class ImageDraw {
     return d;
   }
 
-  static ready(pixels: Int32Array, width: number, height: number): ImageDraw {
+  static ready(pixels: Int32Array, width: number, height: number, graphic: ImageGraphic | null = null): ImageDraw {
     const d = new ImageDraw();
     d.pixels = pixels;
     d.width = width;
     d.height = height;
+    d.graphic = graphic;
     return d;
   }
 }
@@ -177,7 +180,7 @@ const imageLines = (ref: ImageRef, draw: ImageDraw, prefix: Run[], rest: Run[], 
       const p = r === 0 ? prefix : rest;
       l.decor = p.length;
       for (const run of p) l.runs.push(run.restyle(run.text));
-      l.image = new LineImage(draw.pixels, draw.width, draw.height, r, ref.src, ref.href, cols);
+      l.image = new LineImage(draw.pixels, draw.width, draw.height, r, ref.src, ref.href, cols, draw.graphic);
       out.push(l);
     }
     return;

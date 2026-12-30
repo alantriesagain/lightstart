@@ -215,5 +215,13 @@ const sameScreen = (name, a, b) => {
   filterRenderer.inputFilter = null;
   filterRenderer.stop();
 }
+{
+  const vt = new VtScreen(30, 2);
+  vt.feed("hi");
+  vt.feed("\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\");
+  vt.feed("\x1b[16t");
+  eq("graphics queries print nothing in a displayed terminal", vt.screen.text(), "hi");
+  eq("and leave the cursor where it was", String(vt.cursorX) + "," + String(vt.cursorY), "2,0");
+}
 
 done();

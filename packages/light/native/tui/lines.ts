@@ -19,6 +19,7 @@
  * of the terminal tree.
  */
 import { stringWidth } from "./width.ts";
+import type { ImageGraphic } from "./graphics.ts";
 
 export class Run {
   text: string;
@@ -63,7 +64,7 @@ export class Run {
   }
 }
 
-/** One cell row of an image on a line: packed pixels, pixel dimensions, which cell row, its target and link target. */
+/** One cell row of an image on a line: packed pixels, pixel dimensions, which cell row, its target and link target, and the terminal graphic when it has one. */
 export class LineImage {
   readonly pixels: Int32Array;
   readonly width: number;
@@ -73,8 +74,9 @@ export class LineImage {
   cols: number;
   readonly target: string;
   readonly href: string;
+  readonly graphic: ImageGraphic | null;
 
-  constructor(pixels: Int32Array, width: number, height: number, row: number, target = "", href = "", cols = -1) {
+  constructor(pixels: Int32Array, width: number, height: number, row: number, target = "", href = "", cols = -1, graphic: ImageGraphic | null = null) {
     this.pixels = pixels;
     this.width = width;
     this.height = height;
@@ -82,6 +84,7 @@ export class LineImage {
     this.cols = cols > 0 ? Math.min(cols, width) : width;
     this.target = target;
     this.href = href;
+    this.graphic = graphic;
   }
 }
 

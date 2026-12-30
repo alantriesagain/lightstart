@@ -5,7 +5,7 @@
  * alone with layout rerun when the size arrives, a changed src and removal,
  * clicks, and color depth below truecolor going through the color code.
  */
-import { ATTR_DIM, Caret, Clip, DEFAULT_STYLE, MouseEvent, Renderer, Screen, TRoot, childNodes, diffScreens, frames, html, isKnownProp, isKnownTag, layout, paint, render, setColorDepth, signal } from "./index.ts";
+import { ATTR_DIM, COLOR_DEFAULT, Caret, Clip, DEFAULT_STYLE, MouseEvent, Renderer, Screen, TRoot, TRUECOLOR_FLAG, TerminalGraphics, childNodes, diffScreens, frames, html, isKnownProp, isKnownTag, layout, paint, placeholder, render, setColorDepth, setTerminalGraphics, signal } from "./index.ts";
 import { TImage, ImageState, setImageLoader } from "./image.ts";
 import { rgb } from "./pixels.ts";
 import { FakeImageLoader } from "./test-image.ts";
@@ -186,6 +186,70 @@ const paintPixels = () => {
   eqn("a click on the img reaches its handler", clicks, 1);
   renderer.stop();
   render(null, root);
+}
+
+{
+  const writes = [];
+  const g = new TerminalGraphics((s) => writes.push(s));
+  setTerminalGraphics(g);
+  g.reportQuery(true);
+  g.reportCellSize(9, 18);
+  const graphic = g.send(4, 4, new Uint8Array(64), 2, 2);
+  const loader = new FakeImageLoader();
+  setImageLoader(loader);
+  const root = new TRoot();
+  render(html`<box><img src="paint.png" width=2 height=2 alt="p"></img></box>`, root);
+  paintScreen(root, 10, 5);
+  loader.deliver("paint.png", ImageState.ready(2, 4, 2, 4, paintPixels(), graphic));
+  const screen = paintScreen(root, 10, 5);
+  eq("placeholder cells paint as spaces in row text", screen.rowText(0, 0, 3), "   ");
+  ok("screen text holds no private placeholder character", !screen.text().includes("\u{10EEEE}"));
+  eq("the placeholder fg carries the image id in truecolor", String(screen.styleAt(0).fg), String(TRUECOLOR_FLAG | (graphic === null ? 0 : graphic.id)));
+  eq("the placeholder bg is the default", String(screen.styleAt(0).bg), String(COLOR_DEFAULT));
+  const out = diffScreens(new Screen(10, 5), screen);
+  ok("placeholder cells carry both row and column marks", out.includes(placeholder(0, 0)) && out.includes(placeholder(0, 1)) && out.includes(placeholder(1, 0)) && out.includes(placeholder(1, 1)));
+  screen.setBg(0, 0, 2, 2, TRUECOLOR_FLAG | 0x123456);
+  eq("a background fill leaves the placeholder fg alone", String(screen.styleAt(0).fg), String(TRUECOLOR_FLAG | (graphic === null ? 0 : graphic.id)));
+  g.reportQuery(false);
+  const off = paintScreen(root, 10, 5);
+  eq("graphics off draws half blocks again", off.rowText(0, 0, 2), "▀▀");
+  eq("the half block carries the pixel colors", String(off.styleAt(0).fg), String(rgb(255, 0, 0)));
+  g.reportQuery(true);
+  loader.deliver("paint.png", ImageState.ready(2, 4, 2, 4, paintPixels(), graphic));
+  const onAgain = paintScreen(root, 10, 5);
+  eq("graphics on draws placeholders again", onAgain.rowText(0, 0, 2), "  ");
+  ok("and the placeholder is in the diff", diffScreens(new Screen(10, 5), onAgain).includes(placeholder(0, 0)));
+  const tinted = new TRoot();
+  render(html`<box bg="#102030"><img src="paint.png" width=2 height=2 alt="p"></img></box>`, tinted);
+  paintScreen(tinted, 10, 5);
+  loader.deliver("paint.png", ImageState.ready(2, 4, 2, 4, paintPixels(), graphic));
+  const onTint = paintScreen(tinted, 10, 5);
+  ok("the image on a colored box is a graphic", diffScreens(new Screen(10, 5), onTint).includes(placeholder(0, 0)));
+  eq("and its cells keep the box's background", String(onTint.styleAt(0).bg), String(TRUECOLOR_FLAG | 0x102030));
+  render(null, tinted);
+  if (graphic !== null) g.free(graphic);
+  const freed = paintScreen(root, 10, 5);
+  eq("a freed graphic falls back to half blocks", freed.rowText(0, 0, 2), "▀▀");
+  render(null, root);
+  setTerminalGraphics(null);
+}
+
+{
+  const writes = [];
+  const g = new TerminalGraphics((s) => writes.push(s));
+  setTerminalGraphics(g);
+  const loader = new FakeImageLoader();
+  setImageLoader(loader);
+  const root = new TRoot();
+  render(html`<box><img src="later.png" width=2 height=2 alt="l"></img></box>`, root);
+  paintScreen(root, 10, 5);
+  eqn("graphics off asks once", loader.requests.filter((r) => r.startsWith("later.png|")).length, 1);
+  g.reportQuery(true);
+  g.reportCellSize(9, 18);
+  eqn("graphics turning on asks the image again", loader.requests.filter((r) => r.startsWith("later.png|")).length, 2);
+  ok("and the image is still listening", loader.listening("later.png"));
+  render(null, root);
+  setTerminalGraphics(null);
 }
 
 setImageLoader(null);
