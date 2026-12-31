@@ -84,14 +84,15 @@ Finding proofs improves fast; deciding what is worth proving does not. So a pers
 | 90 bugs put into three files on purpose | Tests found 70, proofs 75, both together 85. Trying inputs alone found 73 |
 | The same for the table's paging alone, 30 bugs | Tests 26, proofs 19: the theorems said too little |
 | Bugs found in Light | A built file named like an inherited property, such as `x.constructor`, got a wrong content type, and a table with pages of size 0 went wrong |
-| A strategy game whose decisions were moved to a `rules/` folder | All 8 combat functions could be read, against 12% of Light. With no limits stated, trade was safe in 12 of 12, loyalty in 14 of 17, combat in 2 of 8, which needs `Range` or `@requires`. One complaint of the tool led to a real bug in how a village counted its people |
+| A strategy game whose decisions were all moved to a `rules/` folder of 21 files | 233 of its 245 functions could be read (95%, against 12% of Light). With nothing added, and its numbers taken to be within a million, 193 were proven safe (79%). 21 need a limit that rules out a zero or a huge number, 19 more were not proven, 12 were refused: decimals, `sort`, `reduce`, `flatMap`, recursion and a function as a value. The survey took 2 s |
+| Real bugs in that game | One, from a complaint of the tool: a village's trust was reckoned from a total and a count that did not agree |
 | 42 of its rules as a native binary | The same 4,380 answers as Node |
 
 What follows from them:
 
 - Most bugs are found by trying inputs; Lean adds certainty. `--survey` and `--test` are useful with no Lean at all.
 - Proofs and tests find different bugs. Neither replaces the other.
-- Where the code is written matters more than how much the tool reads. A `rules/` folder of functions that take values and answer values goes from 12% readable to nearly all, and is easier to test even if nothing is ever proven.
+- Where the code is written matters more than how much the tool reads. A `rules/` folder of functions that take values and answer values goes from 12% readable to 95%, and is easier to test even if nothing is ever proven.
 
 **Whether it is worth keeping** is open. It is for a small set of functions where a mistake is expensive: permissions, redirects, paging, money. Judge it by whether reading the theorems makes a review easier, not by bugs found. If by March 2027 it does not, drop Lean and keep the survey. A test nobody ran yet: six changes, half reviewed from the code and half from the theorems and the result.
 
