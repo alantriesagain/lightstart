@@ -160,3 +160,9 @@ It refuses, with a message, decimals, `async`, recursion, closures, `new`, union
 - **Callers that are not proven.** They can still pass a decimal, or an input `@requires` rules out. Another function is assumed not to change an object while it is read.
 - **Memory.** An array longer than JavaScript allows, or a full stack, stops a proven function too.
 - **The binary.** `--binary` compares up to 150 inputs for each function. That is a test, not a proof.
+
+## Why Lean, and what else there is
+
+[Lean](https://lean-lang.org) checks each proof with a small kernel, so a mistake in how this package looks for a proof cannot make a wrong function "proven".
+
+Other tools prove things about TypeScript: [TScert](https://github.com/cristianoc/TScert) checks ranges and comparisons over whole code bases with a checker that is itself proven, [LemmaScript](https://github.com/midspiral/LemmaScript) turns comments into Dafny or Lean, and [Thales](https://github.com/jessealama/thales) compiles a strict subset to Lean. This one is for a few functions of a project where a mistake is expensive, with rules written like tests. [AGENTS.md](AGENTS.md) has the comparison with sources, the reasons for each choice and what was measured.
